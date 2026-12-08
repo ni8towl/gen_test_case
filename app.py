@@ -5,7 +5,7 @@ import customtkinter as ctk
 from PIL import Image
 import core
 
-VERSION = "1.1"
+VERSION = "1.0"
 # every colour is a pair: (light version, dark version)
 BG, SIDE, PANEL, FIELD, LINE = ("#F1F4F9", "#0A0E1A"), ("#E4E9F2", "#0E1424"), ("#FFFFFF", "#131A2C"), ("#F6F8FC", "#070A13"), ("#AEB9CE", "#3A4668")
 WHITE, TEXT, HINT = ("#0A0E1A", "#FFFFFF"), ("#27324D", "#DCE2F0"), ("#46526E", "#B4BDD3")   # all pass 7:1 on their panels

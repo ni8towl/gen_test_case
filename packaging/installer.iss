@@ -1,6 +1,6 @@
 ; Build after PyInstaller:  iscc packaging\installer.iss
 #define AppName "Interlocking Test Generator"
-#define AppVersion "1.1"
+#define AppVersion "1.0"
 [Setup]
 AppId={{7B0B1B0E-6C1B-4E57-9A53-2F6F0D1A9C11}
 AppName={#AppName}
