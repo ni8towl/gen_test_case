@@ -1,0 +1,45 @@
+# Interlocking Test Generator
+
+Turn the logic of an interlocking scheme into a complete test plan.
+
+You draw the logic once as a function block diagram (IEC 61131-3). The tool reads it, lists every combination of the inputs, and writes a JSON test plan. For six inputs that is 64 combinations, built in a few seconds.
+
+## What you need
+
+1. The logic as a PLCopen XML file, for example an export from CODESYS. You can also type the logic by hand.
+2. The SCD file of the substation.
+
+No Python, no Excel file.
+
+## Install
+
+1. Open the Releases page of this repository.
+2. Download `InterlockingTestGenerator_Setup`.
+3. Run it. Windows may show an "unknown publisher" warning because the installer is not signed. Choose "More info", then "Run anyway".
+4. Start "Interlocking Test Generator" from the Start menu.
+
+## Use
+
+1. **Logic.** Choose the PLCopen XML file. The tool draws the logic and shows the formula.
+2. **Signals.** Check the IEC 61850 address of each input and of the output. If you wrote the addresses in the documentation field of each variable in CODESYS, they are already filled in. For switchgear tests, type the command signal.
+3. **Substation file.** Choose the SCD file. The tool checks that every signal exists in it.
+4. **Generate.** The JSON test plan is saved in `Documents\Interlocking Tests`.
+
+Example files are in `examples`.
+
+## Limits
+
+- Up to 10 inputs. The plan doubles with every input (10 inputs give 1,024 combinations).
+- Blocks: AND, OR, XOR and negated inputs. No timers or latches.
+- One output for each test plan.
+- The JSON format was tested by import into StationScout 3.00.
+
+## How it relates to IEC 61850
+
+IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC 61131 logic, with the logic variables bound to IEC 61850 data. This tool shows what that makes possible: tests built from the logic itself. It reads the PLCopen XML file and the SCD file. It does not read the 90-30 elements of an SCL file.
+
+## For developers
+
+- `legacy` holds the original scripts. `build_engine.py` moves their lines into `engine.py` without editing them.
+- `python tests/regress.py` runs the original script and the new route on the same cases and compares the JSON byte for byte.
+- `pyinstaller packaging/app.spec` builds the program. `packaging/installer.iss` builds the installer (Inno Setup).

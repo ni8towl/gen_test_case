@@ -1,0 +1,9 @@
+customtkinter==6.0.0
+pillow==13.0.0
+pandas==3.1.2
+numpy==2.5.5
+openpyxl==3.1.5
+prettytable==3.19.0
+tabulate==0.10.0
+jsonschema==4.26.0
+tqdm==4.70.1

@@ -1,0 +1,39 @@
+name: Build Windows installer
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install -r requirements-dev.txt
+      - name: Rebuild engine.py from the published scripts
+        run: python build_engine.py legacy
+      - name: Check the JSON is unchanged
+        run: python tests/regress.py
+        env:
+          PYTHONIOENCODING: utf-8
+      - name: Build the program
+        run: pyinstaller packaging/app.spec --noconfirm
+      - name: Build the installer
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress; $env:PATH += ";C:\Program Files (x86)\Inno Setup 6" }
+          iscc packaging\installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InterlockingTestGenerator_Setup
+          path: dist/InterlockingTestGenerator_Setup_*.exe
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/InterlockingTestGenerator_Setup_*.exe
