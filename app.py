@@ -159,10 +159,10 @@ class App(ctk.CTk):
     def _foot(self, page, hint, buttons):
         f = ctk.CTkFrame(page, fg_color="transparent")
         f.pack(side="bottom", fill="x")
-        msg = ctk.CTkLabel(f, text=hint, font=F(13), text_color=HINT, justify="left", wraplength=520, anchor="w")
+        msg = ctk.CTkLabel(f, text=hint, font=F(13), text_color=HINT, justify="left", wraplength=430, anchor="w")
         msg.pack(side="left")
         for text, cmd, primary in reversed(buttons):
-            button(f, text, cmd, primary, width=130).pack(side="right", padx=(10, 0))
+            button(f, text, cmd, primary, width=160 if len(text) > 14 else 130).pack(side="right", padx=(10, 0))
         page.msg, page.hint = msg, hint
         return f
 
@@ -174,8 +174,8 @@ class App(ctk.CTk):
     def _page_logic(self):
         p = ctk.CTkFrame(self.body, fg_color="transparent")
         self._head(p, "Where does the logic come from?", "Import a function block diagram, or type the logic yourself.")
-        self._foot(p, 'No file? Choose "Type the logic" and enter the formula by hand.',
-                   [("Type the logic", self.manual_logic, False), ("Next", self.next_logic, True)])
+        self._foot(p, 'No file? Choose "Type the logic". To try the tool, choose "Load the example".',
+                   [("Load the example", self.example, False), ("Type the logic", self.manual_logic, False), ("Next", self.next_logic, True)])
         c = Card(p, "IEC 61131-3 file (PLCopen XML)")
         c.pack(fill="x", pady=(0, 12))
         r = ctk.CTkFrame(c, fg_color="transparent")
@@ -224,6 +224,14 @@ class App(ctk.CTk):
         self.build_rows([(d["name"], d["address"]) for d in plc["inputs"]])
         self.say()
         self.draw()
+
+    def example(self):
+        self.load_plc(res("examples", "interlocking_FBD_61131-3.xml"))
+        if not self.plc:
+            return
+        self.v_cmd.set("AA1D1Q01Q1QB1/CSWI1.Pos")
+        self.load_scd(res("examples", "20240610_NUCBX1.scd"))
+        self.say("Example loaded: the logic, the signals and the SCD file. Choose Next.", bad=False)
 
     def manual_logic(self):
         self.plc = None
