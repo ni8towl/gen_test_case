@@ -1,0 +1,1162 @@
+{
+  "version": "1.2",
+  "testCases": [
+    {
+      "name": "c27_n5_t2",
+      "parent": "AA1D1Q01Q1",
+      "autoSetControlValues": true,
+      "autoAssess": true,
+      "assessmentLockoutTime": 1.5,
+      "autoAssessTimeout": 1.5,
+      "switchOperationTime": 1.5,
+      "signalGroups": [
+        {
+          "groupType": "CONTROL",
+          "signalRefs": [
+            "AA1D1Q03Q1CONTROL/XCBR1",
+            "AA1D1Q03Q1CONTROL/RREC1",
+            "AA1D1Q04Q1QA1/CILO1",
+            "AA1D1Q02Q1CONTROL/CSWI4",
+            "AA1D1Q03Q1MEASUREMENT/MMXU1"
+          ]
+        },
+        {
+          "groupType": "ASSESS",
+          "signalRefs": [
+            "AA1D1Q01Q1QB1/CILO1.EnaCls"
+          ]
+        },
+        {
+          "groupType": "COMMAND",
+          "signalRefs": [
+            "AA1D1Q01Q1QB1/CSWI1.Pos"
+          ]
+        }
+      ],
+      "testSteps": [
+        {
+          "description": "",
+          "ordered": false,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_POSITION_CHANGED"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_BLOCKED_BY_INTERLOCKING"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/XCBR1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q04Q1QA1/CILO1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI4",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -40,6 +40,11 @@ IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC
 
 ## For developers
 
-- `legacy` holds the original scripts. `build_engine.py` moves their lines into `engine.py` without editing them.
-- `python tests/regress.py` runs the original script and the new route on the same cases and compares the JSON byte for byte.
+- `engine.py` holds the logic. It uses only the Python standard library.
+- `app.py` is the window (CustomTkinter). `core.py` connects the two.
+- `python tests/check.py` rebuilds 49 reference test plans and compares them byte for byte.
 - `pyinstaller packaging/app.spec` builds the program. `packaging/installer.iss` builds the installer (Inno Setup).
+
+## Licence
+
+Apache License 2.0. See `LICENSE`.

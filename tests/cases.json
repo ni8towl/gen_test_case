@@ -1,0 +1,653 @@
+[
+ {
+  "name": "always_false_dpc",
+  "formula": "Input1 and not Input1 and Input2",
+  "inputs": [
+   "AA1D1Q01Q1MEASUREMENT/MMXU1",
+   "AA1D1Q01Q1PROTECTION/PDIS1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "always_true_spc",
+  "formula": "Input1 or not Input1 or Input2",
+  "inputs": [
+   "AA1D1Q01Q1MEASUREMENT/MMXU1",
+   "AA1D1Q01Q1PROTECTION/PDIS1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c00_n1_t1",
+  "formula": "Input1",
+  "inputs": [
+   "AA1D1Q04Q1PROTECTION/RBRF1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c01_n1_t2",
+  "formula": "Input1",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/CSWI1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c02_n1_t1",
+  "formula": "Input1",
+  "inputs": [
+   "AA1D1Q01Q1QA1/CSWI1.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c03_n1_t2",
+  "formula": "Input1",
+  "inputs": [
+   "AA1D1Q03Q2CONTROL/XSWI5"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c04_n2_t1",
+  "formula": "(Input1 ^ Input2)",
+  "inputs": [
+   "AA1D1Q03Q2MEASUREMENT/BTVTR2.Pos",
+   "AA1D1Q04Q1QB1/XSWI1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c05_n2_t2",
+  "formula": "Input2 or (not Input1)",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/XCBR1.Pos",
+   "AA1D1Q04Q1QB1/CILO1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c06_n2_t1",
+  "formula": "(Input1 ^ Input2)",
+  "inputs": [
+   "AA1D1Q02Q1CONTROL/XSWI3",
+   "AA1D1Q02Q1CONTROL/XSWI2"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c07_n2_t2",
+  "formula": "(Input1 or (not Input2))",
+  "inputs": [
+   "AA1D1Q05Q1CBSW/XSWI1",
+   "AA1D1Q03Q2CONTROL/CILO5"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c08_n2_t1",
+  "formula": "(Input1 ^ Input2)",
+  "inputs": [
+   "AA1D1Q05Q2MU/CTVTR3.Pos.stVal",
+   "AA1D1Q02Q1PROTECTION/RBRF1.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c09_n2_t2",
+  "formula": "Input2 or Input1",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/CSWI4.Pos",
+   "AA1D1Q03Q2CONTROL/XSWI6.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c10_n3_t1",
+  "formula": "(Input1 ^ Input3) and Input2",
+  "inputs": [
+   "AA1D1Q01Q1QB2/CILO1.Pos.stVal",
+   "AA1D1Q02Q1CONTROL/XCBR1.Pos.stVal",
+   "AA1D1Q03Q1CONTROL/CILO2.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c11_n3_t2",
+  "formula": "((Input3 ^ Input1) or Input2)",
+  "inputs": [
+   "AA1D1Q01Q1PROTECTION/PDIS1.Pos.stVal",
+   "AA1D1Q02Q2MEASUREMENT/ATVTR1.Pos.stVal",
+   "AA1D1Q01Q1QB1/XSWI1.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c12_n3_t1",
+  "formula": "(Input1 or (not Input3)) or Input2",
+  "inputs": [
+   "AA1D1Q01Q1QC1/CSWI1",
+   "AA1D1Q02Q1CONTROL/XSWI3",
+   "AA1D1Q03Q1MEASUREMENT/MMXU1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c13_n3_t2",
+  "formula": "Input3 and Input2 ^ (not Input1)",
+  "inputs": [
+   "AA1D1Q05Q2MU/ATVTR1.Pos",
+   "AA1D1Q04Q1T3S1S1/ATCC1.Pos",
+   "AA1D1Q01Q1PROTECTION/PTRC1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c14_n3_t1",
+  "formula": "(Input1 and Input3) or (not Input2)",
+  "inputs": [
+   "AA1D1Q04Q1MEASUREMENT/CTCTR3",
+   "AA1D1Q02Q2CONTROL/CSWI6",
+   "AA1D1Q01Q1QA1/XCBR1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c15_n3_t2",
+  "formula": "((not Input2) or Input3) and Input1",
+  "inputs": [
+   "AA1D1Q01Q1PROTECTION/PDIS1.Pos",
+   "AA1D1Q04Q1MEASUREMENT/CTCTR3.Pos",
+   "AA1D1Q02Q1PROTECTION/RBRF1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c16_n3_t1",
+  "formula": "(not Input1) and Input3 or (not Input2)",
+  "inputs": [
+   "AA1D1Q04Q1MEASUREMENT/CTCTR3.Pos.stVal",
+   "AA1D1Q04Q1QB2/XSWI1.Pos.stVal",
+   "AA1D1Q02Q1CONTROL/XSWI2.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c17_n3_t2",
+  "formula": "(Input2 and Input1 and Input3)",
+  "inputs": [
+   "AA1D1Q04Q1QC1/CILO1",
+   "AA1D1Q04Q1QB2/XSWI1",
+   "AA1D1Q03Q1CONTROL/CILO2"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c18_n4_t1",
+  "formula": "((Input1 ^ Input4) or Input2 ^ Input3)",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/CSWI3",
+   "AA1D1Q05Q2MU/CTVTR3",
+   "AA1D1Q03Q1CONTROL/CSWI2",
+   "AA1D1Q04Q1MEASUREMENT/CTCTR3"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c19_n4_t2",
+  "formula": "((((not Input3) and Input2) and Input4) or Input1)",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/XSWI3.Pos",
+   "AA1D1Q04Q1T3T1P1/YLTC1.Pos",
+   "AA1D1Q03Q1CONTROL/CILO2.Pos",
+   "AA1D1Q05Q2MU/ATVTR1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c20_n4_t1",
+  "formula": "(((not Input2) and Input1 and (not Input4)) and Input3)",
+  "inputs": [
+   "AA1D1Q02Q1CONTROL/CSWI2.Pos.stVal",
+   "AA1D1Q04Q1PROTECTION/PDIS1.Pos.stVal",
+   "AA1D1Q01Q1QC1/XSWI1.Pos.stVal",
+   "AA1D1Q02Q2CONTROL/XSWI6.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c21_n4_t2",
+  "formula": "((Input3 and (not Input1) ^ Input2) ^ Input4)",
+  "inputs": [
+   "AA1D1Q01Q1QA1/CSWI1.Pos",
+   "AA1D1Q01Q1QB1/CSWI1.Pos",
+   "AA1D1Q02Q1PROTECTION/PTOC1.Pos",
+   "AA1D1Q02Q2CONTROL/XSWI5.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c22_n4_t1",
+  "formula": "((Input3 and Input4) and Input2) ^ Input1",
+  "inputs": [
+   "AA1D1Q01Q1QA1/CILO1.Pos",
+   "AA1D1Q04Q1QC1/XSWI1.Pos",
+   "AA1D1Q05Q2MU/ATVTR1.Pos",
+   "AA1D1Q03Q1CONTROL/XSWI3.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c23_n4_t2",
+  "formula": "(((Input4 or Input2) ^ Input1) or Input3)",
+  "inputs": [
+   "AA1D1Q03Q2MEASUREMENT/BTVTR2.Pos",
+   "AA1D1Q01Q1QB2/CSWI1.Pos",
+   "AA1D1Q05Q2MU/BTVTR6.Pos",
+   "AA1D1Q03Q1CONTROL/CSWI2.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c24_n4_t1",
+  "formula": "(((not Input3) or Input2) ^ (not Input4) ^ Input1)",
+  "inputs": [
+   "AA1D1Q01Q1QA1/CILO1",
+   "AA1D1Q03Q2MEASUREMENT/BTVTR2",
+   "AA1D1Q03Q1CONTROL/CSWI1",
+   "AA1D1Q02Q1CONTROL/RSYN1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c25_n4_t2",
+  "formula": "(Input2 and (not Input3) and (not Input1)) ^ (not Input4)",
+  "inputs": [
+   "AA1D1Q05Q2MU/CTVTR3",
+   "AA1D1Q04Q1QB1/CSWI1",
+   "AA1D1Q04Q1T3T1P1/YLTC1",
+   "AA1D1Q04Q1QC1/CSWI1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c26_n5_t1",
+  "formula": "((((Input3 or Input1) ^ (not Input5)) or Input2) ^ (not Input4))",
+  "inputs": [
+   "AA1D1Q02Q1CONTROL/RSYN1.Pos",
+   "AA1D1Q03Q1CONTROL/XSWI1.Pos",
+   "AA1D1Q01Q1T3T1P1/YPTR1.Pos",
+   "AA1D1Q02Q1CONTROL/CSWI3.Pos",
+   "AA1D1Q02Q1CONTROL/CILO2.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c27_n5_t2",
+  "formula": "((not Input4) or Input3 and (not Input2) and (not Input5)) or (not Input1)",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/XCBR1",
+   "AA1D1Q03Q1CONTROL/RREC1",
+   "AA1D1Q04Q1QA1/CILO1",
+   "AA1D1Q02Q1CONTROL/CSWI4",
+   "AA1D1Q03Q1MEASUREMENT/MMXU1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c28_n5_t1",
+  "formula": "(((Input3 or (not Input1)) ^ (not Input5) or Input2) and Input4)",
+  "inputs": [
+   "AA1D1Q04Q1QC1/XSWI1.Pos",
+   "AA1D1Q03Q1CONTROL/XSWI3.Pos",
+   "AA1D1Q05Q2MU/BTVTR2.Pos",
+   "AA1D1Q04Q1QC1/CSWI1.Pos",
+   "AA1D1Q04Q1T3S1S1/ATCC1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c29_n5_t2",
+  "formula": "(Input3 and Input1 ^ Input2 ^ (not Input4) ^ (not Input5))",
+  "inputs": [
+   "AA1D1Q02Q1CONTROL/CSWI1.Pos",
+   "AA1D1Q03Q1CONTROL/RREC1.Pos",
+   "AA1D1Q01Q1QB1/CILO1.Pos",
+   "AA1D1Q05Q2MU/BTVTR6.Pos",
+   "AA1D1Q02Q2MEASUREMENT/NTVTR4.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c30_n5_t1",
+  "formula": "((((not Input4) and Input2) or Input5 or Input3) ^ Input1)",
+  "inputs": [
+   "AA1D1Q02Q1PROTECTION/PTOC1.Pos",
+   "AA1D1Q02Q2CONTROL/CSWI5.Pos",
+   "AA1D1Q03Q1CONTROL/CILO2.Pos",
+   "AA1D1Q04Q1MEASUREMENT/CTCTR3.Pos",
+   "AA1D1Q05Q2MU/ATVTR5.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c31_n5_t2",
+  "formula": "(((not Input3) or (not Input5)) and (not Input2) and Input1 and Input4)",
+  "inputs": [
+   "AA1D1Q03Q2MEASUREMENT/ATVTR1",
+   "AA1D1Q01Q1PROTECTION/PTRC1",
+   "AA1D1Q05Q1CBSW/XCBR1",
+   "AA1D1Q01Q1QA1/CSWI1",
+   "AA1D1Q01Q1T3T1P1/YPTR1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c32_n6_t1",
+  "formula": "(((Input2 and Input3) and Input4 ^ Input1 or (not Input6)) ^ Input5)",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/XSWI1",
+   "AA1D1Q05Q2MU/BTVTR2",
+   "AA1D1Q01Q1QB1/CILO1",
+   "AA1D1Q02Q1PROTECTION/RBRF1",
+   "AA1D1Q02Q1CONTROL/XSWI1",
+   "AA1D1Q05Q2MU/CTVTR7"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c33_n6_t2",
+  "formula": "((((not Input6) ^ Input5 ^ (not Input1)) or (not Input3)) or Input2 and (not Input4))",
+  "inputs": [
+   "AA1D1Q04Q1QB2/CILO1.Pos",
+   "AA1D1Q05Q2MU/BTVTR2.Pos",
+   "AA1D1Q04Q1T3T1P1/YLTC1.Pos",
+   "AA1D1Q01Q1T3T1P1/YPTR1.Pos",
+   "AA1D1Q02Q2CONTROL/CILO6.Pos",
+   "AA1D1Q02Q1CONTROL/XSWI1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c34_n6_t1",
+  "formula": "(Input1 ^ Input3) or Input5 ^ Input2 and (not Input4) or Input6",
+  "inputs": [
+   "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+   "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+   "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+   "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+   "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+   "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c35_n6_t2",
+  "formula": "Input5 or Input6 or Input2 ^ (not Input1) and (not Input4) and Input3",
+  "inputs": [
+   "AA1D1Q03Q1CONTROL/RSYN1.Pos.stVal",
+   "AA1D1Q04Q1QA1/XCBR1.Pos.stVal",
+   "AA1D1Q04Q1QB2/CSWI1.Pos.stVal",
+   "AA1D1Q02Q1CONTROL/XSWI2.Pos.stVal",
+   "AA1D1Q02Q2CONTROL/CILO6.Pos.stVal",
+   "AA1D1Q05Q2MU/ATVTR5.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c36_n6_t1",
+  "formula": "((((Input1 or Input5) or Input2 or Input4) or Input6) or Input3)",
+  "inputs": [
+   "AA1D1Q02Q1CONTROL/CSWI1.Pos",
+   "AA1D1Q04Q1T3T1P1/YPTR1.Pos",
+   "AA1D1Q03Q1CONTROL/CILO2.Pos",
+   "AA1D1Q01Q1QC1/CSWI1.Pos",
+   "AA1D1Q04Q1QB2/CSWI1.Pos",
+   "AA1D1Q03Q1CONTROL/XSWI2.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c37_n6_t2",
+  "formula": "(((not Input4) and Input2) or (not Input3)) or Input6 ^ Input5 ^ Input1",
+  "inputs": [
+   "AA1D1Q01Q1T3S1S1/ATCC1.Pos",
+   "AA1D1Q01Q1PROTECTION/PDIS1.Pos",
+   "AA1D1Q02Q1PROTECTION/PTRC1.Pos",
+   "AA1D1Q05Q2MU/CTVTR7.Pos",
+   "AA1D1Q04Q1QA1/CSWI1.Pos",
+   "AA1D1Q05Q1CBSW/XSWI2.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c38_n7_t1",
+  "formula": "(((((Input1 and Input7 ^ (not Input3)) or Input6) and Input5) and Input4) and (not Input2))",
+  "inputs": [
+   "AA1D1Q05Q1CBSW/XSWI2",
+   "AA1D1Q03Q2CONTROL/CILO5",
+   "AA1D1Q02Q1CONTROL/CILO1",
+   "AA1D1Q01Q1QB2/CILO1",
+   "AA1D1Q04Q1QB1/CILO1",
+   "AA1D1Q05Q2MU/BTVTR6",
+   "AA1D1Q03Q1PROTECTION/PTRC1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c39_n7_t2",
+  "formula": "((((Input4 ^ Input3) and Input7 and Input1) ^ Input6) and (not Input2) or Input5)",
+  "inputs": [
+   "AA1D1Q04Q1QB2/XSWI1.Pos",
+   "AA1D1Q03Q1PROTECTION/RBRF1.Pos",
+   "AA1D1Q01Q1QB2/XSWI1.Pos",
+   "AA1D1Q02Q1CONTROL/CILO2.Pos",
+   "AA1D1Q01Q1PROTECTION/RBRF1.Pos",
+   "AA1D1Q05Q1CBSW/XSWI1.Pos",
+   "AA1D1Q01Q1PROTECTION/PDIS1.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c40_n8_t1",
+  "formula": "(((((((Input1 and Input7) or (not Input2)) or Input4) ^ Input3) and Input8) and Input6) and Input5)",
+  "inputs": [
+   "AA1D1Q03Q1PROTECTION/PTOC1",
+   "AA1D1Q02Q1CONTROL/CSWI1",
+   "AA1D1Q05Q2MU/CTVTR3",
+   "AA1D1Q01Q1PROTECTION/PTRC1",
+   "AA1D1Q03Q2CONTROL/CSWI5",
+   "AA1D1Q03Q1CONTROL/CILO4",
+   "AA1D1Q01Q1QC1/CILO1",
+   "AA1D1Q04Q1PROTECTION/PTRC1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c41_n8_t2",
+  "formula": "((((Input6 and Input8) and (not Input4)) ^ (not Input3)) and (not Input2) or Input1) ^ Input7 or Input5",
+  "inputs": [
+   "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos",
+   "AA1D1Q04Q1PROTECTION/PTOC1.Pos",
+   "AA1D1Q02Q2CONTROL/CSWI6.Pos",
+   "AA1D1Q05Q1CBSW/XSWI1.Pos",
+   "AA1D1Q02Q2CONTROL/XSWI6.Pos",
+   "AA1D1Q03Q1CONTROL/RREC1.Pos",
+   "AA1D1Q05Q2MU/BTVTR2.Pos",
+   "AA1D1Q05Q2MU/BTVTR6.Pos"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "c42_n10_t1",
+  "formula": "(((((((((Input8 or Input3) and Input2) or Input5) or Input4) or Input6) and Input9) and Input7) and Input10) and (not Input1))",
+  "inputs": [
+   "AA1D1Q01Q1QC1/CSWI1.Pos.stVal",
+   "AA1D1Q04Q1T3S1S1/ATCC1.Pos.stVal",
+   "AA1D1Q01Q1QB2/XSWI1.Pos.stVal",
+   "AA1D1Q04Q1PROTECTION/RBRF1.Pos.stVal",
+   "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+   "AA1D1Q02Q2MEASUREMENT/NTVTR4.Pos.stVal",
+   "AA1D1Q01Q1PROTECTION/RBRF1.Pos.stVal",
+   "AA1D1Q04Q1T3T1P1/YLTC1.Pos.stVal",
+   "AA1D1Q01Q1PROTECTION/PDIS1.Pos.stVal",
+   "AA1D1Q03Q1CONTROL/CSWI2.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "c43_n10_t2",
+  "formula": "((((Input9 or Input8) ^ Input3) and Input6) and (not Input10) or (not Input4) and Input7 and Input1 ^ Input2) or Input5",
+  "inputs": [
+   "AA1D1Q02Q1CONTROL/RSYN1",
+   "AA1D1Q04Q1PROTECTION/PTOC1",
+   "AA1D1Q02Q2MEASUREMENT/ATVTR1",
+   "AA1D1Q04Q1QB1/CSWI1",
+   "AA1D1Q05Q2MU/ATVTR5",
+   "AA1D1Q04Q1QB2/CILO1",
+   "AA1D1Q02Q1CONTROL/CSWI4",
+   "AA1D1Q05Q2MU/BC1MMXU1",
+   "AA1D1Q03Q1CONTROL/XSWI1",
+   "AA1D1Q02Q1CONTROL/CSWI1"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "example_from_file",
+  "formula": "(Input1 and (Input2 or (Input3 and Input4 and Input5)) and Input6)",
+  "inputs": [
+   "AA1D1Q01Q1QA1/CSWI1.Pos",
+   "AA1D1Q01Q1QB2/CSWI1.Pos",
+   "AA1D1Q05Q1CBSW/XCBR1.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI1.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI2.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI3.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ },
+ {
+  "name": "example_single_point",
+  "formula": "Input1 or Input2 or Input3 or Input4 or Input5 or Input6",
+  "inputs": [
+   "AA1D1Q01Q1QA1/CSWI1.Pos",
+   "AA1D1Q01Q1QB2/CSWI1.Pos",
+   "AA1D1Q05Q1CBSW/XCBR1.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI1.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI2.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI3.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": null,
+  "test_type": 1
+ },
+ {
+  "name": "example_typed",
+  "formula": "((Input3 and Input4 and Input5) or Input2) and Input1 and Input6",
+  "inputs": [
+   "AA1D1Q01Q1QA1/CSWI1.Pos",
+   "AA1D1Q01Q1QB2/CSWI1.Pos",
+   "AA1D1Q05Q1CBSW/XCBR1.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI1.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI2.Pos.stVal",
+   "AA1D1Q05Q1CBSW/XSWI3.Pos.stVal"
+  ],
+  "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+  "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
+  "test_type": 2
+ }
+]

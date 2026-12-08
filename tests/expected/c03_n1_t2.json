@@ -1,0 +1,90 @@
+{
+  "version": "1.2",
+  "testCases": [
+    {
+      "name": "c03_n1_t2",
+      "parent": "AA1D1Q01Q1",
+      "autoSetControlValues": true,
+      "autoAssess": true,
+      "assessmentLockoutTime": 1.5,
+      "autoAssessTimeout": 1.5,
+      "switchOperationTime": 1.5,
+      "signalGroups": [
+        {
+          "groupType": "CONTROL",
+          "signalRefs": [
+            "AA1D1Q03Q2CONTROL/XSWI5"
+          ]
+        },
+        {
+          "groupType": "ASSESS",
+          "signalRefs": [
+            "AA1D1Q01Q1QB1/CILO1.EnaCls"
+          ]
+        },
+        {
+          "groupType": "COMMAND",
+          "signalRefs": [
+            "AA1D1Q01Q1QB1/CSWI1.Pos"
+          ]
+        }
+      ],
+      "testSteps": [
+        {
+          "description": "",
+          "ordered": false,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI5",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_POSITION_CHANGED"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI5",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_BLOCKED_BY_INTERLOCKING"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI5",
+              "value": "POS_OFF"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

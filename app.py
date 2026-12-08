@@ -1,4 +1,4 @@
-"""Interlocking Test Generator: the window. The logic lives in engine.py (built from the published scripts)."""
+"""Interlocking Test Generator: the window. The logic lives in engine.py."""
 import os, sys, threading, tkinter as tk
 from tkinter import filedialog
 import customtkinter as ctk
@@ -490,13 +490,13 @@ class App(ctk.CTk):
         sw = self.v_type.get().startswith("Switchgear")
         os.makedirs(self.v_folder.get(), exist_ok=True)
         out = os.path.join(self.v_folder.get(), name + ".json")
-        self.say("Working. This takes a few seconds.", bad=False)
+        self.say("Working.", bad=False)
         box = {}
 
         def work():
             try:
-                box["n"] = core.generate(self.v_formula.get().strip(), [v.get().strip() for _, v, _, _ in self.rows], self.v_out.get().strip(),
-                                         self.v_cmd.get().strip() if sw else None, 2 if sw else 1, self.scd_path, out, log=lambda t: box.update(log=t))
+                box["n"], box["bad"] = core.generate(self.v_formula.get().strip(), [v.get().strip() for _, v, _, _ in self.rows], self.v_out.get().strip(),
+                                                     self.v_cmd.get().strip() if sw else None, 2 if sw else 1, self.scd_path, out)
             except Exception as e:
                 box["err"] = e
         th = threading.Thread(target=work, daemon=True)
@@ -508,7 +508,7 @@ class App(ctk.CTk):
             if "err" in box:
                 return self.say("The test plan could not be made: " + str(box["err"])[:160])
             self.say()
-            self.done(out, box["n"], "JSON is valid." in box.get("log", ""))
+            self.done(out, box["n"], not box["bad"])
         poll()
 
     def _page_result(self):

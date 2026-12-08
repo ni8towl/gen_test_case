@@ -15,10 +15,8 @@ jobs:
           python-version: "3.12"
       - name: Install
         run: pip install -r requirements-dev.txt
-      - name: Rebuild engine.py from the published scripts
-        run: python build_engine.py legacy
       - name: Check the JSON is unchanged
-        run: python tests/regress.py
+        run: python tests/check.py
         env:
           PYTHONIOENCODING: utf-8
       - name: Build the program

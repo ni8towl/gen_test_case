@@ -1,0 +1,2249 @@
+{
+  "version": "1.2",
+  "testCases": [
+    {
+      "name": "c34_n6_t1",
+      "parent": "AA1D1Q01Q1",
+      "autoSetControlValues": true,
+      "autoAssess": true,
+      "assessmentLockoutTime": 1.5,
+      "autoAssessTimeout": 1.5,
+      "switchOperationTime": 1.5,
+      "signalGroups": [
+        {
+          "groupType": "CONTROL",
+          "signalRefs": [
+            "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+            "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+            "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+            "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+            "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+            "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal"
+          ]
+        },
+        {
+          "groupType": "ASSESS",
+          "signalRefs": [
+            "AA1D1Q01Q1QB1/CILO1.EnaCls"
+          ]
+        },
+        {
+          "groupType": "COMMAND",
+          "signalRefs": []
+        }
+      ],
+      "testSteps": [
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": "false"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q01Q1QA1/XCBR1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR2.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/ATVTR5.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1MEASUREMENT/MMXU1.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/CSWI3.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q03Q2CONTROL/XSWI6.Pos.stVal",
+              "value": true
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
