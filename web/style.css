@@ -43,6 +43,14 @@ input.inp:focus{outline:2px solid #06B6D4;outline-offset:-1px}
 .dut{color:var(--strong);font-size:14px}
 .stats>div{flex:1}.big{font-size:52px;font-weight:800;color:var(--strong);line-height:1.1}.k{font-size:14px}
 .log{background:var(--field);border-radius:8px;padding:12px 14px;font:13px/1.7 Consolas,"DejaVu Sans Mono",monospace;white-space:pre-wrap;color:var(--text)}
+.tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.tl{font-size:13px}.sp{flex:1}
+.chips{display:flex;gap:6px}.chip{background:var(--gate);color:var(--strong);border:2px solid var(--line);border-radius:7px;padding:6px 10px;font-size:12px;font-weight:700;cursor:grab;user-select:none;touch-action:none}
+.chip:hover{border-color:#06B6D4}
+.btn.sm{padding:8px 12px;font-size:13px;margin-left:0}
+.tip{margin-top:8px}.tip a{color:var(--accent)}
+#draw svg{touch-action:none;user-select:none;background:var(--field);border-radius:8px}
+#draw .port{cursor:crosshair}#draw .gate{cursor:move}#draw .hit{cursor:pointer}
+input[readonly].inp{color:var(--text)}
 #draw{min-height:230px}#draw svg{width:100%;height:auto;display:block}
 #draw .empty{display:flex;align-items:center;justify-content:center;height:230px;font-size:13px}
 select{background:var(--btn);color:var(--strong);border:0;border-radius:7px;padding:9px 10px;font-size:14px;margin:0 8px 0 6px}

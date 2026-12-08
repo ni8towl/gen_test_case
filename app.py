@@ -1,5 +1,5 @@
 """Interlocking Test Generator: the window. The logic lives in engine.py."""
-import os, sys, threading, tkinter as tk
+import os, shutil, sys, threading, tkinter as tk
 from tkinter import filedialog
 import customtkinter as ctk
 from PIL import Image
@@ -438,6 +438,11 @@ class App(ctk.CTk):
         button(r, "Browse", self.browse_scd, width=100).pack(side="left", padx=10)
         self.l_scd = ctk.CTkLabel(r, text="", font=F(13, True), text_color=MINT, width=230, anchor="w")
         self.l_scd.pack(side="left")
+        r = ctk.CTkFrame(c, fg_color="transparent")
+        r.pack(fill="x", padx=18, pady=(0, 12))
+        ctk.CTkLabel(r, text="No SCD file at hand?", font=F(13), text_color=HINT).pack(side="left")
+        ctk.CTkButton(r, text="Save the example SCD file", command=self.save_example_scd, height=30, corner_radius=7, font=F(13, True),
+                      fg_color=BTN, hover_color=BTN_H, text_color=WHITE).pack(side="left", padx=10)
         c = Card(p, "Device under test")
         c.pack(fill="x", pady=(0, 12))
         self.l_dut = ctk.CTkLabel(c, text="Shown after you choose the SCD file", font=ctk.CTkFont(family=MONO, size=14), text_color=TEXT)
@@ -479,6 +484,12 @@ class App(ctk.CTk):
         self.scd_ok = True
         self.l_scd.configure(text=f"✓ all {len(self.addresses())} signals found", text_color=MINT)
         self.say()
+
+    def save_example_scd(self):
+        path = filedialog.asksaveasfilename(title="Save the example SCD file", initialfile="20240610_NUCBX1.scd", defaultextension=".scd", filetypes=[("SCD files", "*.scd")])
+        if path:
+            shutil.copyfile(res("examples", "20240610_NUCBX1.scd"), path)
+            self.say("Example SCD file saved.", bad=False)
 
     def pick_folder(self):
         d = filedialog.askdirectory(title="Save the test plan in")

@@ -34,7 +34,7 @@ Example files are in `examples`.
 ## Limits
 
 - Up to 10 inputs. The plan doubles with every input (10 inputs give 1,024 combinations).
-- Blocks: AND, OR, XOR and negated inputs. No timers or latches.
+- Blocks read from a file: AND, OR, XOR and negated inputs. The web version also has a diagram editor with AND, OR, XOR, NAND, NOR, XNOR and NOT. No timers or latches.
 - One output for each test plan.
 - The JSON format was tested by import into StationScout 3.00.
 

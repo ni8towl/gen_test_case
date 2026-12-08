@@ -22,14 +22,23 @@
   <main>
     <section id="p0">
       <h2>Where does the logic come from?</h2>
-      <p class="sub">Import a function block diagram, or type the logic yourself. Your files stay on your computer.</p>
+      <p class="sub">Import a function block diagram, draw the logic here, or type the formula. Your files stay on your computer.</p>
       <div class="card"><div class="lab">IEC 61131-3 file (PLCopen XML)</div>
         <div class="row"><div class="inp" id="plcName"></div><label class="btn">Browse<input type="file" id="plcFile" accept=".xml" hidden></label><span class="st" id="plcSt"></span></div></div>
-      <div class="card grow"><div class="lab">Logic read from the file</div><div id="draw"></div></div>
+      <div class="card grow" id="edCard"><div class="lab">Logic diagram</div>
+        <div class="tools">
+          <span class="tl">Inputs</span><select id="nSel"></select>
+          <span class="tl">Drag a gate onto the diagram</span>
+          <span class="chips" id="chips"></span>
+          <span class="sp"></span>
+          <button class="btn sm" id="del">Delete selected</button><button class="btn sm" id="clear">Clear</button><button class="btn sm p" id="val">Validate</button>
+        </div>
+        <div id="draw"></div>
+        <div class="hint tip">Drag from the dot on the right of an input or a gate to the gate it feeds, or to Output1. Click a line or a gate to select it.</div></div>
       <div class="card"><div class="lab">Logic formula</div>
-        <div class="row"><span id="nWrap" hidden>Inputs <select id="nSel"></select></span><input class="inp mono" id="formula" spellcheck="false"></div></div>
-      <div class="foot"><span class="msg" id="m0" data-hint='No file? Choose "Type the logic". To try the tool, choose "Load the example".'></span>
-        <span><button class="btn" id="ex">Load the example</button><button class="btn" id="manual">Type the logic</button><button class="btn p" id="n0">Next</button></span></div>
+        <div class="row"><input class="inp mono" id="formula" spellcheck="false" readonly></div></div>
+      <div class="foot"><span class="msg" id="m0" data-hint='Import a file, or build the logic in the diagram and choose "Validate". To try the tool, choose "Load the example".'></span>
+        <span><button class="btn" id="ex">Load the example</button><button class="btn" id="manual">Type the formula</button><button class="btn p" id="n0">Next</button></span></div>
     </section>
     <section id="p1" hidden>
       <h2>Check the signals</h2>
@@ -45,7 +54,8 @@
       <h2>Choose the substation file</h2>
       <p class="sub">The tool checks every signal against the SCD file. The file is read in your browser and is not uploaded.</p>
       <div class="card"><div class="lab">Substation file (SCD)</div>
-        <div class="row"><div class="inp" id="scdName"></div><label class="btn">Browse<input type="file" id="scdFile" accept=".scd,.xml" hidden></label><span class="st" id="scdSt"></span></div></div>
+        <div class="row"><div class="inp" id="scdName"></div><label class="btn">Browse<input type="file" id="scdFile" accept=".scd,.xml" hidden></label><span class="st" id="scdSt"></span></div>
+        <div class="hint tip">No SCD file at hand? <a href="examples/20240610_NUCBX1.scd" download id="exScd">Download the example SCD file</a></div></div>
       <div class="card"><div class="lab">Device under test</div><div class="mono dut" id="dut">Shown after you choose the SCD file</div></div>
       <div class="card"><div class="lab">Name of the test plan</div><div class="row"><input class="inp" id="name" value="Interlocking_test"></div></div>
       <div class="foot"><span class="msg" id="m2" data-hint="No Excel file is needed."></span>
