@@ -1,8 +1,11 @@
 name: Build Windows installer
 on:
   workflow_dispatch:
-  push:
-    tags: ["v*"]
+    inputs:
+      release_tag:
+        description: "Publish as a release with this tag (for example v1.0). Leave empty for a test build."
+        required: false
+        default: ""
 permissions:
   contents: write
 jobs:
@@ -31,7 +34,14 @@ jobs:
           name: InterlockingTestGenerator_Setup
           path: dist/InterlockingTestGenerator_Setup_*.exe
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ inputs.release_tag }}
+          name: Interlocking Test Generator ${{ inputs.release_tag }}
+          target_commitish: ${{ github.sha }}
+          body: |
+            Windows installer. Download the Setup file and run it.
+            Windows may show an "unknown publisher" warning because the installer is not signed. Choose "More info", then "Run anyway".
+            No installation: use the web version at https://ni8towl.github.io/gen_test_case/
           files: dist/InterlockingTestGenerator_Setup_*.exe
