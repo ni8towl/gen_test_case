@@ -1,0 +1,36 @@
+name: Publish the web version
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["web/**", "engine.py", "core.py", "examples/**", "assets/**", ".github/workflows/pages.yml"]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check the JSON is unchanged
+        run: python tests/check.py
+      - name: Get the Python runtime for the browser
+        run: npm install --prefix pyo pyodide@314.0.8
+      - name: Collect the site
+        run: python web/build.py pyo/node_modules/pyodide _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -11,7 +11,11 @@ You draw the logic once as a function block diagram (IEC 61131-3). The tool read
 
 No Python, no Excel file.
 
-## Install
+## Use it online
+
+Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed. The logic runs inside your browser, so your files are not uploaded.
+
+## Install on Windows
 
 1. Open the Releases page of this repository.
 2. Download `InterlockingTestGenerator_Setup`.
@@ -41,7 +45,7 @@ IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC
 ## For developers
 
 - `engine.py` holds the logic. It uses only the Python standard library.
-- `app.py` is the window (CustomTkinter). `core.py` connects the two.
+- `app.py` is the Windows window (CustomTkinter). `web` is the web page; it runs the same `engine.py` in the browser with Pyodide. `core.py` connects them.
 - `python tests/check.py` rebuilds 49 reference test plans and compares them byte for byte.
 - `pyinstaller packaging/app.spec` builds the program. `packaging/installer.iss` builds the installer (Inno Setup).
 

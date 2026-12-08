@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interlocking Test Generator</title>
+<link rel="icon" href="assets/owl.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside>
+    <h1>Interlocking<br>Test Generator</h1>
+    <p class="ver">version 1.0, web</p>
+    <nav id="nav"></nav>
+    <div class="brand">
+      <label class="sw"><input type="checkbox" id="mode" checked><span class="tr"><span class="kn"></span></span>Dark mode</label>
+      <div class="r"><img id="owl" src="assets/owl.png" alt="">Ni8towl</div>
+      <div class="t">Engineering the modern grid</div>
+    </div>
+  </aside>
+  <main>
+    <section id="p0">
+      <h2>Where does the logic come from?</h2>
+      <p class="sub">Import a function block diagram, or type the logic yourself. Your files stay on your computer.</p>
+      <div class="card"><div class="lab">IEC 61131-3 file (PLCopen XML)</div>
+        <div class="row"><div class="inp" id="plcName"></div><label class="btn">Browse<input type="file" id="plcFile" accept=".xml" hidden></label><span class="st" id="plcSt"></span></div></div>
+      <div class="card grow"><div class="lab">Logic read from the file</div><div id="draw"></div></div>
+      <div class="card"><div class="lab">Logic formula</div>
+        <div class="row"><span id="nWrap" hidden>Inputs <select id="nSel"></select></span><input class="inp mono" id="formula" spellcheck="false"></div></div>
+      <div class="foot"><span class="msg" id="m0" data-hint='No file? Choose "Type the logic". To try the tool, choose "Load the example".'></span>
+        <span><button class="btn" id="ex">Load the example</button><button class="btn" id="manual">Type the logic</button><button class="btn p" id="n0">Next</button></span></div>
+    </section>
+    <section id="p1" hidden>
+      <h2>Check the signals</h2>
+      <p class="sub">The IEC 61850 address of each input and output. Change any of them, or type them if the file has none.</p>
+      <div class="card"><div class="thead"><span class="c1">NAME</span><span class="c2">ROLE</span><span class="c3">IEC 61850 ADDRESS</span><span class="c4">SOURCE</span></div><div id="rows"></div></div>
+      <div class="card"><div id="rows2"></div></div>
+      <div class="card"><div class="row"><span class="lab nomar">Test type</span>
+        <div class="seg" id="seg"><button data-t="1">Single point (true / false)</button><button data-t="2" class="a">Switchgear (open / closed)</button></div><span class="hint" id="typeHint"></span></div></div>
+      <div class="foot"><span class="msg" id="m1" data-hint="The list follows the logic: one row for each input, up to 10."></span>
+        <span><button class="btn" id="b1">Back</button><button class="btn p" id="n1">Next</button></span></div>
+    </section>
+    <section id="p2" hidden>
+      <h2>Choose the substation file</h2>
+      <p class="sub">The tool checks every signal against the SCD file. The file is read in your browser and is not uploaded.</p>
+      <div class="card"><div class="lab">Substation file (SCD)</div>
+        <div class="row"><div class="inp" id="scdName"></div><label class="btn">Browse<input type="file" id="scdFile" accept=".scd,.xml" hidden></label><span class="st" id="scdSt"></span></div></div>
+      <div class="card"><div class="lab">Device under test</div><div class="mono dut" id="dut">Shown after you choose the SCD file</div></div>
+      <div class="card"><div class="lab">Name of the test plan</div><div class="row"><input class="inp" id="name" value="Interlocking_test"></div></div>
+      <div class="foot"><span class="msg" id="m2" data-hint="No Excel file is needed."></span>
+        <span><button class="btn" id="b2">Back</button><button class="btn p" id="gen">Generate</button></span></div>
+    </section>
+    <section id="p3" hidden>
+      <h2>Test plan ready</h2>
+      <p class="sub">Every combination of the inputs is now a test step.</p>
+      <div class="card"><div class="row stats"><div><div class="big" id="s0"></div><div class="k">test steps created</div></div><div><div class="big" id="s1"></div><div class="k">inputs controlled</div></div><div><div class="big" id="s2"></div><div class="k">format check</div></div></div></div>
+      <div class="card"><div class="lab">Result file</div><div class="row"><div class="inp mono" id="resName"></div><button class="btn p" id="dl">Download</button></div></div>
+      <div class="card grow"><div class="lab">What happened</div><pre class="log" id="log"></pre></div>
+      <div class="foot"><span class="msg" id="m3" data-hint="Next: import the JSON file into your test tool."></span><span><button class="btn" id="again">New test</button></span></div>
+    </section>
+    <div id="loading">Starting the tool. This takes a few seconds the first time.</div>
+  </main>
+</div>
+<script src="pyodide/pyodide.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
