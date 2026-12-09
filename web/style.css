@@ -13,6 +13,8 @@ aside h1{color:var(--strong);font-size:19px;padding:0 24px}
 .brand{position:absolute;left:22px;bottom:20px}
 .brand .r{display:flex;align-items:center;gap:10px;color:var(--strong);font-size:18px;font-weight:700}
 .brand img{width:44px;height:44px}.brand .t{color:var(--accent);font-size:12px;margin-top:6px}
+.demo{display:flex;align-items:center;gap:10px;width:200px;background:var(--btn);color:var(--strong);border-radius:8px;padding:10px 12px;font-size:14px;font-weight:600;text-decoration:none;margin-bottom:16px}
+.demo:hover{background:var(--btnh)}.demo .pl{width:24px;height:24px;border-radius:12px;background:#06B6D4;color:#04121A;display:flex;align-items:center;justify-content:center;font-size:11px}
 .sw{display:flex;align-items:center;gap:10px;font-size:13px;margin-bottom:16px;cursor:pointer}
 .sw input{display:none}.tr{width:38px;height:20px;border-radius:10px;background:var(--line);position:relative;display:inline-block}
 .kn{position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:8px;background:var(--hint);transition:left .15s}
