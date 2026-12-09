@@ -1,9 +1,8 @@
 "use strict";
-// Interlocking Test Generator. The logic is engine.py,
-// run in the browser by Pyodide. No file leaves the computer.
+// Interlocking Test Generator: the page. The logic is in engine.js. No file leaves the computer.
 const $ = (id) => document.getElementById(id);
 const STEPS = ["Logic and signals", "Substation file", "Generate"];
-const S = { py: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null };
+const S = { scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
@@ -28,29 +27,19 @@ function setMode(dark) {
   draw();
 }
 
-// ---------------------------------------------------------------- Python
-async function start() {
-  S.py = await loadPyodide({ indexURL: "pyodide/" });
-  for (const f of ["engine.py", "core.py"]) {
-    S.py.FS.writeFile("/home/pyodide/" + f, await (await fetch("py/" + f)).text());
-  }
-  S.py.runPython("import json, core");
-  $("loading").hidden = true;
-  $("loading").style.display = "none";
+// ---------------------------------------------------------------- files
+// Reads an XML file as text, in the encoding the file itself declares.
+async function xmlText(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let enc = "utf-8";
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) enc = "utf-16le";
+  else if (bytes[0] === 0xFE && bytes[1] === 0xFF) enc = "utf-16be";
+  else { const m = /encoding=["']([\w.-]+)["']/.exec(new TextDecoder("latin1").decode(bytes.subarray(0, 200))); if (m) enc = m[1]; }
+  try { return new TextDecoder(enc).decode(bytes); } catch (e) { return new TextDecoder().decode(bytes); }
 }
-function call(expr, args) {
-  S.py.globals.set("args", S.py.toPy(args || {}));
-  return JSON.parse(S.py.runPython(`
-try:
-    _r = {"ok": ${expr}}
-except (ValueError, core.PlanError) as e:
-    _r = {"problem": str(e)}
-except Exception as e:
-    _r = {"error": str(e)}
-json.dumps(_r)`));
-}
-async function putFile(file, path) {
-  S.py.FS.writeFile(path, new Uint8Array(await file.arrayBuffer()));
+// Runs a step of the logic. Returns {ok: result}, or {problem: text for the user}, or {error: text}.
+function call(fn) {
+  try { return { ok: fn() }; } catch (e) { return e instanceof Engine.PlanError ? { problem: e.message } : { error: e.message }; }
 }
 
 // ---------------------------------------------------------------- 1 logic and signals
@@ -58,13 +47,12 @@ async function putFile(file, path) {
 const GATES = { AND: "and", OR: "or", XOR: "^", NAND: "and", NOR: "or", XNOR: "^", NOT: "" };
 const NEGATED = { NAND: 1, NOR: 1, XNOR: 1, NOT: 1 };
 const TX = 16, TW = 262, TH = 52, PITCH = 60, Y0 = 134, BW = 86, GMIN = TX + TW + 30;
-const E = { gates: {}, wires: [], sel: null, seq: 0, typed: false, valid: false, drag: null, panMode: false, space: false, v: { x: 0, y: 0, k: 1 }, fitted: false };
+const E = { gates: {}, wires: [], out: null, sel: null, seq: 0, typed: false, valid: false, drag: null, panMode: false, space: false, v: { x: 0, y: 0, k: 1 }, fitted: false };
 const inId = (i) => "in" + i;
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 async function loadPlc(file) {
-  await putFile(file, "/tmp/logic.xml");
-  const r = call('core.read_plc("/tmp/logic.xml")');
+  const text = await xmlText(file), r = call(() => Engine.readPlc(Engine.parse(text)));
   if (!r.ok) { status("plcSt", "✕ not readable", true); return say(r.problem || "This file is not a PLCopen XML export."); }
   const plc = r.ok;
   if (plc.unsupported.length) {
@@ -82,7 +70,7 @@ async function loadPlc(file) {
 // turns the graph read from the file into editor gates and wires, with a first layout
 function fromGraph(plc) {
   const g = plc.graph, names = plc.inputs.map((d) => d.name), idOf = {}, depth = {}, y = {};
-  E.gates = {}; E.wires = []; E.sel = null; E.seq = 0;
+  E.gates = {}; E.wires = []; E.out = null; E.sel = null; E.seq = 0;
   for (const [k, nm] of Object.entries(g.in_ids)) { idOf[k] = inId(Math.max(0, names.indexOf(nm))); y[k] = inY(Math.max(0, names.indexOf(nm))); }
   const dep = (k) => (k in g.in_ids) ? 0 : (depth[k] ??= 1 + Math.max(0, ...g.block_inputs[k].map(([r]) => dep(r))));
   Object.keys(g.blocks).forEach(dep);
@@ -125,8 +113,8 @@ function setN(n) {
 function changed() { E.valid = false; S.plan = null; if (!E.typed) $("formula").value = ""; draw(); }
 function logicOk() {
   if (!E.typed && !E.valid && !validate()) return false;
-  const r = call('core.check_formula(args["f"], args["n"])', { f: $("formula").value.trim(), n: S.n });
-  if (r.ok) { say(r.ok); return false; }
+  const problem = Engine.checkFormula($("formula").value, S.n);
+  if (problem) { say(problem); return false; }
   return true;
 }
 function status(id, text, bad) { $(id).textContent = text; $(id).className = "st" + (bad ? " bad" : ""); }
@@ -168,9 +156,10 @@ function validate() {
 // ---------------------------------------------------------------- drawing the diagram
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
 function inY(i) { return Y0 + PITCH * i; }
-function outX() { return Math.max(TX + TW + 380, ...Object.values(E.gates).map((g) => g.x + g.w + 70)); }
-function outY() { return Math.max(170, (inY(0) + inY(S.n - 1)) / 2); }
-function world() { return { w: outX() + TW + 16, h: Math.max(inY(S.n - 1) + 46, outY() + 46, ...Object.values(E.gates).map((g) => g.y + 60)) }; }
+// Output1 places itself to the right of the gates until the user moves it; then it stays where it was put.
+function outX() { return E.out ? E.out.x : Math.max(TX + TW + 380, ...Object.values(E.gates).map((g) => g.x + g.w + 70)); }
+function outY() { return E.out ? E.out.y : Math.max(170, (inY(0) + inY(S.n - 1)) / 2); }
+function world() { return { w: Math.max(outX() + TW, TX + TW + 380, ...Object.values(E.gates).map((g) => g.x + g.w + 40)) + 16, h: Math.max(inY(S.n - 1) + 46, outY() + 46, ...Object.values(E.gates).map((g) => g.y + 60)) }; }
 function gateH(id) { return E.gates[id].type === "NOT" ? 30 : Math.max(46, 18 * sources(id).length + 14); }
 function pos(id) {                      // where a wire leaves this node
   if (id.startsWith("in")) return { x: TX + TW, y: inY(+id.slice(2)) };
@@ -178,7 +167,7 @@ function pos(id) {                      // where a wire leaves this node
 }
 function tile(sig, x, y, name, role, col, value, off) {
   const gate = css("--gate"), strong = css("--strong"), text = css("--text"), line = css("--line");
-  return `<g${sig === "out" ? ' data-node="out"' : ""}><rect x="${x}" y="${y - TH / 2}" width="${TW}" height="${TH}" rx="8" fill="${gate}" stroke="${line}"/>
+  return `<g${sig === "out" ? ' data-node="out" class="outtile"' : ""}><rect x="${x}" y="${y - TH / 2}" width="${TW}" height="${TH}" rx="8" fill="${gate}" stroke="${line}"/>
 <rect x="${x}" y="${y - TH / 2}" width="6" height="${TH}" rx="3" fill="${col}"/>
 <text x="${x + 16}" y="${y - 11}" font-size="12" font-weight="700" fill="${strong}">${name}</text><text x="${x + TW - 10}" y="${y - 11}" text-anchor="end" font-size="11" fill="${text}">${role}</text>
 <foreignObject x="${x + 14}" y="${y - 5}" width="${TW - 24}" height="26"><input xmlns="http://www.w3.org/1999/xhtml" class="ti" data-sig="${sig}" value="${esc(value)}" spellcheck="false" placeholder="${off ? "not used" : "type the IEC 61850 address"}"${off ? " disabled" : ""}></foreignObject></g>`;
@@ -193,7 +182,7 @@ function draw() {
   // command lane
   s += `<rect x="8" y="10" width="${wd.w - 16}" height="64" rx="10" fill="${css("--side")}"/><text x="24" y="38" font-size="12" font-weight="700" fill="${strong}">Command signal (optional)</text>
 <text x="24" y="56" font-size="11.5" fill="${text}">${S.type === 2 ? "Type the address in the Send1 tile. Leave it empty for no command." : "Not used for the single point signal type."}</text>`;
-  s += tile("cmd", X, 42, "Send1", "Command", css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
+  s += tile("cmd", wd.w - TW - 16, 42, "Send1", "Command", css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
   s += `<circle cx="${TX + 6}" cy="92" r="5" fill="${css("--in")}"/><text x="${TX + 18}" y="96" font-size="12" font-weight="700" fill="${strong}">Control signals</text><text x="${TX + 118}" y="96" font-size="11.5" fill="${text}">the tool changes these</text>`;
   s += `<circle cx="${X + 6}" cy="${Y - 44}" r="5" fill="#10B981"/><text x="${X + 18}" y="${Y - 40}" font-size="12" font-weight="700" fill="${strong}">Assess signal</text><text x="${X + 106}" y="${Y - 40}" font-size="11.5" fill="${text}">the tool checks this</text>`;
   if (!E.typed) E.wires.forEach((w, i) => {
@@ -265,6 +254,7 @@ function wireEditor() {
     else if (e.button !== 0) return;
     else if (t.dataset.port !== undefined) { const a = pos(t.dataset.port); E.drag = { wire: t.dataset.port, x0: a.x, y0: a.y, ...pt(e) }; }
     else if (t.dataset.wire !== undefined) { E.sel = "w" + t.dataset.wire; }
+    else if (t.closest(".outtile")) { const p = pt(e); E.drag = { out: true, dx: p.x - outX(), dy: p.y - outY() }; }
     else if (t.closest(".gate")) { const id = t.closest(".gate").dataset.node, p = pt(e), g = E.gates[id]; E.sel = id; E.drag = { move: id, dx: p.x - g.x, dy: p.y - g.y }; }
     else { E.sel = null; pan(); }
     e.preventDefault(); draw();
@@ -279,6 +269,7 @@ function wireEditor() {
     if (d.pan) { E.v.x = d.vx - (e.clientX - d.sx) / E.v.k; E.v.y = d.vy - (e.clientY - d.sy) / E.v.k; return draw(); }
     const p = pt(e);
     if (d.wire) { d.x = p.x; d.y = p.y; }
+    else if (d.out) E.out = { x: Math.max(GMIN, p.x - d.dx), y: Math.max(126, p.y - d.dy) };
     else if (d.move) { const g = E.gates[d.move]; g.x = Math.max(GMIN, p.x - d.dx); g.y = Math.max(100, p.y - d.dy); }
     draw();
   });
@@ -300,7 +291,7 @@ function wireEditor() {
   $("chips").innerHTML = Object.keys(GATES).map((g) => `<span class="chip" data-g="${g}">${g}</span>`).join("");
   $("chips").addEventListener("pointerdown", (e) => { if (e.target.dataset.g) { E.drag = { chip: e.target.dataset.g }; e.preventDefault(); } });
   $("del").onclick = removeSelected; $("val").onclick = validate;
-  $("clear").onclick = () => { E.gates = {}; E.wires = []; E.sel = null; E.seq = 0; say(); changed(); };
+  $("clear").onclick = () => { E.gates = {}; E.wires = []; E.out = null; E.sel = null; E.seq = 0; say(); changed(); };
   $("zi").onclick = () => zoom(1.2); $("zo").onclick = () => zoom(1 / 1.2); $("zf").onclick = fit;
   $("zp").onclick = () => { E.panMode = !E.panMode; $("zp").classList.toggle("a", E.panMode); };
 }
@@ -319,15 +310,15 @@ function goSignal(sig) {
 
 // ---------------------------------------------------------------- 2 substation file: every signal is checked
 async function loadScd(file) {
-  await putFile(file, "/tmp/station.scd");
-  S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; checkSignals();
+  const text = await xmlText(file), r = call(() => Engine.parse(text));
+  S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; checkSignals();
 }
 function checkSignals() {
   const g = signals(), list = g.inputs.map((a, i) => ["Input" + (i + 1), a]).concat([["Output1", g.assess]], g.command ? [["Send1", g.command]] : []);
   S.scdOk = false; S.parent = null;
-  const r = call('core.check_signals(args["s"], args["l"])', { s: S.hasScd ? "/tmp/station.scd" : null, l: list });
+  const r = S.hasScd && !S.scd ? {} : call(() => Engine.checkSignals(S.scd, list));
   if (!r.ok) { status("scdSt", "✕ not readable", true); $("chk").innerHTML = ""; $("chkCnt").textContent = ""; $("chkText").textContent = ""; say("This file is not a readable SCD file."); return false; }
-  if (S.hasScd) { const d = call('core.check_scd("/tmp/station.scd", args["a"], args["o"])', { a: [], o: g.assess }); S.parent = d.ok ? d.ok[0] : null; }
+  if (S.hasScd) S.parent = Engine.findDevice(Engine.readScd(S.scd).ieds, g.assess);
   const bad = r.ok.filter((x) => !x.ok).length, col = (n) => (n === "Output1" ? "#10B981" : n === "Send1" ? css("--cmd") : css("--in"));
   const sigOf = (n) => (n === "Output1" ? "out" : n === "Send1" ? "cmd" : "in" + (+n.slice(5) - 1));
   $("chk").innerHTML = r.ok.map((x) => `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
@@ -355,10 +346,9 @@ function generate() {
   const name = $("name").value.trim();
   if (!name || /[\\/:*?"<>|]/.test(name)) return say('Give the test plan a name without these characters: \\ / : * ? " < > |');
   const g = signals();
-  const r = call('core.make_plan(args["f"], list(args["i"]), args["o"], args["c"], args["t"], "/tmp/station.scd", args["n"])',
-    { f: $("formula").value.trim(), i: g.inputs, o: g.assess, c: g.command, t: S.type, n: name });
+  const r = call(() => Engine.makePlan($("formula").value, g.inputs, g.assess, g.command, S.type, S.scd, name));
   if (!r.ok) return say(r.problem || ("The test plan could not be made: " + r.error));
-  const [text, steps, problems] = r.ok, valid = problems.length === 0;
+  const { text, steps, problems } = r.ok, valid = problems.length === 0;
   // on Windows, write Windows line ends, as the earlier Windows tool did
   S.plan = { name: name + ".json", text: /Win/.test(navigator.platform) ? text.replace(/\n/g, "\r\n") : text };
   $("s0").textContent = steps; $("s1").textContent = S.n; $("s2").textContent = valid ? "✓" : "✕";
@@ -397,4 +387,3 @@ document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setTy
 $("mode").onchange = (e) => setMode(e.target.checked);
 let saved = "dark"; try { saved = localStorage.getItem("itg-mode") || "dark"; } catch (e) { /* default */ }
 $("mode").checked = saved !== "light"; wireEditor(); show(0); setMode(saved !== "light");
-start().catch((e) => { $("loading").textContent = "The tool could not start in this browser: " + e.message; });

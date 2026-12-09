@@ -54,11 +54,11 @@ input[readonly].inp{color:var(--text)}
 
 #draw .empty{display:flex;align-items:center;justify-content:center;height:230px;font-size:13px}
 select{background:var(--btn);color:var(--strong);border:0;border-radius:7px;padding:9px 10px;font-size:14px;margin:0 8px 0 6px}
-#loading{position:absolute;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:15px;color:var(--text)}
 .canvas{position:relative}
 #draw{height:calc(100vh - 402px);min-height:360px;background:var(--field);border-radius:8px;overflow:hidden}
 #draw svg{width:100%;height:100%;display:block;touch-action:none;user-select:none;cursor:grab}
 #draw svg.panning{cursor:grabbing}
+#draw .outtile{cursor:move}
 #draw .ti{width:100%;height:100%;box-sizing:border-box;background:var(--field);border:1px solid var(--line);border-radius:5px;color:var(--strong);font:11.5px Consolas,"DejaVu Sans Mono",monospace;padding:0 8px;cursor:text}
 #draw .ti:focus{outline:none;border:2px solid #06B6D4;padding:0 7px}
 #draw .ti:disabled{color:var(--hint)}

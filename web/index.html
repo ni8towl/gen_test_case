@@ -42,7 +42,7 @@
         <div class="canvas"><div id="draw"></div>
           <div class="zoom"><button id="zo" title="Zoom out">−</button><span id="zl">100%</span><button id="zi" title="Zoom in">+</button><button id="zf">Fit view</button><button id="zp">Pan</button></div>
         </div>
-        <div class="hint tip">Connect: drag from a dot to a gate or to Output1. Zoom: mouse wheel. Pan: drag the background or hold the middle button.</div></div>
+        <div class="hint tip">Connect: drag from a dot to a gate or to Output1. Move: drag a gate or the Output1 tile. Zoom: mouse wheel. Pan: drag the background.</div></div>
       <div class="card"><div class="row"><span class="lab nomar">Logic formula</span><input class="inp mono" id="formula" spellcheck="false" readonly></div></div>
       <div class="foot"><span class="msg" id="m0" data-hint='Import a file or build the logic in the diagram. Then choose "Validate".'></span>
         <span><button class="btn" id="manual">Type the formula</button><button class="btn p" id="n0">Next</button></span></div>
@@ -71,10 +71,9 @@
       <div class="foot"><span class="msg" id="m2" data-hint="After you generate: import the JSON file into your test tool."></span>
         <span><button class="btn" id="b2">Back</button></span></div>
     </section>
-    <div id="loading">Starting the tool. This takes a few seconds the first time.</div>
   </main>
 </div>
-<script src="pyodide/pyodide.js"></script>
+<script src="engine.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

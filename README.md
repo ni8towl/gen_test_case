@@ -13,7 +13,7 @@ No Python, no Excel file.
 
 ## Open it
 
-Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed. The logic runs inside your browser, so your files are not uploaded.
+Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed. Everything runs inside your browser, so your files are not uploaded.
 
 ## Use
 
@@ -36,10 +36,11 @@ IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC
 
 ## For developers
 
-- `engine.py` holds the logic. It uses only the Python standard library. `core.py` is the thin layer the page calls.
-- `web` is the page. It runs `engine.py` in the browser with Pyodide.
-- `python tests/check.py` rebuilds 49 reference test plans and compares them byte for byte.
-- `python web/build.py <pyodide folder> <output folder>` collects the site. The workflow in `.github/workflows` publishes it.
+- `web/engine.js` holds the logic: the formula, the file readers, the signal check and the test plan. It uses no library.
+- `web/app.js` is the page: the diagram editor and the three steps.
+- `node tests/check.js` rebuilds 49 reference test plans and compares them byte for byte. It needs `@xmldom/xmldom` to read XML outside a browser.
+- `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 49 plans.
+- `python web/build.py <output folder>` collects the site. The workflow in `.github/workflows` tests and publishes it.
 
 ## Licence
 
