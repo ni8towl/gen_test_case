@@ -50,6 +50,11 @@ def check_scd(scd_file, addresses, assess):
     return engine.find_device(ieds, assess), engine.missing_signals(nodes, addresses)
 
 
+def check_signals(scd_file, signals):
+    """One result for each (name, address): {"name", "address", "ok", "problem"}. scd_file may be None."""
+    return engine.check_signals(scd_file, [tuple(x) for x in signals])
+
+
 def make_plan(formula, inputs, assess, command, test_type, scd_file, name):
     """Returns (plan as text, number of test steps, list of format problems)."""
     ieds, nodes = engine.read_scd(scd_file)

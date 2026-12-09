@@ -2,16 +2,19 @@
 // Interlocking Test Generator, web version. The logic is the same engine.py as the Windows program,
 // run in the browser by Pyodide. No file leaves the computer.
 const $ = (id) => document.getElementById(id);
-const STEPS = ["Logic", "Signals", "Substation file", "Generate"];
-const S = { py: null, n: 2, rows: [], addr: ["", ""], orig: [], outAddr: "", outOrig: "", type: 2, step: 0, scdOk: false, hasScd: false, plan: null };
+const STEPS = ["Logic and signals", "Substation file", "Generate"];
+const S = { py: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
   S.step = i;
-  for (let k = 0; k < 4; k++) $("p" + k).hidden = k !== i;
+  for (let k = 0; k < 3; k++) $("p" + k).hidden = k !== i;
   $("nav").innerHTML = STEPS.map((name, k) =>
-    `<div class="step ${k === i ? "on" : k < i ? "done" : ""}"><span class="n">${k < i ? "✓" : k + 1}</span>${name}</div>`).join("");
+    `<div class="step ${k === i ? "on" : k < i ? "done" : ""}" data-k="${k}"><span class="n">${k < i ? "✓" : k + 1}</span>${name}</div>`).join("");
   say();
+  if (i === 0) draw();
+  if (i === 1) checkSignals();
+  if (i === 2) $("res").hidden = !S.plan;
 }
 function say(text, kind) {
   const m = $("m" + S.step);
@@ -50,13 +53,14 @@ async function putFile(file, path) {
   S.py.FS.writeFile(path, new Uint8Array(await file.arrayBuffer()));
 }
 
-// ---------------------------------------------------------------- 1 logic
-// The diagram is a small editor. E holds it: gates, wires and what is selected.
+// ---------------------------------------------------------------- 1 logic and signals
+// The diagram is a small editor. E holds it: gates, wires, what is selected and the view (pan and zoom).
 const GATES = { AND: "and", OR: "or", XOR: "^", NAND: "and", NOR: "or", XNOR: "^", NOT: "" };
 const NEGATED = { NAND: 1, NOR: 1, XNOR: 1, NOT: 1 };
-const W = 900, PW = 112, PH = 28, BW = 86, ROWH = 36;
-const E = { gates: {}, wires: [], sel: null, seq: 0, typed: false, valid: false, drag: null };
+const TX = 16, TW = 262, TH = 52, PITCH = 60, Y0 = 134, BW = 86, GMIN = TX + TW + 30;
+const E = { gates: {}, wires: [], sel: null, seq: 0, typed: false, valid: false, drag: null, panMode: false, space: false, v: { x: 0, y: 0, k: 1 }, fitted: false };
 const inId = (i) => "in" + i;
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 async function loadPlc(file) {
   await putFile(file, "/tmp/logic.xml");
@@ -69,12 +73,11 @@ async function loadPlc(file) {
   }
   setTyped(false);
   S.n = plc.inputs.length; $("nSel").value = S.n;
-  S.addr = plc.inputs.map((d) => d.address); S.orig = S.addr.slice(); S.outAddr = S.outOrig = plc.output.address;
-  $("plcName").textContent = file.name;
-  status("plcSt", `✓ ${S.n} input${S.n !== 1 ? "s" : ""}, 1 output`);
-  fromGraph(plc); buildRows();
+  S.addr = plc.inputs.map((d) => d.address); S.out = plc.output.address; S.plan = null;
+  status("plcSt", `✓ ${file.name}`);
+  fromGraph(plc);
   $("formula").value = plc.formula; E.valid = true;
-  say("Logic read from the file. You can change it in the diagram, then choose Validate.", "ok"); draw();
+  say("Logic read from the file. You can change it in the diagram, then choose Validate.", "ok"); fit();
 }
 // turns the graph read from the file into editor gates and wires, with a first layout
 function fromGraph(plc) {
@@ -83,54 +86,48 @@ function fromGraph(plc) {
   for (const [k, nm] of Object.entries(g.in_ids)) { idOf[k] = inId(Math.max(0, names.indexOf(nm))); y[k] = inY(Math.max(0, names.indexOf(nm))); }
   const dep = (k) => (k in g.in_ids) ? 0 : (depth[k] ??= 1 + Math.max(0, ...g.block_inputs[k].map(([r]) => dep(r))));
   Object.keys(g.blocks).forEach(dep);
-  const maxd = Math.max(0, ...Object.values(depth)), colw = Math.max(130, Math.min(190, (W - 20 - PW - 150 - 80) / Math.max(maxd, 1)));
+  const maxd = Math.max(0, ...Object.values(depth)), colw = 150;
   const mean = (b) => g.block_inputs[b].reduce((a, [r]) => a + y[r], 0) / Math.max(g.block_inputs[b].length, 1);
   for (let d = 1; d <= maxd; d++) {
     let last = -1e9;
     for (const b of Object.keys(g.blocks).filter((k) => depth[k] === d).sort((p, q) => mean(p) - mean(q))) {
-      const h = Math.max(46, 18 * g.block_inputs[b].length + 14), yy = Math.max(mean(b), last + h / 2 + 10, h / 2 + 4);
+      const h = Math.max(46, 18 * g.block_inputs[b].length + 14), yy = Math.max(mean(b), last + h / 2 + 10, 100 + h / 2);
       last = yy + h / 2; y[b] = yy;
-      idOf[b] = addGate(g.blocks[b].toUpperCase(), 20 + PW + 80 + (d - 1) * colw, yy);
+      idOf[b] = addGate(g.blocks[b].toUpperCase(), TX + TW + 96 + (d - 1) * colw, yy);
     }
   }
   for (const b of Object.keys(g.blocks)) {
     for (const [r, neg] of g.block_inputs[b]) {
-      if (neg) { const n = addGate("NOT", E.gates[idOf[b]].x - 62, y[r], true); E.wires.push({ from: idOf[r], to: n }, { from: n, to: idOf[b] }); }
+      if (neg) { const n = addGate("NOT", E.gates[idOf[b]].x - 66, y[r]); E.wires.push({ from: idOf[r], to: n }, { from: n, to: idOf[b] }); }
       else E.wires.push({ from: idOf[r], to: idOf[b] });
     }
   }
   E.wires.push({ from: idOf[g.out_src], to: "out" });
 }
-function addGate(type, x, y, small) {
+function addGate(type, x, y) {
   const id = "g" + (++E.seq), n = Object.values(E.gates).filter((q) => q.type === type).length + 1;
   E.gates[id] = { type, x, y, name: type + n, w: type === "NOT" ? 50 : BW };
   return id;
 }
 function setTyped(on) {
   E.typed = on;
-  $("edCard").hidden = on; $("formula").readOnly = !on;
+  $("formula").readOnly = !on;
   $("manual").textContent = on ? "Use the diagram" : "Type the formula";
-  $("nWrapTyped")?.remove();
-  if (on) {
-    const w = document.createElement("span"); w.id = "nWrapTyped"; w.className = "tl"; w.innerHTML = "Inputs ";
-    const sel = $("nSel").cloneNode(true); sel.id = "nSel2"; sel.value = S.n; sel.onchange = (e) => { $("nSel").value = e.target.value; setN(+e.target.value); };
-    w.appendChild(sel); $("formula").parentNode.insertBefore(w, $("formula"));
-  }
+  for (const id of ["chips", "chipLab", "del", "clear", "val"]) $(id).style.visibility = on ? "hidden" : "";
 }
 function setN(n) {
-  S.n = n;
-  S.addr = Array.from({ length: n }, (_, i) => (S.rows[i] ? S.rows[i].inp.value : (S.addr[i] || "")));
-  S.orig = S.orig.slice(0, n);
+  S.n = n; S.plan = null;
+  S.addr = Array.from({ length: n }, (_, i) => S.addr[i] || "");
   E.wires = E.wires.filter((w) => !(w.from.startsWith("in") && +w.from.slice(2) >= n));
-  buildRows(); changed();
+  changed();
   if (E.typed) $("formula").value = Array.from({ length: n }, (_, i) => "Input" + (i + 1)).join(" or ");
 }
-function changed() { E.valid = false; if (!E.typed) $("formula").value = ""; draw(); }
-function nextLogic() {
-  if (!E.typed && !E.valid && !validate()) return;
+function changed() { E.valid = false; S.plan = null; if (!E.typed) $("formula").value = ""; draw(); }
+function logicOk() {
+  if (!E.typed && !E.valid && !validate()) return false;
   const r = call('core.check_formula(args["f"], args["n"])', { f: $("formula").value.trim(), n: S.n });
-  if (r.ok) return say(r.ok);
-  show(1);
+  if (r.ok) { say(r.ok); return false; }
+  return true;
 }
 function status(id, text, bad) { $(id).textContent = text; $(id).className = "st" + (bad ? " bad" : ""); }
 
@@ -145,12 +142,12 @@ function reaches(from, target, seen = new Set()) {
 function expr(id) {
   if (id.startsWith("in")) return "Input" + (+id.slice(2) + 1);
   const g = E.gates[id], parts = sources(id).map(expr);
-  const core = g.type === "NOT" ? parts[0] : parts.join(` ${GATES[g.type]} `);
-  if (g.type === "NOT") return `(not ${core})`;
+  if (g.type === "NOT") return `(not ${parts[0]})`;
+  const core = parts.join(` ${GATES[g.type]} `);
   return NEGATED[g.type] ? `(not (${core}))` : `(${core})`;
 }
 function validate() {
-  const bad = [], label = (id) => (id.startsWith("in") ? "Input" + (+id.slice(2) + 1) : E.gates[id].name);
+  const bad = [];
   for (let i = 0; i < S.n; i++) if (!E.wires.some((w) => w.from === inId(i))) bad.push(`Input${i + 1} is not connected to a gate or to Output1.`);
   for (const [id, g] of Object.entries(E.gates)) {
     const k = sources(id).length;
@@ -168,42 +165,71 @@ function validate() {
   return true;
 }
 
-// ---------------------------------------------------------------- drawing and editing the diagram
+// ---------------------------------------------------------------- drawing the diagram
 function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
-function inY(i) { return 14 + ROWH * i + ROWH / 2; }
-function height() { return Math.max(260, S.n * ROWH + 28, ...Object.values(E.gates).map((g) => g.y + 50)); }
+function inY(i) { return Y0 + PITCH * i; }
+function outX() { return Math.max(TX + TW + 380, ...Object.values(E.gates).map((g) => g.x + g.w + 70)); }
+function outY() { return Math.max(170, (inY(0) + inY(S.n - 1)) / 2); }
+function world() { return { w: outX() + TW + 16, h: Math.max(inY(S.n - 1) + 46, outY() + 46, ...Object.values(E.gates).map((g) => g.y + 60)) }; }
 function gateH(id) { return E.gates[id].type === "NOT" ? 30 : Math.max(46, 18 * sources(id).length + 14); }
 function pos(id) {                      // where a wire leaves this node
-  if (id.startsWith("in")) return { x: 20 + PW, y: inY(+id.slice(2)) };
+  if (id.startsWith("in")) return { x: TX + TW, y: inY(+id.slice(2)) };
   const g = E.gates[id]; return { x: g.x + g.w, y: g.y };
 }
+function tile(sig, x, y, name, role, col, value, off) {
+  const gate = css("--gate"), strong = css("--strong"), text = css("--text"), line = css("--line");
+  return `<g${sig === "out" ? ' data-node="out"' : ""}><rect x="${x}" y="${y - TH / 2}" width="${TW}" height="${TH}" rx="8" fill="${gate}" stroke="${line}"/>
+<rect x="${x}" y="${y - TH / 2}" width="6" height="${TH}" rx="3" fill="${col}"/>
+<text x="${x + 16}" y="${y - 11}" font-size="12" font-weight="700" fill="${strong}">${name}</text><text x="${x + TW - 10}" y="${y - 11}" text-anchor="end" font-size="11" fill="${text}">${role}</text>
+<foreignObject x="${x + 14}" y="${y - 5}" width="${TW - 24}" height="26"><input xmlns="http://www.w3.org/1999/xhtml" class="ti" data-sig="${sig}" value="${esc(value)}" spellcheck="false" placeholder="${off ? "not used" : "type the IEC 61850 address"}"${off ? " disabled" : ""}></foreignObject></g>`;
+}
 function draw() {
-  const box = $("draw"); if (!box || E.typed) return;
-  const H = height(), line = css("--accent"), strong = css("--strong"), gate = css("--gate"), field = css("--field"), sel = "#F97316";
+  const box = $("draw"); if (!box || !box.clientWidth) return;
+  if (!E.fitted) { E.fitted = true; return fit(); }
+  const cw = box.clientWidth, ch = box.clientHeight, v = E.v, wd = world(), X = outX(), Y = outY();
+  const line = css("--accent"), strong = css("--strong"), text = css("--text"), gate = css("--gate"), field = css("--field"), sel = "#F97316";
+  const act = document.activeElement, keep = act && act.dataset && act.dataset.sig ? { sig: act.dataset.sig, a: act.selectionStart, b: act.selectionEnd } : null;
   let s = `<defs><marker id="ah" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="${line}"/></marker><marker id="ahs" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="${sel}"/></marker></defs>`;
-  const outX = W - 124, outY = H / 2;
-  E.wires.forEach((w, i) => {
+  // command lane
+  s += `<rect x="8" y="10" width="${wd.w - 16}" height="64" rx="10" fill="${css("--side")}"/><text x="24" y="38" font-size="12" font-weight="700" fill="${strong}">Command signal (optional)</text>
+<text x="24" y="56" font-size="11.5" fill="${text}">${S.type === 2 ? "Type the address in the Send1 tile. Leave it empty for no command." : "Not used for the single point signal type."}</text>`;
+  s += tile("cmd", X, 42, "Send1", "Command", css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
+  s += `<circle cx="${TX + 6}" cy="92" r="5" fill="${css("--in")}"/><text x="${TX + 18}" y="96" font-size="12" font-weight="700" fill="${strong}">Control signals</text><text x="${TX + 118}" y="96" font-size="11.5" fill="${text}">the tool changes these</text>`;
+  s += `<circle cx="${X + 6}" cy="${Y - 44}" r="5" fill="#10B981"/><text x="${X + 18}" y="${Y - 40}" font-size="12" font-weight="700" fill="${strong}">Assess signal</text><text x="${X + 106}" y="${Y - 40}" font-size="11.5" fill="${text}">the tool checks this</text>`;
+  if (!E.typed) E.wires.forEach((w, i) => {
     const a = pos(w.from); let bx, by;
-    if (w.to === "out") { bx = outX; by = outY; }
+    if (w.to === "out") { bx = X; by = Y; }
     else { const g = E.gates[w.to], src = sources(w.to), h = gateH(w.to), j = src.indexOf(w.from); bx = g.x; by = g.y - h / 2 + (j + 1) * h / (src.length + 1); }
     const lane = w.to === "out" ? 0 : sources(w.to).indexOf(w.from), k = w.to === "out" ? 1 : sources(w.to).length;
     const mx = Math.max(a.x + 14, bx - 16 - 9 * (k - Math.abs(2 * lane - (k - 1))) / 2), on = E.sel === "w" + i;
     const d = bx - a.x >= 28 ? `M${a.x},${a.y} H${mx} V${by} H${bx}` : `M${a.x},${a.y} h14 V${(a.y + by) / 2 + 30} H${bx - 14} V${by} H${bx}`;
     s += `<path d="${d}" fill="none" stroke="${on ? sel : line}" stroke-width="${on ? 3 : 2}" stroke-linejoin="round" marker-end="url(#${on ? "ahs" : "ah"})"/><path class="hit" data-wire="${i}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`;
   });
-  const port = (id, x, y) => `<circle class="port" data-port="${id}" cx="${x}" cy="${y}" r="6.5" fill="${field}" stroke="${line}" stroke-width="2"/>`;
-  for (let i = 0; i < S.n; i++) {
-    const y = inY(i);
-    s += `<rect x="20" y="${y - PH / 2}" width="${PW}" height="${PH}" rx="${PH / 2}" fill="${gate}" stroke="${css("--in")}" stroke-width="2"/><text x="${20 + PW / 2}" y="${y + 4}" text-anchor="middle" font-size="12" fill="${strong}">Input${i + 1}</text>` + port(inId(i), 20 + PW, y);
-  }
-  s += `<g data-node="out"><rect x="${outX}" y="${outY - PH / 2}" width="104" height="${PH}" rx="${PH / 2}" fill="#10B981" stroke="#10B981" stroke-width="2"/><text x="${outX + 52}" y="${outY + 4}" text-anchor="middle" font-size="12" font-weight="700" fill="#04121A">Output1</text></g>`;
-  for (const [id, g] of Object.entries(E.gates)) {
-    const h = gateH(id), t = g.type.replace(/^X?N(?=AND|OR)/, (m) => m), base = g.type.replace(/^N(?=AND|OR)/, "").replace("XNOR", "XOR");
+  const port = (id, x, y) => E.typed ? "" : `<circle class="port" data-port="${id}" cx="${x}" cy="${y}" r="6.5" fill="${field}" stroke="${line}" stroke-width="2"/>`;
+  for (let i = 0; i < S.n; i++) s += tile(inId(i), TX, inY(i), "Input" + (i + 1), "Control", css("--in"), S.addr[i] || "") + port(inId(i), TX + TW, inY(i));
+  s += tile("out", X, Y, "Output1", "Assess", "#10B981", S.out);
+  if (E.typed) s += `<text x="${(TX + TW + X) / 2}" y="${Y}" text-anchor="middle" font-size="13" fill="${text}">The formula is typed by hand. To draw it, choose "Use the diagram".</text>`;
+  else for (const [id, g] of Object.entries(E.gates)) {
+    const h = gateH(id), base = g.type.replace(/^N(?=AND|OR)/, "").replace("XNOR", "XOR");
     const col = E.sel === id ? sel : css({ AND: "--and", OR: "--or", XOR: "--xor", NOT: "--strong" }[base] || "--strong");
     s += `<g class="gate" data-node="${id}"><rect x="${g.x}" y="${g.y - h / 2}" width="${g.w}" height="${h}" rx="8" fill="${gate}" stroke="${col}" stroke-width="${E.sel === id ? 3 : 2}"/><text x="${g.x + g.w / 2}" y="${g.y + 4}" text-anchor="middle" font-size="${g.type === "NOT" ? 11 : 13}" font-weight="700" fill="${strong}">${g.name}</text></g>` + port(id, g.x + g.w, g.y);
   }
   if (E.drag && E.drag.wire) s += `<path d="M${E.drag.x0},${E.drag.y0} L${E.drag.x},${E.drag.y}" stroke="${sel}" stroke-width="2" fill="none" pointer-events="none"/>`;
-  box.innerHTML = `<svg id="svg" viewBox="0 0 ${W} ${H}" font-family="Inter, Segoe UI, sans-serif">${s}</svg>`;
+  box.innerHTML = `<svg id="svg" class="${E.drag && E.drag.pan ? "panning" : ""}" viewBox="${v.x} ${v.y} ${cw / v.k} ${ch / v.k}" font-family="Inter, Segoe UI, sans-serif">${s}</svg>`;
+  $("zl").textContent = Math.round(v.k * 100) + "%";
+  if (keep) { const el = box.querySelector(`[data-sig="${keep.sig}"]`); if (el && !el.disabled) { el.focus(); try { el.setSelectionRange(keep.a, keep.b); } catch (e) { /* not a text field */ } } }
+}
+// ---------------------------------------------------------------- view: zoom, pan, fit
+function fit() {
+  const box = $("draw"); if (!box.clientWidth) return;
+  const wd = world(), k = Math.max(0.3, Math.min(1.25, (box.clientWidth - 16) / wd.w, (box.clientHeight - 16) / wd.h));
+  E.v = { k, x: (wd.w - box.clientWidth / k) / 2, y: (wd.h + 10 - box.clientHeight / k) / 2 };
+  E.fitted = true; draw();
+}
+function zoom(f, cx, cy) {                // cx, cy: the point of the diagram that stays in place
+  const v = E.v, k = Math.max(0.3, Math.min(2.5, v.k * f)), box = $("draw");
+  if (cx === undefined) { cx = v.x + box.clientWidth / v.k / 2; cy = v.y + box.clientHeight / v.k / 2; }
+  E.v = { k, x: cx - (cx - v.x) * v.k / k, y: cy - (cy - v.y) * v.k / k }; draw();
 }
 function pt(e) {
   const svg = $("svg"), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
@@ -224,99 +250,108 @@ function removeSelected() {
   else { E.wires = E.wires.filter((w) => w.from !== E.sel && w.to !== E.sel); delete E.gates[E.sel]; }
   E.sel = null; say(); changed();
 }
+function setSignal(sig, value) {
+  if (sig === "out") S.out = value; else if (sig === "cmd") S.cmd = value; else S.addr[+sig.slice(2)] = value;
+  S.plan = null;
+}
 function wireEditor() {
   const box = $("draw");
+  box.addEventListener("input", (e) => { if (e.target.dataset.sig) setSignal(e.target.dataset.sig, e.target.value); });
   box.addEventListener("pointerdown", (e) => {
-    const t = e.target; if (!$("svg")) return;
-    if (t.dataset.port !== undefined) { const a = pos(t.dataset.port); E.drag = { wire: t.dataset.port, x0: a.x, y0: a.y, ...pt(e) }; }
-    else if (t.dataset.wire !== undefined) { E.sel = "w" + t.dataset.wire; draw(); }
-    else if (t.closest(".gate")) { const id = t.closest(".gate").dataset.node, p = pt(e), g = E.gates[id]; E.sel = id; E.drag = { move: id, dx: p.x - g.x, dy: p.y - g.y, moved: false }; draw(); }
-    else { E.sel = null; draw(); }
-    if (E.drag) e.preventDefault();
+    const t = e.target; if (!$("svg") || t.tagName === "INPUT") return;
+    if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur();
+    const pan = () => { E.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: E.v.x, vy: E.v.y }; };
+    if (e.button === 1 || E.panMode || E.space) pan();
+    else if (e.button !== 0) return;
+    else if (t.dataset.port !== undefined) { const a = pos(t.dataset.port); E.drag = { wire: t.dataset.port, x0: a.x, y0: a.y, ...pt(e) }; }
+    else if (t.dataset.wire !== undefined) { E.sel = "w" + t.dataset.wire; }
+    else if (t.closest(".gate")) { const id = t.closest(".gate").dataset.node, p = pt(e), g = E.gates[id]; E.sel = id; E.drag = { move: id, dx: p.x - g.x, dy: p.y - g.y }; }
+    else { E.sel = null; pan(); }
+    e.preventDefault(); draw();
   });
   window.addEventListener("pointermove", (e) => {
-    if (E.drag && E.drag.chip) {                       // a gate dragged in from the list
-      if (!$("svg")) return; const r = $("svg").getBoundingClientRect();
-      if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const p = pt(e), id = addGate(E.drag.chip, p.x - 43, p.y); E.sel = id; E.drag = { move: id, dx: E.gates[id].w / 2, dy: 0, moved: true, fresh: true }; changed(); }
+    const d = E.drag; if (!d || !$("svg")) return;
+    if (d.chip) {                                    // a gate dragged in from the list
+      const r = box.getBoundingClientRect();
+      if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const p = pt(e), id = addGate(d.chip, p.x - 43, p.y); E.sel = id; E.drag = { move: id, dx: E.gates[id].w / 2, dy: 0 }; changed(); }
       return;
     }
-    if (!E.drag || !$("svg")) return;
+    if (d.pan) { E.v.x = d.vx - (e.clientX - d.sx) / E.v.k; E.v.y = d.vy - (e.clientY - d.sy) / E.v.k; return draw(); }
     const p = pt(e);
-    if (E.drag.wire) { E.drag.x = p.x; E.drag.y = p.y; draw(); }
-    else if (E.drag.move) { const g = E.gates[E.drag.move]; g.x = Math.max(20 + PW + 24, Math.min(W - 124 - g.w - 20, p.x - E.drag.dx)); g.y = Math.max(26, p.y - E.drag.dy); E.drag.moved = true; draw(); }
+    if (d.wire) { d.x = p.x; d.y = p.y; }
+    else if (d.move) { const g = E.gates[d.move]; g.x = Math.max(GMIN, p.x - d.dx); g.y = Math.max(100, p.y - d.dy); }
+    draw();
   });
   window.addEventListener("pointerup", (e) => {
     const d = E.drag; E.drag = null; if (!d) return;
-    if (d.chip) { const k = Object.keys(E.gates).length; E.sel = addGate(d.chip, 300 + (k % 4) * 110, 50 + (k % 5) * 44); changed(); }
-    else if (d.wire) { connect(d.wire, nodeAt(e)); draw(); }
-    else if (d.move && d.moved && !d.fresh) { if (!E.typed) draw(); }
+    if (d.chip) { const k = Object.keys(E.gates).length; E.sel = addGate(d.chip, GMIN + 60 + (k % 3) * 110, 130 + (k % 5) * 56); changed(); }
+    else if (d.wire) connect(d.wire, nodeAt(e));
+    draw();
   });
-  window.addEventListener("keydown", (e) => { if ((e.key === "Delete" || e.key === "Backspace") && E.sel && document.activeElement.tagName !== "INPUT") { e.preventDefault(); removeSelected(); } });
+  box.addEventListener("wheel", (e) => { if (!$("svg")) return; e.preventDefault(); const p = pt(e); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, { passive: false });
+  box.addEventListener("auxclick", (e) => e.preventDefault());
+  window.addEventListener("keydown", (e) => {
+    const typing = ["INPUT", "SELECT"].includes(document.activeElement.tagName);
+    if ((e.key === "Delete" || e.key === "Backspace") && E.sel && !typing) { e.preventDefault(); removeSelected(); }
+    if (e.key === " " && !typing && S.step === 0) { E.space = true; e.preventDefault(); }
+  });
+  window.addEventListener("keyup", (e) => { if (e.key === " ") E.space = false; });
+  window.addEventListener("resize", () => { if (S.step === 0) draw(); });
   $("chips").innerHTML = Object.keys(GATES).map((g) => `<span class="chip" data-g="${g}">${g}</span>`).join("");
   $("chips").addEventListener("pointerdown", (e) => { if (e.target.dataset.g) { E.drag = { chip: e.target.dataset.g }; e.preventDefault(); } });
   $("del").onclick = removeSelected; $("val").onclick = validate;
   $("clear").onclick = () => { E.gates = {}; E.wires = []; E.sel = null; E.seq = 0; say(); changed(); };
-}
-
-// ---------------------------------------------------------------- 2 signals
-function sigRow(name, role, value, orig) {
-  const d = document.createElement("div");
-  d.className = "sig";
-  d.innerHTML = `<span class="c1">${name}</span><span class="c2">${role}</span><input class="inp mono c3" spellcheck="false"><span class="c4"></span>`;
-  const inp = d.querySelector("input"), src = d.querySelector(".c4");
-  inp.value = value;
-  const mark = () => { src.textContent = !inp.value.trim() ? "" : (orig && inp.value === orig ? "from the file" : "typed by you"); };
-  inp.addEventListener("input", mark); mark();
-  return { el: d, inp, mark };
-}
-function buildRows() {
-  const keepCmd = S.cmd ? S.cmd.inp.value : "", keepOut = S.out ? S.out.inp.value : "";
-  $("rows").innerHTML = ""; $("rows2").innerHTML = "";
-  S.rows = S.addr.map((a, i) => sigRow("Input" + (i + 1), "Control", a, S.orig[i] || ""));
-  S.rows.forEach((r) => $("rows").appendChild(r.el));
-  S.out = sigRow("Output1", "Assess", S.outAddr !== null ? S.outAddr : keepOut, S.outOrig || ""); S.outAddr = null;
-  S.cmd = sigRow("Send1", "Command", keepCmd, "");
-  $("rows2").appendChild(S.out.el); $("rows2").appendChild(S.cmd.el);
-  setType(S.type);
+  $("zi").onclick = () => zoom(1.2); $("zo").onclick = () => zoom(1 / 1.2); $("zf").onclick = fit;
+  $("zp").onclick = () => { E.panMode = !E.panMode; $("zp").classList.toggle("a", E.panMode); };
 }
 function setType(t) {
-  S.type = t;
+  S.type = t; S.plan = null;
   document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("a", +b.dataset.t === t));
-  if (S.cmd) S.cmd.inp.disabled = t !== 2;
-  $("typeHint").textContent = t === 2 ? "" : "The command signal is not used for this test type.";
+  draw();
 }
 function signals() {
-  return { inputs: S.rows.map((r) => r.inp.value.trim()), assess: S.out.inp.value.trim(), command: S.type === 2 ? S.cmd.inp.value.trim() : null };
+  return { inputs: S.addr.slice(0, S.n).map((a) => a.trim()), assess: S.out.trim(), command: S.type === 2 && S.cmd.trim() ? S.cmd.trim() : null };
 }
-function nextSignals() {
-  const g = signals(), need = g.inputs.map((a, i) => ["Input" + (i + 1), a]).concat([["Output1", g.assess]], S.type === 2 ? [["Send1", g.command]] : []);
-  const empty = need.filter(([, a]) => !a).map(([n]) => n), bad = need.filter(([, a]) => a && !a.includes("/")).map(([n]) => n);
-  if (empty.length) return say("Type the address of " + empty.join(", ") + ".");
-  if (bad.length) return say("The address of " + bad.join(", ") + " needs the form Device/LogicalNode.DataObject.");
-  show(2); if (S.hasScd) checkScd();
+function goSignal(sig) {
+  show(0); fit();
+  const el = $("draw").querySelector(`[data-sig="${sig}"]`); if (el) { el.focus(); el.select(); }
 }
 
-// ---------------------------------------------------------------- 3 scd
+// ---------------------------------------------------------------- 2 substation file: every signal is checked
 async function loadScd(file) {
   await putFile(file, "/tmp/station.scd");
-  S.hasScd = true; $("scdName").textContent = file.name; checkScd();
+  S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; checkSignals();
 }
-function checkScd() {
-  const g = signals(), all = g.inputs.concat([g.assess], g.command ? [g.command] : []);
-  S.scdOk = false;
-  const r = call('core.check_scd("/tmp/station.scd", args["a"], args["o"])', { a: all, o: g.assess });
-  if (!r.ok) { status("scdSt", "✕ not readable", true); return say("This file is not a readable SCD file."); }
-  const [parent, missing] = r.ok;
-  $("dut").textContent = parent || "Not found";
-  if (missing.length) { status("scdSt", `✕ ${missing.length} not found`, true); return say("Not in the SCD file: " + missing.slice(0, 3).join(", ") + (missing.length > 3 ? " and more." : ".")); }
-  if (!parent) { status("scdSt", "✕ device not found", true); return say("No device in the SCD file matches the output signal."); }
-  S.scdOk = true; S.parent = parent; status("scdSt", `✓ all ${all.length} signals found`); say();
+function checkSignals() {
+  const g = signals(), list = g.inputs.map((a, i) => ["Input" + (i + 1), a]).concat([["Output1", g.assess]], g.command ? [["Send1", g.command]] : []);
+  S.scdOk = false; S.parent = null;
+  const r = call('core.check_signals(args["s"], args["l"])', { s: S.hasScd ? "/tmp/station.scd" : null, l: list });
+  if (!r.ok) { status("scdSt", "✕ not readable", true); $("chk").innerHTML = ""; $("chkCnt").textContent = ""; $("chkText").textContent = ""; say("This file is not a readable SCD file."); return false; }
+  if (S.hasScd) { const d = call('core.check_scd("/tmp/station.scd", args["a"], args["o"])', { a: [], o: g.assess }); S.parent = d.ok ? d.ok[0] : null; }
+  const bad = r.ok.filter((x) => !x.ok).length, col = (n) => (n === "Output1" ? "#10B981" : n === "Send1" ? css("--cmd") : css("--in"));
+  const sigOf = (n) => (n === "Output1" ? "out" : n === "Send1" ? "cmd" : "in" + (+n.slice(5) - 1));
+  $("chk").innerHTML = r.ok.map((x) => `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
+<span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(x.problem)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sigOf(x.name)}">Go to the signal</button>`}</div>`).join("");
+  $("chkCnt").textContent = bad ? `${bad} problem${bad !== 1 ? "s" : ""}` : (S.hasScd ? "No problems" : "");
+  $("chkCnt").className = "cnt" + (bad ? " bad" : "");
+  $("chkText").textContent = !S.hasScd ? "Load the SCD file. Until then, only the form of the addresses is checked."
+    : bad ? `${r.ok.length - bad} of ${r.ok.length} signals are correct. Correct the problems before you generate the plan.` : `All ${r.ok.length} signals are in the SCD file.`;
+  $("dut").textContent = !S.hasScd ? "Shown after you load the SCD file" : S.parent ? `✓ ${S.parent}, found from the Output1 address` : "✕ No device in the SCD file matches the Output1 address";
+  status("scdSt", S.hasScd ? "✓ file read" : "");
+  S.scdOk = S.hasScd && !bad && !!S.parent;
+  if (S.step === 1) say();
+  return S.scdOk;
+}
+function nextScd() {
+  if (!S.hasScd) return say("Load the SCD file first.");
+  if (!checkSignals()) return say(S.parent ? "Correct the problems in the list first." : "No device in the SCD file matches the Output1 address.");
+  show(2);
 }
 
-// ---------------------------------------------------------------- 4 generate
+// ---------------------------------------------------------------- 3 generate
 function generate() {
-  if (!S.hasScd) return say("Choose the SCD file first.");
-  checkScd(); if (!S.scdOk) return;
+  if (!logicOk()) { const m = $("m2").textContent; show(0); return say(m); }
+  if (!checkSignals()) { show(1); return say(S.hasScd ? "Correct the problems in the list first." : "Load the SCD file first."); }
   const name = $("name").value.trim();
   if (!name || /[\\/:*?"<>|]/.test(name)) return say('Give the test plan a name without these characters: \\ / : * ? " < > |');
   const g = signals();
@@ -331,7 +366,7 @@ function generate() {
   $("resName").textContent = S.plan.name;
   $("log").textContent = [`Read ${g.inputs.length + 1 + (g.command ? 1 : 0)} signal addresses`, `Device under test: ${S.parent}`, "All signal addresses found in the SCD file",
     `Built ${2 ** S.n} input combinations and 1 starting step`, `Made ${S.plan.name}` + (valid ? " and checked its format" : "")].join("\n");
-  show(3); download();
+  $("res").hidden = false; say("Test plan ready. The download has started.", "ok"); download();
 }
 function download() {
   const a = document.createElement("a");
@@ -340,23 +375,26 @@ function download() {
 }
 async function example() {
   const get = async (p, n) => new File([await (await fetch(p)).blob()], n);
+  S.cmd = "AA1D1Q01Q1QB1/CSWI1.Pos";
   await loadPlc(await get("examples/interlocking_FBD_61131-3.xml", "interlocking_FBD_61131-3.xml"));
-  S.cmd.inp.value = "AA1D1Q01Q1QB1/CSWI1.Pos"; S.cmd.mark();
   await loadScd(await get("examples/20240610_NUCBX1.scd", "20240610_NUCBX1.scd"));
-  S.step = 0; say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
+  say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
 }
 
 // ---------------------------------------------------------------- wiring
 $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
 $("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
 $("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
-$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); } else changed(); say(); };
+$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
+$("formula").oninput = () => { S.plan = null; };
 $("nSel").onchange = (e) => setN(+e.target.value);
-$("n0").onclick = nextLogic; $("n1").onclick = nextSignals; $("gen").onclick = generate;
-$("b1").onclick = () => show(0); $("b2").onclick = () => show(1); $("again").onclick = () => show(0);
+$("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; $("gen").onclick = generate;
+$("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
 $("dl").onclick = download; $("ex").onclick = example;
+$("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
+$("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); };
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));
 $("mode").onchange = (e) => setMode(e.target.checked);
 let saved = "dark"; try { saved = localStorage.getItem("itg-mode") || "dark"; } catch (e) { /* default */ }
-$("mode").checked = saved !== "light"; wireEditor(); buildRows(); show(0); setMode(saved !== "light");
+$("mode").checked = saved !== "light"; wireEditor(); show(0); setMode(saved !== "light");
 start().catch((e) => { $("loading").textContent = "The tool could not start in this browser: " + e.message; });

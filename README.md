@@ -29,6 +29,8 @@ Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed
 3. **Substation file.** Choose the SCD file. The tool checks that every signal exists in it.
 4. **Generate.** The JSON test plan is saved in `Documents\Interlocking Tests`.
 
+In the web version, steps 1 and 2 are one page: the signals are tiles on the logic diagram, and you can draw or change the logic there. With the SCD file loaded, it checks each address down to the data object and data attribute.
+
 Example files are in `examples`.
 
 ## Limits

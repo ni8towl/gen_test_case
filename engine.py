@@ -87,6 +87,68 @@ def missing_signals(nodes, addresses):
     return [a for a in addresses if a.split(".")[0] not in nodes]
 
 
+# ------------------------------------------------------------------ checking the signals one by one
+def read_data_model(scd_file):
+    """Returns (logical node address -> type, type templates) from the IED and template sections."""
+    root = ET.parse(scd_file).getroot()
+    ns = root.tag[:root.tag.index("}") + 1] if root.tag.startswith("{") else ""
+    ln_types = {}
+    for ied in root.iter(ns + "IED"):
+        for ld in ied.iter(ns + "LDevice"):
+            for ln in ld:
+                if ln.tag in (ns + "LN0", ns + "LN"):
+                    name = f"{ln.get('prefix') or ''}{ln.get('lnClass') or ''}{ln.get('inst') or ''}"
+                    ln_types[f"{ied.get('name')}{ld.get('inst')}/{name}"] = ln.get("lnType")
+    kinds = {}
+    for kind, child_tags in (("LNodeType", ("DO",)), ("DOType", ("SDO", "DA")), ("DAType", ("BDA",))):
+        for t in root.iter(ns + kind):
+            kinds[t.get("id")] = {c.get("name"): c.get("type") for c in t if c.tag[len(ns):] in child_tags}
+    return ln_types, kinds
+
+
+def check_signals(scd_file, signals):
+    """signals is a list of (name, address). Returns one {"name", "address", "ok", "problem"} for each.
+    scd_file may be None: then only the checks that need no file are made."""
+    nodes, ln_types, kinds = None, {}, {}
+    if scd_file:
+        _, nodes = read_scd(scd_file)
+        ln_types, kinds = read_data_model(scd_file)
+    seen, results = {}, []
+    for name, address in signals:
+        address = (address or "").strip()
+        problem = _signal_problem(name, address, seen, nodes, ln_types, kinds)
+        if address and name.startswith("Input"):
+            seen.setdefault(address, name)
+        results.append({"name": name, "address": address, "ok": problem is None, "problem": problem or ""})
+    return results
+
+
+def _signal_problem(name, address, seen, nodes, ln_types, kinds):
+    if not address:
+        return "No address."
+    device, _, rest = address.partition("/")
+    parts = rest.split(".")
+    if not device or not all(parts):
+        return "The address needs the form Device/LogicalNode.DataObject."
+    if name.startswith("Input") and address in seen:
+        return f"Same address as {seen[address]}."
+    if nodes is None:
+        return None
+    node = f"{device}/{parts[0]}"
+    if node not in nodes:
+        if node in ln_types:
+            return f"Logical node {parts[0]} is in the device, but not in the substation section of the SCD file."
+        return f"Logical node {parts[0]} is not in the SCD file."
+    members, parent = kinds.get(ln_types.get(node)), "logical node " + parts[0]
+    for i, part in enumerate(parts[1:]):
+        if members is None:                      # the file does not describe this level: nothing to compare with
+            return None
+        if part not in members:
+            return f"{'Data object' if i == 0 else 'Data attribute'} {part} is not in {parent}."
+        members, parent = kinds.get(members[part]), ("data object " if i == 0 else "data attribute ") + part
+    return None
+
+
 # ------------------------------------------------------------------ the test plan
 def build_plan(name, formula, inputs, assess, command, test_type, parent):
     """inputs: addresses of Input1..InputN. command: address or None. Returns the plan as a dict."""
