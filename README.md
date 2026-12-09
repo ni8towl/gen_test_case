@@ -27,7 +27,7 @@ To try it, choose "Load the example". The example files are also in `examples`.
 
 - Up to 10 inputs. The plan doubles with every input (10 inputs give 1,024 combinations).
 - Blocks read from a file: AND, OR, XOR and negated inputs. The diagram editor also has NAND, NOR, XNOR and NOT. No timers or latches.
-- Logic files: the tool reads the PLCopen XML that CODESYS exports (the TC6 2.0 format). It does not yet read files in the newer IEC 61131-10 format.
+- Logic files: the tool reads the PLCopen XML that CODESYS exports (the TC6 2.0 format). It has not been tested with files in the newer IEC 61131-10 format, which PLCopen describes as not compatible with the earlier versions.
 - One output for each test plan.
 - The JSON format was tested by import into StationScout 3.00.
 
