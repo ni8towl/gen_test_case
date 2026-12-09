@@ -1,0 +1,21 @@
+name: Suggest an idea
+description: An idea to make the tool better or easier to use.
+title: "Idea: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the idea. Plain words are fine.
+  - type: textarea
+    id: idea
+    attributes:
+      label: What is your idea?
+      placeholder: It would help if the tool could also...
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help you?
+      description: The job you are trying to do, in your own words.

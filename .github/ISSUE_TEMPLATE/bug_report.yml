@@ -1,0 +1,35 @@
+name: Report a bug
+description: Something in the tool did not work as you expected.
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for taking the time to report this. Plain words are fine.
+        Please do not attach files with real substation names or company data.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Tell us what you did, and what the tool did.
+      placeholder: I pressed Generate, and nothing happened.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      placeholder: I expected the test plan to download.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Which browser do you use?
+      placeholder: Chrome, Edge, Firefox or Safari
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else?
+      description: A message the tool showed, a screenshot, or the steps to see it again.
