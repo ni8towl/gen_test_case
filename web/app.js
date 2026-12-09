@@ -1,5 +1,5 @@
 "use strict";
-// Interlocking Test Generator, web version. The logic is the same engine.py as the Windows program,
+// Interlocking Test Generator. The logic is engine.py,
 // run in the browser by Pyodide. No file leaves the computer.
 const $ = (id) => document.getElementById(id);
 const STEPS = ["Logic and signals", "Substation file", "Generate"];
@@ -359,7 +359,7 @@ function generate() {
     { f: $("formula").value.trim(), i: g.inputs, o: g.assess, c: g.command, t: S.type, n: name });
   if (!r.ok) return say(r.problem || ("The test plan could not be made: " + r.error));
   const [text, steps, problems] = r.ok, valid = problems.length === 0;
-  // Windows programs write Windows line ends; do the same so the file equals the one from the Windows program
+  // on Windows, write Windows line ends, as the earlier Windows tool did
   S.plan = { name: name + ".json", text: /Win/.test(navigator.platform) ? text.replace(/\n/g, "\r\n") : text };
   $("s0").textContent = steps; $("s1").textContent = S.n; $("s2").textContent = valid ? "✓" : "✕";
   $("s2").style.color = valid ? css("--good") : css("--warn");
