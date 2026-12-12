@@ -71,7 +71,7 @@
           <label class="opt" id="oSmart"><input type="radio" name="size" id="szSmart"><span class="oh">Smart reduction <span class="tag">MC/DC</span></span><span class="big" id="cSmart"></span><span class="od" id="dSmart">Every input is shown to change the answer on its own, with all other inputs held the same.</span></label>
         </div>
         <div id="prev" hidden><div class="lab pl2">Preview of the steps</div><div class="tw"><table class="pt" id="pt"></table></div>
-          <p class="hint">The ringed position is the one input that changed against the step it is compared with. Only that change flips the expected answer. Smart reduction does not try every combination: choose every combination for a full check.</p></div>
+          <p class="hint">In each step with a ringed position, only that one input changed against the step named under "Versus", and that change alone flips the expected answer. Smart reduction does not try every combination: choose every combination for a full check.</p></div>
       </div>
       <div id="res" hidden>
         <div class="card"><div class="row stats"><div><div class="big" id="s0"></div><div class="k">test steps created</div></div><div><div class="big" id="s1"></div><div class="k">inputs controlled</div></div><div><div class="big" id="s2"></div><div class="k">format check</div></div></div></div>
@@ -87,6 +87,7 @@
   <h2 id="wnT">What's new</h2><p class="sub">Changes to the Interlocking Test Generator, newest first.</p>
   <div class="rel cur"><h4>Version 1.1</h4><ul>
     <li><b>Smart reduction.</b> On the Generate page you can pick a short plan instead of every combination. Every input is shown to change the answer on its own (the MC/DC method). The example drops from 65 steps to 8.</li>
+    <li>The preview shows the IEC 61850 address of every signal. Point at a column heading to see it in full.</li>
     <li>Better layout on phones and small screens.</li>
     <li>This What's new panel.</li></ul>
     <a href="#" id="wnGo">Show me on the Generate page &rarr;</a></div>

@@ -398,13 +398,20 @@ function preview({ rows, sw }) {
   const firstFalse = rows.findIndex((x) => !x.result);
   const cell = (v, ring) => `<td><span class="${sw ? (v ? "po" : "pc") : v ? "pc" : "po"}${ring ? " pf" : ""}">${sw ? (v ? "open" : "closed") : String(v)}</span></td>`;
   const res = (v) => `<td class="${v ? "rg" : "rb"}">${sw ? (v ? "Released" : "Not released") : String(v)}</td>`;
-  let h = "<tr><th>Step</th>" + Array.from({ length: n }, (_, i) => `<th>Input${i + 1}</th>`).join("") + "<th>Expected</th>" + (cmd ? "<th>Command</th>" : "") + "<th>What it proves</th></tr>";
-  h += "<tr><td>1</td>" + Array.from({ length: n }, () => sw ? cell(true) : '<td><span class="po">false</span></td>').join("") + res(sw) + (cmd ? "<td>goes through</td>" : "") + "<td>Starting step</td></tr>";
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const head = (label, addr) => {
+    const a = (addr || "").trim(), cut = a.indexOf("/");
+    const shown = !a ? "no address" : cut > 0 ? esc(a.slice(0, cut + 1)) + "<br>" + esc(a.slice(cut + 1)) : esc(a);
+    return `<th title="${esc(a || "no address")}">${label}<span class="pa">${shown}</span></th>`;
+  };
+  let h = "<tr><th>Step</th>" + Array.from({ length: n }, (_, i) => head(`Input${i + 1}`, g.inputs[i])).join("") + head("Expected", g.assess) +
+    (cmd ? head("Command", g.command) : "") + "<th>Versus</th></tr>";
+  h += "<tr><td>1</td>" + Array.from({ length: n }, () => sw ? cell(true) : '<td><span class="po">false</span></td>').join("") + res(sw) + (cmd ? "<td>goes through</td>" : "") + "<td></td></tr>";
   rows.forEach((x, j) => {
     const ring = new Set(x.pairs.map(([i]) => i));
-    const why = x.pairs.length ? x.pairs.map(([i, o]) => `Input${i + 1} matters (step ${stepOf.get(o)} vs ${j + 2})`).join(", ") : "Reference step";
+    const why = x.pairs.length ? x.pairs.map(([i, o]) => `step ${stepOf.get(o)}`).join(", ") : "";
     h += `<tr><td>${j + 2}</td>` + x.combo.map((v, i) => cell(v, ring.has(i))).join("") + res(x.result) +
-      (cmd ? `<td>${j === firstFalse ? "blocked by interlocking" : "none"}</td>` : "") + `<td>${why}</td></tr>`;
+      (cmd ? `<td>${j === firstFalse ? "blocked" : "none"}</td>` : "") + `<td>${why}</td></tr>`;
   });
   $("pt").innerHTML = h;
 }
