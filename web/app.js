@@ -2,7 +2,7 @@
 // Interlocking Test Generator: the page. The logic is in engine.js. No file leaves the computer.
 const $ = (id) => document.getElementById(id);
 const STEPS = ["Logic and signals", "Substation file", "Generate"];
-const S = { scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null };
+const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
@@ -13,7 +13,7 @@ function show(i) {
   say();
   if (i === 0) draw();
   if (i === 1) checkSignals();
-  if (i === 2) $("res").hidden = !S.plan;
+  if (i === 2) { $("res").hidden = !S.plan; sizes(); }
 }
 function say(text, kind) {
   const m = $("m" + S.step);
@@ -346,7 +346,7 @@ function generate() {
   const name = $("name").value.trim();
   if (!name || /[\\/:*?"<>|]/.test(name)) return say('Give the test plan a name without these characters: \\ / : * ? " < > |');
   const g = signals();
-  const r = call(() => Engine.makePlan($("formula").value, g.inputs, g.assess, g.command, S.type, S.scd, name));
+  const r = call(() => Engine.makePlan($("formula").value, g.inputs, g.assess, g.command, S.type, S.scd, name, S.smart));
   if (!r.ok) return say(r.problem || ("The test plan could not be made: " + r.error));
   const { text, steps, problems } = r.ok, valid = problems.length === 0;
   // on Windows, write Windows line ends, as the earlier Windows tool did
@@ -355,7 +355,7 @@ function generate() {
   $("s2").style.color = valid ? css("--good") : css("--warn");
   $("resName").textContent = S.plan.name;
   $("log").textContent = [`Read ${g.inputs.length + 1 + (g.command ? 1 : 0)} signal addresses`, `Device under test: ${S.parent}`, "All signal addresses found in the SCD file",
-    `Built ${2 ** S.n} input combinations and 1 starting step`, `Made ${S.plan.name}` + (valid ? " and checked its format" : "")].join("\n");
+    S.smart ? `Smart reduction (MC/DC): ${steps - 1} combinations that show each input changes the answer, and 1 starting step` : `Built ${2 ** S.n} input combinations and 1 starting step`, `Made ${S.plan.name}` + (valid ? " and checked its format" : "")].join("\n");
   $("res").hidden = false; say("Test plan ready. The download has started.", "ok"); download();
 }
 function download() {
@@ -370,6 +370,55 @@ async function example() {
   await loadScd(await get("examples/20240610_NUCBX1.scd", "20240610_NUCBX1.scd"));
   say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
 }
+
+// ---------------------------------------------------------------- 3 how many steps (smart reduction, MC/DC)
+function smartInfo() {
+  const r = call(() => Engine.smartRows($("formula").value.trim(), S.n));
+  if (!r.ok) return { error: r.problem || r.error };
+  const sw = S.type === 2;
+  return { rows: sw ? r.ok.filter((x) => !x.combo.every(Boolean)) : r.ok, sw };
+}
+function sizes() {
+  $("cAll").textContent = `${2 ** S.n + 1} steps`;
+  const info = smartInfo();
+  $("oSmart").classList.toggle("off", !!info.error);
+  $("szSmart").disabled = !!info.error;
+  $("cSmart").textContent = info.error ? "not available" : `${info.rows.length + 1} steps`;
+  $("dSmart").textContent = info.error || "Every input is shown to change the answer on its own, with all other inputs held the same.";
+  if (info.error && S.smart) S.smart = false;
+  $("szAll").checked = !S.smart; $("szSmart").checked = S.smart;
+  $("oAll").classList.toggle("on", !S.smart); $("oSmart").classList.toggle("on", S.smart);
+  $("prev").hidden = !S.smart;
+  if (S.smart) preview(info);
+}
+function preview({ rows, sw }) {
+  const n = S.n, g = signals(), cmd = sw && g.command, all = (1 << n) - 1;
+  const stepOf = new Map(); rows.forEach((x, j) => stepOf.set(x.k, j + 2));
+  if (sw) stepOf.set(all, 1);
+  const firstFalse = rows.findIndex((x) => !x.result);
+  const cell = (v, ring) => `<td><span class="${sw ? (v ? "po" : "pc") : v ? "pc" : "po"}${ring ? " pf" : ""}">${sw ? (v ? "open" : "closed") : String(v)}</span></td>`;
+  const res = (v) => `<td class="${v ? "rg" : "rb"}">${sw ? (v ? "Released" : "Not released") : String(v)}</td>`;
+  let h = "<tr><th>Step</th>" + Array.from({ length: n }, (_, i) => `<th>Input${i + 1}</th>`).join("") + "<th>Expected</th>" + (cmd ? "<th>Command</th>" : "") + "<th>What it proves</th></tr>";
+  h += "<tr><td>1</td>" + Array.from({ length: n }, () => sw ? cell(true) : '<td><span class="po">false</span></td>').join("") + res(sw) + (cmd ? "<td>goes through</td>" : "") + "<td>Starting step</td></tr>";
+  rows.forEach((x, j) => {
+    const ring = new Set(x.pairs.map(([i]) => i));
+    const why = x.pairs.length ? x.pairs.map(([i, o]) => `Input${i + 1} matters (step ${stepOf.get(o)} vs ${j + 2})`).join(", ") : "Reference step";
+    h += `<tr><td>${j + 2}</td>` + x.combo.map((v, i) => cell(v, ring.has(i))).join("") + res(x.result) +
+      (cmd ? `<td>${j === firstFalse ? "blocked by interlocking" : "none"}</td>` : "") + `<td>${why}</td></tr>`;
+  });
+  $("pt").innerHTML = h;
+}
+function pick(smart) { if (smart && $("szSmart").disabled) return; if (S.smart !== smart) { S.smart = smart; S.plan = null; $("res").hidden = true; } sizes(); }
+$("oAll").onclick = (e) => { e.preventDefault(); pick(false); };
+$("oSmart").onclick = (e) => { e.preventDefault(); pick(true); };
+
+// ---------------------------------------------------------------- what's new
+function whatsNew(open) { $("wn").hidden = !open; if (open) $("wnX").focus(); }
+$("wnBtn").onclick = (e) => { e.preventDefault(); whatsNew(true); };
+$("wnX").onclick = () => whatsNew(false);
+$("wn").onclick = (e) => { if (e.target === $("wn")) whatsNew(false); };
+$("wnGo").onclick = (e) => { e.preventDefault(); whatsNew(false); show(2); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wn").hidden) whatsNew(false); });
 
 // ---------------------------------------------------------------- wiring
 $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");

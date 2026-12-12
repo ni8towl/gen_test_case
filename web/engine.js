@@ -75,6 +75,45 @@ const Engine = (() => {
     return rows;
   }
 
+
+  // Smart reduction (MC/DC): the smallest set of combinations found in which every input is shown to change
+  // the answer on its own, with all other inputs held the same. Returns [{combo, result, pairs}] in step order,
+  // where pairs lists [input, otherRowIndex] for the inputs this row proves.
+  function smartRows(formula, n) {
+    const rows = truthRows(formula, n), out = rows.map((r) => r[1]), N = rows.length, bit = (i) => 1 << (n - 1 - i);
+    const pairs = [];
+    for (let i = 0; i < n; i++) {
+      const list = [];
+      for (let k = 0; k < N; k++) { const o = k ^ bit(i); if (k < o && out[k] !== out[o]) list.push([k, o]); }
+      if (!list.length) throw new PlanError(`Input${i + 1} never changes the answer, so smart reduction cannot show it. Check the logic, or choose every combination.`);
+      pairs.push(list);
+    }
+    let best = null;
+    for (let base = N - 1; base >= 0; base--) {
+      const order = [base], inSet = new Set([base]), proof = [];
+      const add = (k) => { if (!inSet.has(k)) { inSet.add(k); order.push(k); } };
+      const done = new Array(n).fill(false);
+      for (let i = 0; i < n; i++) { const o = base ^ bit(i); if (out[o] !== out[base]) { add(o); proof.push([i, base, o]); done[i] = true; } }
+      while (done.includes(false)) {
+        let pick = null;
+        for (let i = 0; i < n; i++) {
+          if (done[i]) continue;
+          for (const [a, b] of pairs[i]) {
+            const cost = (inSet.has(a) ? 0 : 1) + (inSet.has(b) ? 0 : 1);
+            if (!pick || cost < pick.cost) pick = { cost, i, a, b };
+            if (cost === 0) break;
+          }
+          if (pick && pick.cost === 0) break;
+        }
+        const first = inSet.has(pick.b) && !inSet.has(pick.a) ? pick.b : pick.a, second = first === pick.a ? pick.b : pick.a;
+        add(first); add(second); proof.push([pick.i, first, second]); done[pick.i] = true;
+      }
+      if (!best || order.length < best.order.length) best = { order, proof };
+    }
+    return best.order.map((k) => ({ combo: rows[k][0], result: out[k], k,
+      pairs: best.proof.filter(([, , b]) => b === k).map(([i, a]) => [i, a]) }));
+  }
+
   // ------------------------------------------------------------------ XML
   function parse(text) {
     let doc;
@@ -155,9 +194,11 @@ const Engine = (() => {
 
   // ------------------------------------------------------------------ the test plan
   // inputs: addresses of Input1..InputN. command: address or null. Returns the plan as an object.
-  function buildPlan(name, formula, inputs, assess, command, testType, parent) {
+  function buildPlan(name, formula, inputs, assess, command, testType, parent, smart) {
     if (inputs.length < 1 || inputs.length > MAX_INPUTS) throw new PlanError(`The tool handles 1 to ${MAX_INPUTS} inputs.`);
-    const rows = truthRows(formula, inputs.length), switchgear = testType === SWITCHGEAR;
+    const switchgear = testType === SWITCHGEAR;
+    if (smart) return buildSmart(name, formula, inputs, assess, command, testType, parent);
+    const rows = truthRows(formula, inputs.length);
     let states, results, commands = null;
     if (switchgear) {
       states = [inputs.map(() => "POS_OFF")].concat(rows.map(([combo]) => combo.map((v) => (v ? "POS_OFF" : "POS_ON"))));   // false is a closed switch
@@ -173,6 +214,27 @@ const Engine = (() => {
       states = [text, text].concat(rows.slice(1).map(([combo]) => combo));
       results = [false].concat(rows.map(([, r]) => r));
     } else throw new PlanError("Unknown test type.");
+    return wrapPlan(name, inputs, assess, command, switchgear, parent, states, results, commands);
+  }
+  // Smart reduction: the starting step, then the rows from smartRows. A row equal to the starting step is not repeated.
+  function buildSmart(name, formula, inputs, assess, command, testType, parent) {
+    const switchgear = testType === SWITCHGEAR;
+    if (!switchgear && testType !== SINGLE_POINT) throw new PlanError("Unknown test type.");
+    let rows = smartRows(formula, inputs.length);
+    if (switchgear) rows = rows.filter((r) => !r.combo.every(Boolean));
+    const states = [switchgear ? inputs.map(() => "POS_OFF") : inputs.map(() => "false")]
+      .concat(rows.map((r) => (switchgear ? r.combo.map((v) => (v ? "POS_OFF" : "POS_ON")) : r.combo)));
+    const results = [switchgear].concat(rows.map((r) => r.result));
+    let commands = null;
+    if (switchgear) {
+      if (!results.includes(false)) throw new PlanError("The output is true for every combination. A switchgear test needs one combination that blocks the command.");
+      commands = results.map(() => "CAR_NO_OPERATION");
+      commands[results.indexOf(true)] = "CAR_POSITION_CHANGED";
+      commands[results.indexOf(false)] = "CAR_BLOCKED_BY_INTERLOCKING";
+    }
+    return wrapPlan(name, inputs, assess, command, switchgear, parent, states, results, commands);
+  }
+  function wrapPlan(name, inputs, assess, command, switchgear, parent, states, results, commands) {
     const testSteps = states.map((state, k) => {
       const expected = inputs.map((a, i) => ({ signalRef: a, value: state[i] }));
       expected.push({ signalRef: assess, value: results[k] });
@@ -214,11 +276,11 @@ const Engine = (() => {
     return bad;
   }
   // Returns {text, steps, problems}. scdDoc is the parsed SCD file.
-  function makePlan(formula, inputs, assess, command, testType, scdDoc, name) {
+  function makePlan(formula, inputs, assess, command, testType, scdDoc, name, smart) {
     const { ieds, nodes } = readScd(scdDoc);
     const missing = missingSignals(nodes, inputs.concat([assess], command ? [command] : []));
     if (missing.length) throw new PlanError("Not in the SCD file: " + missing.join(", "));
-    const plan = buildPlan(name, formula.trim(), inputs.slice(), assess, command, testType, findDevice(ieds, assess));
+    const plan = buildPlan(name, formula.trim(), inputs.slice(), assess, command, testType, findDevice(ieds, assess), smart);
     return { text: planText(plan), steps: plan.testCases[0].testSteps.length, problems: formatProblems(plan) };
   }
 
@@ -293,6 +355,6 @@ const Engine = (() => {
     };
   }
 
-  return { MAX_INPUTS, PlanError, parse, checkFormula, truthRows, readScd, findDevice, missingSignals, checkSignals, buildPlan, planText, formatProblems, makePlan, readPlc };
+  return { MAX_INPUTS, PlanError, parse, checkFormula, truthRows, readScd, findDevice, missingSignals, checkSignals, buildPlan, smartRows, planText, formatProblems, makePlan, readPlc };
 })();
 if (typeof module !== "undefined") module.exports = Engine;

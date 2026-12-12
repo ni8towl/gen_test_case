@@ -26,5 +26,26 @@ report("signal check", JSON.stringify(Engine.checkSignals(scd, signals).map((x) 
 const good = plc.inputs.map((d, i) => ["Input" + (i + 1), d.address]).concat([["Output1", plc.output.address]]);
 report("signal check, example", Engine.checkSignals(scd, good).every((x) => x.ok));
 
+// Smart reduction (MC/DC): every input is shown to change the answer on its own, the answers match the full table,
+// the result is the same every time, and the example gives the minimum of n + 1 combinations.
+function smartOk(formula, n) {
+  const rows = Engine.smartRows(formula, n), full = Engine.truthRows(formula, n), key = (c) => c.map(Number).join("");
+  const table = new Map(full.map(([c, r]) => [key(c), r])), set = new Map(rows.map((x) => [key(x.combo), x.result]));
+  const answersRight = rows.every((x) => table.get(key(x.combo)) === x.result);
+  const everyInput = Array.from({ length: n }, (_, i) => rows.some((x) => { const c = x.combo.slice(); c[i] = !c[i]; return set.has(key(c)) && set.get(key(c)) !== x.result; })).every(Boolean);
+  return { rows, ok: answersRight && everyInput && JSON.stringify(rows) === JSON.stringify(Engine.smartRows(formula, n)) };
+}
+const ex = smartOk(plc.formula, 6);
+report("smart reduction, example", ex.ok && ex.rows.length === 7, `rows=${ex.rows.length}`);
+let allSmart = true;
+for (const c of JSON.parse(read("tests", "cases.json"))) {
+  let r; try { r = smartOk(c.formula, c.inputs.length); } catch (e) { if (e instanceof Engine.PlanError) continue; throw e; }
+  allSmart = allSmart && r.ok && r.rows.length <= 2 * c.inputs.length;
+}
+report("smart reduction, cases", allSmart);
+const sp = Engine.makePlan(plc.formula, plc.inputs.map((d) => d.address), plc.output.address, "AA1D1Q01Q1QB1/CSWI1.Pos", 2, scd, "Interlocking_test", true);
+const results = JSON.parse(sp.text).testCases[0].testSteps.map((s) => s.expected.find((x) => "commandResult" in x).commandResult);
+report("smart reduction, plan", sp.steps === 8 && sp.problems.length === 0 && results.filter((x) => x === "CAR_POSITION_CHANGED").length === 1 && results.filter((x) => x === "CAR_BLOCKED_BY_INTERLOCKING").length === 1, `steps=${sp.steps}`);
+
 console.log(ok ? "ALL IDENTICAL" : "DIFFERENCES FOUND");
 process.exit(ok ? 0 : 1);

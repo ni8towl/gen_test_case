@@ -19,13 +19,14 @@ Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed
 
 1. **Logic and signals.** Import the PLCopen XML file, or draw the logic with the gates. Each signal is a tile on the diagram. Type its IEC 61850 address in the tile. If you wrote the addresses in the documentation field of each variable in CODESYS, they are already filled in. The command signal is optional.
 2. **Substation file.** Load the SCD file. The tool checks each address against it, down to the data object and data attribute, and lists every problem.
-3. **Generate.** The JSON test plan is downloaded.
+3. **Generate.** Choose how many steps you want, then generate. "Every combination" tests all combinations of the inputs. "Smart reduction" (the MC/DC method) picks the few combinations in which every input is shown to change the answer on its own, with all other inputs held the same. The example drops from 65 steps to 8. The JSON test plan is downloaded.
 
 To try it, choose "Load the example". The example files are also in `examples`.
 
 ## Limits
 
-- Up to 10 inputs. The plan doubles with every input (10 inputs give 1,024 combinations).
+- Up to 10 inputs. With "Every combination", the plan doubles with every input (10 inputs give 1,024 combinations). "Smart reduction" usually needs one step more than the number of inputs, plus the starting step, but it does not try every combination.
+- Smart reduction needs every input to change the answer somewhere. If an input never does, the tool says which one, and only "Every combination" is offered.
 - Blocks read from a file: AND, OR, XOR and negated inputs. The diagram editor also has NAND, NOR, XNOR and NOT. No timers or latches.
 - Logic files: the tool reads the PLCopen XML that CODESYS exports (the TC6 2.0 format). It has not been tested with files in the newer IEC 61131-10 format, which PLCopen describes as not compatible with the earlier versions.
 - One output for each test plan.

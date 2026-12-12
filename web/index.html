@@ -11,7 +11,7 @@
 <div class="app">
   <aside>
     <h1>Interlocking<br>Test Generator</h1>
-    <p class="ver">version 1.0</p>
+    <p class="ver">version 1.1 <a href="#" id="wnBtn">What's new</a></p>
     <nav id="nav"></nav>
     <div class="brand">
       <a class="demo" id="demo" href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener"><span class="pl">▶</span>Demo video</a>
@@ -63,8 +63,16 @@
     </section>
     <section id="p2" hidden>
       <h2>Generate the test plan</h2>
-      <p class="sub">Every combination of the inputs becomes a test step.</p>
+      <p class="sub">Choose how many test steps you want, then generate.</p>
       <div class="card"><div class="lab">Name of the test plan</div><div class="row"><input class="inp" id="name" value="Interlocking_test"><button class="btn p" id="gen">Generate</button></div></div>
+      <div class="card"><div class="lab">How many steps?</div>
+        <div class="opts">
+          <label class="opt on" id="oAll"><input type="radio" name="size" id="szAll" checked><span class="oh">Every combination</span><span class="big" id="cAll"></span><span class="od">All combinations of the inputs, plus the starting step. The full check. Doubles with every input you add.</span></label>
+          <label class="opt" id="oSmart"><input type="radio" name="size" id="szSmart"><span class="oh">Smart reduction <span class="tag">MC/DC</span></span><span class="big" id="cSmart"></span><span class="od" id="dSmart">Every input is shown to change the answer on its own, with all other inputs held the same.</span></label>
+        </div>
+        <div id="prev" hidden><div class="lab pl2">Preview of the steps</div><div class="tw"><table class="pt" id="pt"></table></div>
+          <p class="hint">The ringed position is the one input that changed against the step it is compared with. Only that change flips the expected answer. Smart reduction does not try every combination: choose every combination for a full check.</p></div>
+      </div>
       <div id="res" hidden>
         <div class="card"><div class="row stats"><div><div class="big" id="s0"></div><div class="k">test steps created</div></div><div><div class="big" id="s1"></div><div class="k">inputs controlled</div></div><div><div class="big" id="s2"></div><div class="k">format check</div></div></div></div>
         <div class="card"><div class="lab">Result file</div><div class="row"><div class="inp mono" id="resName"></div><button class="btn p" id="dl">Download</button></div></div>
@@ -75,6 +83,18 @@
     </section>
   </main>
 </div>
+<div class="scrim" id="wn" hidden><div class="dlg" role="dialog" aria-labelledby="wnT"><button class="x" id="wnX" aria-label="Close">&times;</button>
+  <h2 id="wnT">What's new</h2><p class="sub">Changes to the Interlocking Test Generator, newest first.</p>
+  <div class="rel cur"><h4>Version 1.1</h4><ul>
+    <li><b>Smart reduction.</b> On the Generate page you can pick a short plan instead of every combination. Every input is shown to change the answer on its own (the MC/DC method). The example drops from 65 steps to 8.</li>
+    <li>Better layout on phones and small screens.</li>
+    <li>This What's new panel.</li></ul>
+    <a href="#" id="wnGo">Show me on the Generate page &rarr;</a></div>
+  <div class="rel"><h4>Version 1.0</h4><ul>
+    <li>Draw or import the logic, check every address against the SCD file, and generate the test plan for StationScout.</li></ul>
+    <a href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener">Watch the demo video &rarr;</a></div>
+  <div class="dfoot"><span>Full history and code on GitHub</span><a href="https://github.com/ni8towl/gen_test_case/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Release notes &rarr;</a></div>
+</div></div>
 <script src="engine.js"></script>
 <script src="app.js"></script>
 </body>
