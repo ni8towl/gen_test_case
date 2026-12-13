@@ -1,5 +1,5 @@
 "use strict";
-// Interlocking Test Generator: the page. The logic is in engine.js. No file leaves the computer.
+// Substation Test Toolkit: the page. The logic is in engine.js. No file leaves the computer.
 const $ = (id) => document.getElementById(id);
 const STEPS = ["Logic and signals", "Substation file", "Generate"];
 const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null };

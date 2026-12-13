@@ -1,4 +1,4 @@
-"""Interlocking Test Generator: the logic.
+"""Substation Test Toolkit: the logic.
 
 Turns a logic formula and a list of IEC 61850 signal addresses into a JSON test plan
 with one test step for every combination of the inputs.

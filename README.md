@@ -1,10 +1,10 @@
-# Interlocking Test Generator
+# Substation Test Toolkit
 
-Turn the logic of an interlocking scheme into a complete test plan.
+A free web tool with two functions for substation testing. **Logic test** turns a logic diagram, for example an interlocking scheme, into a complete test plan. **Signal test** compares what a test set sent with what the HMI recorded, and writes a report.
 
 You draw the logic once as a function block diagram (IEC 61131-3). The tool reads it, lists every combination of the inputs, and writes a JSON test plan. For six inputs that is 64 combinations, built in a few seconds.
 
-The tool has a second function: **Signal verification**. It compares what a test set sent with what the HMI recorded, and writes a report. See "Signal verification" below.
+The steps for the Logic test come first. The steps for the Signal test are under "Signal verification" below.
 
 ## What you need
 

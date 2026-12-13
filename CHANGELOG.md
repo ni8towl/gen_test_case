@@ -11,6 +11,7 @@
 - **Suggest an idea or report a bug.** One button on every page opens a small panel. It asks what it is (a bug, an idea, an HMI example) and which part of the tool, then opens the matching form on GitHub with the text filled in. The page itself sends nothing.
 - **Share an HMI example.** A new form on GitHub for the two files of one test run: the HMI event list and the matching test record. Both are needed to check a new HMI.
 - A library of HMI examples in `examples/signal_verification`, one folder for each HMI. An HMI is added to the tool only after its pair of files gives the right report in the tests.
+- **New name.** The Interlocking Test Generator is now the Substation Test Toolkit. It tests any logic, and it now checks signals too.
 
 ## Version 1.1
 
