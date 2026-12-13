@@ -1,0 +1,105 @@
+// Checks the signal verification: the file readers, the reading of the HMI file, the clock offset, the pairing and the report.
+// examples/signal_verification holds a real test record and a real HMI event list, with device and computer names replaced.
+// tests/fixtures holds made-up files (made by make_synthetic.py) for the cases the real files do not cover.
+// Run from the repository root:  npm install --no-save @xmldom/xmldom   then   node tests/verify.js
+"use strict";
+const fs = require("fs"), path = require("path");
+globalThis.DOMParser = require("@xmldom/xmldom").DOMParser;
+const V = globalThis.Verify = require("../web/verify/core.js");
+require("../web/verify/sources/testset_stationscout.js"); require("../web/verify/sources/hmi_zenon.js");
+const ROOT = path.dirname(__dirname), bytes = (...p) => new Uint8Array(fs.readFileSync(path.join(ROOT, ...p)));
+const scout = V.SOURCES.testset[0], zenon = V.SOURCES.hmi[0];
+let ok = true;
+const report = (name, same, extra = "") => { ok = ok && !!same; console.log(name.padEnd(44), same ? "ok" : "WRONG", extra); };
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const verdicts = (r) => r.signals.map((s) => s.rows.map((x) => x.verdict[0]).join("")).join(" ");
+const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests", "fixtures", file), "utf8"), "");
+
+(async () => {
+  // ---- the real example
+  const record = await scout.readFile(bytes("examples", "signal_verification", "test_record_stationscout.xlsx"));
+  const table = zenon.readFile(bytes("examples", "signal_verification", "hmi_event_list_zenon.txt"));
+  report("test record: steps, signals, IED", record.steps.length === 20 && new Set(record.steps.map((s) => s.key)).size === 4 && record.steps.every((s) => s.ied === "AA1E1Q01BPCU" && s.result === "Passed" && !s.failed));
+  report("test record: first step", same([record.steps[0].label, record.steps[0].ref, record.steps[0].value, V.clock(record.steps[0].time, true)], ["QA1: Control Position", "AA1E1Q01BPCUCircuitBreaker/CSWI1.Pos", "Closed", "23:15:58.702"]));
+  report("HMI file: encoding, separator, size", same([table.encoding, table.separator, table.width, table.rows.length], ["UTF-16", "semicolon", 9, 99]));
+  const r = V.compare(record, table);
+  report("columns found from the content", same(r.roles.slice(0, 5), ["time", "text", "variable", "value", ""]) && r.sure && r.notes.length === 0);
+  report("clock offset 59.0 to 60.0 s", r.offset.min >= 59000 && r.offset.max <= 60000 && r.offset.n === 16 && r.res === 1000, V.seconds(r.offset.ms));
+  report("pairing", same(r.signals.map((s) => s.variable), ["Q01BCU_QA1_CB_Pos_ST", "Q01BCU_QB1_Disc_Pos_ST", "Q01BCU_QB2_Disc_Pos_ST", "Q01BCU_QC9_EarthSw_Pos_ST"]) && r.signals.every((s) => s.score === 4 && !s.unsure && !s.weak));
+  report("16 found, 4 text differs, 4 missing", same(r.count, { steps: 20, found: 16, differs: 4, wrong: 0, missing: 4, failed: 0, unexpected: 0, outside: 5 }) && verdicts(r) === "fdmff fdmff fdmff fdmff");
+  report("events outside the test window ignored", r.events.inWindow === 16 && r.signals[0].outside === 5);
+  report("findings in words", same(r.findings.map((f) => f.title), ['Value "Intermediate" never appeared in the HMI.', 'HMI text "Open " has a space at the end.', "HMI event times are about 59.5 s later than the test set times.", "No unexpected HMI events for the tested signals during the test."]));
+
+  // ---- the same report pasted as HTML gives the same test steps as the Excel file
+  const rows = await V.xlsxRows(bytes("examples", "signal_verification", "test_record_stationscout.xlsx")), x = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const html = "<html><body>" + rows.map((row) => (row.filter((c) => c !== "").length <= 1 ? `<p>${x(row[0] || "")}</p>` : `<table><tr>${row.map((c) => `<td>${x(c)}</td>`).join("")}</tr></table>`)).join("\n") + "</body></html>";
+  report("pasted report equals Excel file", same(scout.readPaste(html, "").steps, record.steps));
+  report("pasted plain text equals Excel file", same(scout.readPaste("", rows.map((row) => row.join("\t")).join("\r\n")).steps, record.steps));
+
+  // ---- the same events in another layout: columns moved, comma separated, UTF-8, day first, 24 hours, one more column
+  const moved = table.rows.map((row) => { const st = V.stamp(row[0]), t = new Date(V.millis(st, "mdy")), p = (n) => String(n).padStart(2, "0");
+    return [row[3], "x", row[2], `${p(t.getUTCDate())}.${p(t.getUTCMonth() + 1)}.${t.getUTCFullYear()} ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}:${p(t.getUTCSeconds())}`, row[4], row[1]].map((c) => (/[, ]$|,/.test(c) ? `"${c}"` : c)).join(","); }).join("\n");
+  const table2 = zenon.readFile(new TextEncoder().encode(moved)), r2 = V.compare(record, table2);
+  report("another layout: read and same result", same([table2.encoding, table2.separator], ["UTF-8", "comma"]) && same(r2.roles, ["value", "", "variable", "time", "", "text"]) && verdicts(r2) === verdicts(r) && same(r2.signals.map((s) => s.variable), r.signals.map((s) => s.variable)));
+
+  // ---- the same test in the list twice, one day apart: the tool takes the nearer one and says it is not sure
+  const twice = table.rows.concat(table.rows.filter((row) => /Pos_ST/.test(row[2])).map((row) => [row[0].replace("12/12/", "12/11/")].concat(row.slice(1))));
+  const r3 = V.compare(record, { ...table, rows: twice });
+  report("test in the list twice: says so", !r3.sure && r3.notes.some((n) => /second clock offset/.test(n)) && Math.abs(r3.offset.ms - r.offset.ms) < 1000);
+
+  // ---- made-up files: measurements
+  const recA = paste("synthetic_measurements_record.html"), tabA = zenon.readFile(bytes("tests", "fixtures", "synthetic_measurements_hmi.txt")), a = V.compare(recA, tabA);
+  report("measurements: read", recA.steps.length === 8 && same([tabA.encoding, tabA.separator], ["UTF-8", "tab"]) && same(a.roles, ["time", "variable", "ident", "value", "field", ""]) && a.order === "dmy", a.problem || "");
+  report("measurements: offset of one hour less 3 s", Math.abs(a.offset.ms - 3597300) < 5 && a.res === 1 && V.seconds(a.offset.ms) === "59 min 57 s", V.seconds(a.offset.ms));
+  report("measurements: decimal comma, pairing by reference", same(a.signals.map((s) => [s.variable, s.byIdent]), [["BAY1_U_L1", true], ["BAY1_I_L1", true]]) && verdicts(a) === "ffff ffwf");
+  report("measurements: number tolerance", verdicts(V.compare(recA, tabA, { rel: 0.05 })) === "ffff ffff");
+  report("measurements: two time columns, asks", !a.sure && a.hasField && a.notes.some((n) => /two time columns/i.test(n)));
+  const swapped = V.compare(recA, tabA, { roles: ["field", "variable", "ident", "value", "time", ""] });
+  report("measurements: columns set by hand", !swapped.problem && Math.abs(swapped.offset.ms - 12) < 5 && verdicts(swapped) === "ffff ffwf");
+
+  // ---- made-up files: single points, two IEDs, a failed step, a signal that is not in the HMI
+  const recB = paste("synthetic_two_ieds_record.html"), tabB = zenon.readFile(bytes("tests", "fixtures", "synthetic_two_ieds_hmi.txt")), b = V.compare(recB, tabB);
+  report("two IEDs: read", same([...new Set(recB.steps.map((s) => s.ied))], ["K1A1", "K2A1"]) && recB.steps.filter((s) => s.failed).length === 1 && same([tabB.encoding, tabB.separator], ["Windows ANSI", "semicolon"]) && tabB.rows[0][2] === "Störung Kommunikation");
+  report("two IEDs: columns in another order", same(b.roles, ["value", "variable", "text", "time"]) && b.order === "dmy", b.problem || "");
+  report("two IEDs: HMI clock behind", b.offset.ms < -124000 && b.offset.ms > -126000 && /earlier/.test(b.findings.find((f) => f.kind === "info").title), V.seconds(b.offset.ms));
+  report("two IEDs: verdicts", same(b.signals.map((s) => s.variable), ["K1_TRIP", "K1_GAS", "K2_START", null]) && verdicts(b) === "df fw fm mm" && b.count.failed === 1);
+  report("two IEDs: findings", ["did not appear in the HMI event list at all", "appeared in the HMI with another text", "differs in capital letters", "did not pass in the test set"].every((t) => b.findings.some((f) => f.title.includes(t))));
+  const forced = V.compare(recB, tabB, { pairs: { [recB.steps[6].key]: "K9_OTHER" } });
+  report("pairing set by hand", forced.signals[3].variable === "K9_OTHER" && forced.signals[3].forced && same(forced.signals.slice(0, 3).map((s) => s.variable), ["K1_TRIP", "K1_GAS", "K2_START"]));
+
+  // ---- layouts that once went wrong
+  const mini = (names, head) => { const rows = [["Test results"], ["IED1 - unit"]], lines = head ? ["Time;Text;Variable"] : [];
+    names.forEach((name, i) => ["On", "Off"].forEach((v, k) => { const t = Date.UTC(2026, 5, 1, 8, 0, 10 * i + 5 * k);
+      rows.push(["S" + i, new Date(t).toISOString().replace("T", " "), v, v], [`IED1LD0/GGIO${i + 1}.Ind`]); lines.push(`${new Date(t + 4000).toISOString().slice(0, 19).replace("T", " ")};${v};${name}`); }));
+    return V.compare(V.readTestRows(rows), zenon.readFile(new TextEncoder().encode(lines.join("\r\n")))); };
+  const m1 = mini(["IED1LD0/GGIO1.Ind", "IED1LD0/GGIO2.Ind", "IED1LD0/GGIO3.Ind"]);
+  report("variable names that are the references", !m1.problem && verdicts(m1) === "ff ff ff" && m1.signals.every((s) => s.byIdent) && same(m1.roles, ["time", "text", "variable"]));
+  const m2 = mini(["110kV_Q0", "110kV_Q1", "110kV_Q2"]);
+  report("variable names that start with a number", !m2.problem && verdicts(m2) === "ff ff ff" && same(m2.roles, ["time", "text", "variable"]));
+  const m3 = mini(["A", "B"], true);
+  report("a heading line in a short file", !m3.problem && verdicts(m3) === "ff ff");
+  const m4 = mini(["A"]);
+  report("one signal with two steps", !m4.problem && verdicts(m4) === "ff" && Math.abs(m4.offset.ms - 4000) < 5);
+  report("numbers", same(["63,5", "1.234,5", "1,234.5", "12 kV", "50 %", "110kV_Bay", "10:49", "1.2.3", "-0.5", ""].map(V.number), [63.5, 1234.5, 1234.5, 12, 50, null, null, null, -0.5, null]));
+  report("a date order that does not fit is not used", verdicts(V.compare(recB, tabB, { order: "mdy" })) === verdicts(b));
+  const big = { rows: [["Test results"], ["IED1 - unit"]], ev: [] };
+  for (let i = 0; i < 300; i++) ["Closed", "Open", "Intermediate", "Bad state", "Closed"].forEach((v, k) => { const t = Date.UTC(2026, 5, 1, 8, 0, 0) + (i * 5 + k) * 1500;
+    big.rows.push(["S" + i, new Date(t).toISOString().replace("T", " "), v, v], [`IED1LD0/CSWI${i}.Pos`]); if (k !== 2) big.ev.push([new Date(t - 3600e3 - 20000).toISOString().slice(0, 19).replace("T", " "), v, "V" + i]); });
+  const started = Date.now(), rBig = V.compare(V.readTestRows(big.rows), { rows: big.ev, width: 3 });
+  report("300 signals: right and fast", rBig.signals.every((s, i) => s.variable === "V" + i && s.score === 4) && rBig.sure && rBig.offset.ms < -3619000 && Date.now() - started < 10000, `${Date.now() - started} ms`);
+
+  // ---- problems the user can fix
+  report("no time column: says so", /date and time/.test(V.compare(record, { rows: [["a", "b"], ["c", "d"]], width: 2 }).problem || ""));
+  report("no test steps: says so", /No test steps/.test(V.compare({ steps: [], warnings: [] }, table).problem || ""));
+
+  // ---- the downloads
+  const sheet = V.reportTable(r), book = V.xlsxFile([["Summary", V.summaryTable(r, { testName: "a.xlsx", hmiName: "b.txt", reading: "" })], ["Steps", sheet]]);
+  const back = await V.xlsxRows(V.xlsxFile([["Steps", sheet]]));
+  report("Excel download can be read back", (await V.unzip(book)).size === 6 && same(back, sheet.map((row) => { const out = row.map(String); while (out[out.length - 1] === "") out.pop(); return out; })));
+  const text = V.csv(sheet);
+  report("CSV cells cannot become formulas", V.csv([["=1+1", -0.5, "@x"]]).includes("'=1+1,-0.5,'@x"));
+  report("CSV download", text.charCodeAt(0) === 0xFEFF && text.trim().split("\r\n").length === 21 && text.includes('"Open ",0,') && text.includes("Missing in HMI"));
+
+  console.log(ok ? "ALL OK" : "PROBLEMS FOUND");
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.error(e); process.exit(1); });

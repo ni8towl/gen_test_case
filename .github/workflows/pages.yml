@@ -29,6 +29,7 @@ jobs:
         run: |
           npm install --no-save @xmldom/xmldom@0.9.12
           node tests/check.js
+          node tests/verify.js
           python tests/check.py
       - name: Collect the site
         run: python web/build.py _site

@@ -282,7 +282,7 @@ function wireEditor() {
   box.addEventListener("wheel", (e) => { if (!$("svg")) return; e.preventDefault(); const p = pt(e); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, { passive: false });
   box.addEventListener("auxclick", (e) => e.preventDefault());
   window.addEventListener("keydown", (e) => {
-    const typing = ["INPUT", "SELECT"].includes(document.activeElement.tagName);
+    const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName) || $("pmain").hidden;
     if ((e.key === "Delete" || e.key === "Backspace") && E.sel && !typing) { e.preventDefault(); removeSelected(); }
     if (e.key === " " && !typing && S.step === 0) { E.space = true; e.preventDefault(); }
   });

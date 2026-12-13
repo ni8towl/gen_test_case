@@ -12,7 +12,9 @@
   <aside>
     <h1>Interlocking<br>Test Generator</h1>
     <p class="ver">version 1.1 <a href="#" id="wnBtn">What's new</a></p>
+    <div class="modes"><div class="seg" id="modes"><button data-m="plan" class="a">Test plan</button><button data-m="verify">Signal verification</button></div></div>
     <nav id="nav"></nav>
+    <nav id="vnav" hidden></nav>
     <div class="brand">
       <a class="demo" id="demo" href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener"><span class="pl">▶</span>Demo video</a>
       <label class="sw"><input type="checkbox" id="mode" checked><span class="tr"><span class="kn"></span></span>Dark mode</label>
@@ -20,7 +22,7 @@
       <div class="t">Engineering the modern grid</div>
     </div>
   </aside>
-  <main>
+  <main id="pmain">
     <section id="p0">
       <h2>Logic and signals</h2>
       <p class="sub">Import a function block diagram or draw the logic. Type the IEC 61850 address in each signal tile. Your files stay on your computer.</p>
@@ -82,6 +84,41 @@
         <span><button class="btn" id="b2">Back</button></span></div>
     </section>
   </main>
+  <main id="vmain" hidden>
+    <section id="v0">
+      <h2>Load the two files</h2>
+      <p class="sub">Load the test record from the test set and the event list from the HMI. The tool compares them. Both files are read in your browser and are not uploaded.</p>
+      <div class="two">
+        <div class="card"><div class="lab">1. Test record</div>
+          <div class="pick"><span>Test set</span><select id="vTsSel"></select></div>
+          <div class="row"><div class="inp" id="vTsName"></div><label class="btn">Browse<input type="file" id="vTsFile" hidden></label></div>
+          <textarea class="inp paste" id="vPaste" rows="1" placeholder="Or paste the copied report here" spellcheck="false"></textarea>
+          <div class="fst" id="vTsSt"></div>
+          <div class="hint tip" id="vTsHint"></div></div>
+        <div class="card"><div class="lab">2. HMI event list</div>
+          <div class="pick"><span>HMI</span><select id="vHmiSel"></select></div>
+          <div class="row"><div class="inp" id="vHmiName"></div><label class="btn">Browse<input type="file" id="vHmiFile" hidden></label></div>
+          <div class="fst" id="vHmiSt"></div>
+          <div class="hint tip" id="vHmiHint"></div></div>
+      </div>
+      <div class="card" id="vReadCard" hidden><div class="lab">How the HMI file was read</div>
+        <div class="rsum" id="vReadSum"></div><a href="#" class="rlink" id="vReadToggle">Show how the file was read</a>
+        <div id="vRead" hidden></div></div>
+      <div class="card"><div class="lab">Settings</div>
+        <div class="pick"><span>Time tolerance</span><select id="vTol"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="5">5 s</option><option value="10">10 s</option></select><span class="hint">How far an HMI event may be from its test step, after the offset between the two clocks is removed.</span></div>
+        <div class="pick"><span>Number tolerance</span><select id="vRel"><option value="0.001" selected>0.1 %</option><option value="0.01">1 %</option><option value="0.05">5 %</option></select><span class="hint">For measured values: how far the number in the HMI may be from the number that was sent.</span></div></div>
+      <div class="foot"><span class="msg" id="vm0" data-hint="Load both files. Or try it with the example."></span>
+        <span><button class="btn" id="vEx">Load the example</button><button class="btn p" id="vGo" disabled>Show the report</button></span></div>
+    </section>
+    <section id="v1" hidden>
+      <h2>Signal verification report</h2>
+      <p class="sub" id="vTitleSub"></p>
+      <div class="acts"><button class="btn p" id="vPrint">Print or save as PDF</button><button class="btn" id="vXlsx">Download Excel</button><button class="btn" id="vCsv">Download CSV</button></div>
+      <div id="vRep"></div>
+      <div class="foot"><span class="msg">The tool found the HMI variable of each signal from the order and the timing of the values. You can correct a pairing in the table of the signal.</span>
+        <span><button class="btn" id="vBack">Back</button></span></div>
+    </section>
+  </main>
 </div>
 <div class="scrim" id="wn" hidden><div class="dlg" role="dialog" aria-labelledby="wnT"><button class="x" id="wnX" aria-label="Close">&times;</button>
   <h2 id="wnT">What's new</h2><p class="sub">Changes to the Interlocking Test Generator, newest first.</p>
@@ -98,5 +135,9 @@
 </div></div>
 <script src="engine.js"></script>
 <script src="app.js"></script>
+<script src="verify/core.js"></script>
+<script src="verify/sources/testset_stationscout.js"></script>
+<script src="verify/sources/hmi_zenon.js"></script>
+<script src="verify/page.js"></script>
 </body>
 </html>
