@@ -1,12 +1,5 @@
 # What's new
 
-## Version 2.1
-
-- **Download the example files.** The Signal verification page has buttons to save the example test record and the example HMI event list. The HMI file is an example of the zenon 10 Export CEL output that the tool reads.
-- **Suggest an idea or report a bug.** One button on every page opens a small panel. It asks what it is (a bug, an idea, an HMI example) and which part of the tool, then opens the matching form on GitHub with the text filled in. The page itself sends nothing.
-- **Share an HMI example.** A new form on GitHub for the two files of one test run: the HMI event list and the matching test record. Both are needed to check a new HMI.
-- A library of HMI examples in `examples/signal_verification`, one folder for each HMI. An HMI is added to the tool only after its pair of files gives the right report in the tests.
-
 ## Version 2.0
 
 - **Signal verification.** A second function, next to the test plan. Load the test record of the test set and the event list exported from the HMI. The tool compares them and writes a report for every signal and every value: found, found with a different text, another text, or missing. Nobody has to watch the HMI during the signal test.
@@ -14,6 +7,10 @@
 - The report has a verdict, a panel with one window for each signal and value, filters and a search box. It prints to PDF with a sign-off line, and downloads as Excel or CSV.
 - First sources: StationScout for the test record, zenon (Export CEL) for the HMI event list. Each source is one small file, so more can follow.
 - The test plan generator is unchanged.
+- **Download the example files.** The Signal verification page has buttons to save the example test record and the example HMI event list. The HMI file is an example of the zenon 10 Export CEL output that the tool reads.
+- **Suggest an idea or report a bug.** One button on every page opens a small panel. It asks what it is (a bug, an idea, an HMI example) and which part of the tool, then opens the matching form on GitHub with the text filled in. The page itself sends nothing.
+- **Share an HMI example.** A new form on GitHub for the two files of one test run: the HMI event list and the matching test record. Both are needed to check a new HMI.
+- A library of HMI examples in `examples/signal_verification`, one folder for each HMI. An HMI is added to the tool only after its pair of files gives the right report in the tests.
 
 ## Version 1.1
 
