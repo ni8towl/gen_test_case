@@ -4,7 +4,7 @@
   const V = Verify, el = (id) => document.getElementById(id);
   const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
   const STEPS = ["Load the two files", "Report"];
-  const T = { mode: "plan", step: 0, record: null, recordName: "", table: null, tableName: "", result: null, roles: null, order: null, pairs: {}, open: false, stored: false, shut: new Set(), bytes: null, forced: {} };
+  const T = { mode: "plan", step: 0, record: null, recordName: "", table: null, tableName: "", result: null, roles: null, order: null, pairs: {}, open: false, stored: false, toggled: new Map(), filter: "all", query: "", printing: false, info: { station: "", tester: "", note: "" }, bytes: null, forced: {} };
   const source = (side) => V.SOURCES[side][el(side === "testset" ? "vTsSel" : "vHmiSel").selectedIndex] || V.SOURCES[side][0];
 
   // ---------------------------------------------------------------- frame
@@ -26,12 +26,12 @@
     window.scrollTo(0, 0);
   }
   function say(text, kind) { const m = el("vm0"); m.textContent = text || m.dataset.hint; m.className = "msg" + (text ? " " + (kind || "bad") : ""); }
-  function status(id, text, bad) { el(id).textContent = text; el(id).className = "fst" + (bad ? " bad" : ""); }
+  function status(id, text, bad) { el(id).textContent = text; el(id).className = "fst" + (bad ? " bad" : ""); el(id).closest(".card").classList.toggle("done", !bad && !!text); }
   const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 
   // ---------------------------------------------------------------- the two files
   function setRecord(record, name) {
-    T.record = record; T.recordName = name; T.pairs = {}; el("vTsName").textContent = name;
+    T.record = record; T.recordName = name; T.pairs = {}; T.toggled = new Map(); T.filter = "all"; T.query = ""; el("vTsName").textContent = name;
     const signals = new Set(record.steps.map((s) => s.key)), ieds = new Set(record.steps.map((s) => s.ied).filter(Boolean));
     if (!record.steps.length) { T.record = null; status("vTsSt", "No test steps were found. Is this the test report?", true); }
     else status("vTsSt", `Read: ${ieds.size ? plural(ieds.size, "IED") + ", " : ""}${plural(signals.size, "signal")}, ${plural(record.steps.length, "test step")}`);
@@ -107,40 +107,89 @@
 
   // ---------------------------------------------------------------- the report
   const KIND = { bad: "b", warn: "w", info: "a", good: "g" }, MARK = { found: "", differs: "w", wrong: "b", missing: "b" };
+  const SIGN = { found: "✓", differs: "≈", wrong: "≠", missing: "✕" }, WORST = ["found", "differs", "wrong", "missing"];
   function readingLine() {
     const r = T.result, name = (role) => V.ROLES.find((x) => x[0] === role)[1];
     return `Encoding ${T.table.encoding}, separator ${T.table.separator}, dates ${ORDERS[r.order]}. ` + r.roles.map((role, c) => (role ? `Column ${c + 1}: ${name(role)}` : "")).filter(Boolean).join(". ") + ".";
   }
+  // bad: a step is missing or wrong. warn: a text differs, or the pairing is not certain. clean: nothing to look at.
+  const state = (s) => (s.variable === null || s.rows.some((x) => x.verdict === "missing" || x.verdict === "wrong") ? "bad" : s.rows.some((x) => x.verdict === "differs" || x.step.failed) || s.unsure || s.weak ? "warn" : "clean");
+  const isOpen = (s) => T.printing || (T.toggled.has(s.key) ? T.toggled.get(s.key) : state(s) !== "clean");
+  function verdict(r) {
+    const c = r.count, exact = c.found - c.differs, attention = c.missing + c.wrong;
+    const title = attention ? `${c.found} of ${c.steps} test steps verified. ${attention} ${attention === 1 ? "needs" : "need"} attention.` : c.differs ? `All ${c.steps} test steps arrived in the HMI. ${c.differs} ${c.differs === 1 ? "has" : "have"} a different text.` : `All ${c.steps} test steps verified in the HMI.`;
+    const parts = [[exact, "g", "exact"], [c.differs, "w", "with a different text"], [c.wrong, "b", "with another text"], [c.missing, "b", "missing"]].filter((x) => x[0]);
+    return `<div class="verdict ${attention ? "b" : c.differs ? "w" : "g"}"><div class="vh">${title}</div>` +
+      `<div class="bar">${[[exact, "g"], [c.differs, "w"], [attention, "b"]].filter((x) => x[0]).map(([n, k]) => `<i class="${k}" style="flex:${n}"></i>`).join("")}</div>` +
+      `<div class="leg">${parts.map(([n, k, word]) => `<span><i class="dot ${k}"></i>${n} ${word}</span>`).join("")}<span class="on">${plural(r.signals.length, "signal")}</span></div></div>`;
+  }
+  // The panel: one row for each signal, one window for each value that was sent. Like the alarm panel of a control room.
+  function panel(r) {
+    const values = []; for (const s of r.signals) for (const x of s.rows) if (!values.includes(x.step.value)) values.push(x.step.value);
+    const steps = Math.max(...r.signals.map((s) => s.rows.length)), byValue = values.length <= 8;
+    if (!byValue && steps > 12) return "";
+    const heads = byValue ? values : Array.from({ length: steps }, (_, k) => "Step " + (k + 1));
+    let lastIed = null;
+    const rows = r.signals.map((s) => {
+      const cells = heads.map((h, k) => {
+        const hit = byValue ? s.rows.filter((x) => x.step.value === h) : s.rows.slice(k, k + 1);
+        if (!hit.length) return '<td><span class="win none" title="Not tested" aria-label="Not tested"></span></td>';
+        const worst = hit.map((x) => x.verdict).sort((a, b) => WORST.indexOf(b) - WORST.indexOf(a))[0];
+        const say = `${esc(s.short)}, ${esc(hit[0].step.value)}: ${V.VERDICT[worst]}`;
+        return `<td><span class="win ${worst}" title="${say}" role="img" aria-label="${say}">${SIGN[worst]}</span></td>`;
+      }).join("");
+      const group = s.iedText && s.iedText !== lastIed && new Set(r.signals.map((x) => x.iedText)).size > 1 ? `<tr class="grp"><td colspan="${heads.length + 1}">${esc(s.iedText)}</td></tr>` : ""; lastIed = s.iedText;
+      return `${group}<tr data-go="${esc(s.key)}"><th><button class="pb" title="Show the steps of ${esc(s.short)}">${esc(s.short)}</button></th>${cells}</tr>`;
+    }).join("");
+    return `<div class="card"><h3>Every signal, every value</h3><p class="hint">One row for each signal, one window for each value the test set sent. Choose a row to see its steps.</p>` +
+      `<div class="tw pw"><table class="panel"><tr><th></th>${heads.map((h) => `<th>${esc(h)}</th>`).join("")}</tr>${rows}</table></div>` +
+      `<div class="leg"><span><span class="win found">${SIGN.found}</span>Found</span><span><span class="win differs">${SIGN.differs}</span>Found, text differs</span><span><span class="win wrong">${SIGN.wrong}</span>Other text in HMI</span><span><span class="win missing">${SIGN.missing}</span>Missing in HMI</span></div></div>`;
+  }
+  function signalCard(s) {
+    const r = T.result, ms = r.res < 1000, anyDelta = s.rows.some((x) => V.deltaText(x, r));
+    const marks = [["missing", "missing", "b"], ["wrong", "other text", "b"], ["differs", "text differs", "w"]].map(([v, word, cls]) => { const n = s.rows.filter((x) => x.verdict === v).length; return n ? `<span class="vd ${cls}">${n} ${word}</span>` : ""; }).join("") || '<span class="vd">all found</span>';
+    const pairing = s.variable === null ? "No HMI variable found" : `HMI variable <b>${esc(s.variable)}</b>`;
+    const why = s.variable === null ? "" : `<p class="hint tip">Paired ${s.forced ? "by hand" : s.byIdent ? "by the IEC 61850 reference" : `because ${s.score} of ${s.of} steps agree`}.${s.forced ? "" : s.runner ? ` Next best HMI variable: ${esc(s.runner.variable)}, ${s.runner.score} of ${s.of}.` : " No other HMI variable fits any step."}${s.unsure ? ' <b class="warnt">The two are close. Check this pairing.</b>' : s.weak ? ' <b class="warnt">Only one step supports this pairing.</b>' : ""}</p>`;
+    const rows = s.rows.map((x) => `<tr class="${x.verdict === "missing" ? "miss" : ""}"><td>${x.n}</td><td class="m">${V.clock(x.step.time, true)}</td><td>${esc(x.step.value)}${x.step.failed ? ' <span class="vd w">test set: not passed</span>' : ""}</td>` +
+      (x.ev ? `<td class="m">${V.clock(x.ev.t, ms)}</td>${r.hasField ? `<td class="m">${isNaN(x.ev.field) ? "" : V.clock(x.ev.field, true)}</td>` : ""}<td>${shown(x.ev.text) || esc(x.ev.value)}</td>` : `<td class="none">no event</td>${r.hasField ? "<td></td>" : ""}<td class="none">no event</td>`) +
+      `${anyDelta ? `<td>${V.deltaText(x, r)}</td>` : ""}<td><span class="vd ${MARK[x.verdict]}">${V.VERDICT[x.verdict]}</span></td></tr>`).join("");
+    const extra = s.unexpected.length ? `<p class="hint tip">Other HMI events on this variable during the test: ${s.unexpected.map((e) => `${V.clock(e.t, ms)} ${esc(e.text.trim() || e.value)}`).join(", ")}.</p>` : "";
+    const choose = `<div class="pick rd"><span>HMI variable</span><select data-key="${esc(s.key)}" aria-label="HMI variable of ${esc(s.short)}"><option value="">Let the tool decide</option>${r.variables.concat(s.variable !== null && !r.variables.includes(s.variable) ? [s.variable] : []).map((v) => `<option value="${esc(v)}"${s.forced && v === s.variable ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><span class="hint">Change this only if the pairing is wrong.</span></div>`;
+    return `<details class="sig2 ${state(s)}" id="sig-${r.signals.indexOf(s)}" data-key="${esc(s.key)}"${isOpen(s) ? " open" : ""}><summary><span class="sn">${esc(s.label)}</span><span class="sr">${esc(s.ref)}</span><span class="sv">${pairing}</span><span class="sx">${marks}</span></summary><div class="sb">` +
+      `<div class="tw"><table class="rt"><tr><th>Step</th><th>Test set time (UTC)</th><th>Value sent</th><th>HMI time (HMI clock)</th>${r.hasField ? "<th>Field time in HMI</th>" : ""}<th>HMI text</th>${anyDelta ? "<th>Time difference</th>" : ""}<th>Result</th></tr>${rows}</table></div>${extra}${why}${choose}</div></details>`;
+  }
+  const FILTERS = [["all", "All", () => true], ["bad", "Missing or wrong", (s) => state(s) === "bad"], ["warn", "Text differs or to check", (s) => state(s) === "warn"], ["clean", "All found", (s) => state(s) === "clean"]];
+  function signalList() {
+    const r = T.result, q = T.query.trim().toLowerCase(), test = FILTERS.find((f) => f[0] === T.filter)[2];
+    const list = T.printing ? r.signals : r.signals.filter((s) => test(s) && (!q || (s.label + " " + s.ref + " " + (s.variable || "")).toLowerCase().includes(q)));
+    el("vFilters").innerHTML = FILTERS.map(([id, name, f]) => `<button data-f="${id}" class="${id === T.filter ? "a" : ""}" aria-pressed="${id === T.filter}">${name} <b>${r.signals.filter(f).length}</b></button>`).join("");
+    el("vSigs").innerHTML = list.map(signalCard).join("") || '<p class="hint nosig">No signal fits this filter.</p>';
+  }
   function report() {
-    const r = T.result, c = r.count, ms = r.res < 1000;
-    const kpi = (cls, n, text) => `<div class="kpi ${cls}"><div class="big">${n}</div><div class="k">${text}</div></div>`;
-    const signal = (s) => {
-      const marks = [["missing", "missing", "b"], ["wrong", "other text", "b"], ["differs", "text differs", "w"]].map(([v, word, cls]) => { const n = s.rows.filter((x) => x.verdict === v).length; return n ? `<span class="vd ${cls}">${n} ${word}</span>` : ""; }).join("");
-      const pairing = s.variable === null ? "No HMI variable found" : `Paired with HMI variable <b>${esc(s.variable)}</b> (${s.forced ? "set by hand" : s.byIdent ? "by its IEC 61850 reference" : `${s.score} of ${s.of} steps agree`})`;
-      const why = s.variable === null ? "" : s.forced ? "" : `<p class="hint tip">${s.runner ? `Next best HMI variable: ${esc(s.runner.variable)}, ${s.runner.score} of ${s.of} steps agree.` : "No other HMI variable fits any step."}${s.unsure ? " <b class=\"warnt\">The two are close. Check this pairing.</b>" : s.weak ? " <b class=\"warnt\">Only one step supports this pairing.</b>" : ""}</p>`;
-      const rows = s.rows.map((x) => `<tr class="${x.verdict === "missing" ? "miss" : ""}"><td>${x.n}</td><td class="m">${V.clock(x.step.time, true)}</td><td>${esc(x.step.value)}${x.step.failed ? ' <span class="vd w">test set: not passed</span>' : ""}</td>` +
-        (x.ev ? `<td class="m">${V.clock(x.ev.t, ms)}</td>${r.hasField ? `<td class="m">${isNaN(x.ev.field) ? "" : V.clock(x.ev.field, true)}</td>` : ""}<td>${shown(x.ev.text) || esc(x.ev.value)}</td><td>${V.deltaText(x, r)}</td>` : `<td class="none">no event</td>${r.hasField ? "<td></td>" : ""}<td class="none">no event</td><td></td>`) +
-        `<td><span class="vd ${MARK[x.verdict]}">${V.VERDICT[x.verdict]}</span></td></tr>`).join("");
-      const extra = s.unexpected.length ? `<p class="hint tip">Other HMI events on this variable during the test: ${s.unexpected.map((e) => `${V.clock(e.t, ms)} ${esc(e.text.trim() || e.value)}`).join(", ")}.</p>` : "";
-      const choose = `<div class="pick rd"><span>HMI variable</span><select data-key="${esc(s.key)}"><option value="">Let the tool decide</option>${r.variables.concat(s.variable !== null && !r.variables.includes(s.variable) ? [s.variable] : []).map((v) => `<option value="${esc(v)}"${s.forced && v === s.variable ? " selected" : ""}>${esc(v)}</option>`).join("")}</select><span class="hint">Change this only if the pairing is wrong.</span></div>`;
-      return `<details class="sig2" data-key="${esc(s.key)}"${T.shut.has(s.key) ? "" : " open"}><summary><span class="sn">${esc(s.label)}</span><span class="sr">${esc(s.ref)}</span><span class="sv">${pairing}</span><span class="sx">${marks}</span></summary><div class="sb">` +
-        `<div class="tw"><table class="rt"><tr><th>Step</th><th>Test set time (UTC)</th><th>Value sent</th><th>HMI time (HMI clock)</th>${r.hasField ? "<th>Field time in HMI</th>" : ""}<th>HMI text</th><th>Time difference</th><th>Result</th></tr>${rows}</table></div>${extra}${why}${choose}</div></details>`;
-    };
-    el("vRep").innerHTML = `<div class="kpis">${kpi("a", c.steps, `test ${c.steps === 1 ? "step" : "steps"} on ${plural(r.signals.length, "signal")}`)}${kpi("g", c.found, "found in the HMI")}${kpi("b", c.missing + c.wrong, "missing or wrong in the HMI")}${kpi("w", c.differs, "found with a different text")}</div>` +
-      `<div class="card"><div class="lab">Findings</div>${r.findings.map((f) => `<div class="find ${KIND[f.kind]}"><div><b>${f.raw !== undefined ? esc(f.title).replace("&quot;" + esc(f.raw) + "&quot;", "&quot;" + shown(f.raw) + "&quot;") : esc(f.title)}</b>${f.detail ? `<small>${esc(f.detail)}</small>` : ""}</div></div>`).join("")}` +
-      `${r.warnings.map((w) => `<div class="find w"><div><b>${esc(w)}</b></div></div>`).join("")}</div>` +
-      `<div class="card"><div class="lab">Files and test window</div><div class="head"><div><span>Test record</span>${esc(T.recordName)}${T.record.software ? ", " + esc(source("testset").name.replace(/\s*\(.*/, "")) + " " + esc(T.record.software) : ""}</div><div><span>HMI event list</span>${esc(T.tableName)}, ${esc(source("hmi").name.replace(/\s*\(.*/, ""))}</div>` +
+    const r = T.result, today = new Date().toISOString().slice(0, 10), field = (id, label, value) => `<label class="fld"><span>${label}</span><input class="inp" id="${id}" value="${esc(value)}" autocomplete="off"></label>`;
+    el("vRep").innerHTML = `<div class="ponly ph"><div class="pt1">Signal verification report</div><div class="pmeta" id="vMeta"></div></div>` + verdict(r) +
+      `<div class="card"><h3>Findings</h3>${r.findings.map((f) => `<div class="find ${KIND[f.kind]}"><div><b>${f.raw !== undefined ? esc(f.title).replace("&quot;" + esc(f.raw) + "&quot;", () => "&quot;" + shown(f.raw) + "&quot;") : esc(f.title)}</b>${f.detail ? `<small>${esc(f.detail)}</small>` : ""}</div></div>`).join("")}` +
+      `${r.warnings.map((w) => `<div class="find w"><div><b>${esc(w)}</b></div></div>`).join("")}</div>` + panel(r) +
+      `<div class="card sonly"><h3>Details for the printed report</h3><p class="hint">Optional. They appear at the top of the PDF and in the Excel file. They stay in your browser.</p><div class="flds">${field("vStation", "Station or project", T.info.station)}${field("vTester", "Tested by", T.info.tester)}${field("vNote", "Note", T.info.note)}</div></div>` +
+      `<div class="card"><h3>Files and test window</h3><div class="head"><div><span>Test record</span>${esc(T.recordName)}${T.record.software ? ", " + esc(source("testset").name.replace(/\s*\(.*/, "")) + " " + esc(T.record.software) : ""}</div><div><span>HMI event list</span>${esc(T.tableName)}, ${esc(source("hmi").name.replace(/\s*\(.*/, ""))}</div>` +
       `<div><span>Test window</span>Test set time (UTC): ${V.day(r.window.first)} ${V.clock(r.window.first)} to ${V.clock(r.window.last)}<br>HMI time: ${V.day(r.window.first + r.offset.ms)} ${V.clock(r.window.first + r.offset.ms)} to ${V.clock(r.window.last + r.offset.ms)}</div></div>` +
-      `<p class="hint tip">How the HMI file was read: ${esc(readingLine())} Clock offset ${V.seconds(r.offset.ms)}. Time tolerance ${r.tol} s.</p></div>` +
-      `<div class="lab rl">Results for each signal</div>${r.signals.map(signal).join("")}` +
-      `<div class="card lim"><div class="lab">Limits of this report</div><p class="hint">The report compares two files. It does not see the HMI screen. Times in the HMI list are compared after the clock offset is removed, so it cannot show a constant delay of the HMI. ` +
-      `It was tested with real files for switch positions, and with made-up files for measurements, single points, failed steps and several IEDs. The column layout of the HMI file is worked out from its content. Check "How the HMI file was read" above when a result looks wrong.</p></div>`;
-    el("vTitleSub").textContent = `Every value the test set sent, compared with what the HMI event list recorded. Made ${new Date().toISOString().slice(0, 10)}.`;
+      `<p class="hint tip">How the HMI file was read: ${esc(readingLine())} Clock offset ${V.seconds(r.offset.ms)}. Time tolerance ${r.tol} s.${r.res >= 1000 ? " A time difference is shown only when it is more than 1 s after the offset is removed." : ""}</p></div>` +
+      `<div class="shead"><h3>Results for each signal</h3><div class="seg flt sonly" id="vFilters"></div><input class="inp srch sonly" id="vSearch" placeholder="Search a signal" aria-label="Search a signal" value="${esc(T.query)}" autocomplete="off"></div><div id="vSigs"></div>` +
+      `<div class="card lim"><h3>Limits of this report</h3><p class="hint">The report compares two files. It does not see the HMI screen. Times in the HMI list are compared after the clock offset is removed, so it cannot show a constant delay of the HMI. ` +
+      `It was tested with real files for switch positions, and with made-up files for measurements, single points, failed steps and several IEDs. The column layout of the HMI file is worked out from its content. Check "How the HMI file was read" above when a result looks wrong.</p></div>` +
+      `<div class="ponly sign"><div><span>Checked by</span></div><div><span>Date</span></div><div><span>Signature</span></div></div>`;
+    el("vTitleSub").textContent = `Every value the test set sent, compared with what the HMI event list recorded. Made ${today}.`;
+    signalList(); meta();
+  }
+  // The lines at the top of the printed report.
+  function meta() {
+    const rows = [["Station or project", T.info.station], ["Tested by", T.info.tester], ["Note", T.info.note], ["Report made", new Date().toISOString().slice(0, 10)]].filter((x) => x[1]);
+    el("vMeta").innerHTML = rows.map(([k, v]) => `<div><span>${k}</span>${esc(v)}</div>`).join("");
   }
   function save(name, data, type) {
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; document.body.appendChild(a); a.click(); a.remove();
   }
-  const info = () => ({ testName: T.recordName, hmiName: T.tableName, reading: readingLine() });
+  const info = () => ({ testName: T.recordName, hmiName: T.tableName, reading: readingLine(), ...T.info });
 
   async function example() {
     const get = async (p) => new Uint8Array(await (await fetch(p)).arrayBuffer());
@@ -184,10 +233,34 @@
     const key = e.target.dataset.key; if (key === undefined) return;
     if (e.target.value) T.pairs[key] = e.target.value; else delete T.pairs[key];
     T.result = V.compare(T.record, T.table, opts()); report();
+    const again = [...el("vRep").querySelectorAll("select[data-key]")].find((x) => x.dataset.key === key); if (again) { again.focus(); again.scrollIntoView({ block: "center" }); }
   };
-  el("vRep").addEventListener("toggle", (e) => { const k = e.target.dataset && e.target.dataset.key; if (k) { if (e.target.open) T.shut.delete(k); else T.shut.add(k); } }, true);
+  // Files can also be dropped on the page. An Excel file is the test record, a text file is the HMI event list.
+  const drop = el("v0"), fits = (file, side) => source(side).accept.split(",").some((ext) => file.name.toLowerCase().endsWith(ext));
+  window.addEventListener("dragover", (e) => { if (T.mode !== "verify") return; e.preventDefault(); drop.classList.add("drag"); });
+  window.addEventListener("dragleave", (e) => { if (!e.relatedTarget) drop.classList.remove("drag"); });
+  window.addEventListener("drop", (e) => {
+    if (T.mode !== "verify") return;
+    e.preventDefault(); drop.classList.remove("drag"); show(0);
+    for (const file of e.dataTransfer.files) { if (fits(file, "testset")) loadRecord(file); else if (fits(file, "hmi")) loadTable(file); else say(`${file.name} is not a file type this page reads.`); }
+  });
+  el("vRep").addEventListener("toggle", (e) => { const k = e.target.dataset && e.target.dataset.key; if (k && !T.printing) T.toggled.set(k, e.target.open); }, true);
+  el("vRep").oninput = (e) => {
+    if (e.target.id === "vSearch") { T.query = e.target.value; signalList(); }
+    else if (e.target.id === "vStation" || e.target.id === "vTester" || e.target.id === "vNote") { T.info = { station: el("vStation").value, tester: el("vTester").value, note: el("vNote").value }; meta(); }
+  };
+  el("vRep").onclick = (e) => {
+    const f = e.target.closest("[data-f]"), go = e.target.closest("[data-go]");
+    if (f) { T.filter = f.dataset.f; signalList(); const b = el("vFilters").querySelector(`[data-f="${T.filter}"]`); if (b) b.focus(); }
+    if (go) {                                   // from the panel to the steps of that signal
+      T.filter = "all"; T.query = ""; el("vSearch").value = ""; T.toggled.set(go.dataset.go, true); signalList();
+      const card = [...document.querySelectorAll("#vSigs details")].find((d) => d.dataset.key === go.dataset.go); if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  };
   el("vPrint").onclick = () => window.print();
-  window.addEventListener("beforeprint", () => document.querySelectorAll("#vRep details").forEach((d) => { d.open = true; }));
+  // The printed report always holds every signal, with its steps, whatever filter is on the screen.
+  window.addEventListener("beforeprint", () => { if (T.mode === "verify" && T.step === 1) { T.printing = true; signalList(); } });
+  window.addEventListener("afterprint", () => { if (T.printing) { T.printing = false; signalList(); } });
   el("vCsv").onclick = () => save("signal_verification_report.csv", V.csv(V.reportTable(T.result)), "text/csv");
   el("vXlsx").onclick = () => save("signal_verification_report.xlsx", V.xlsxFile([["Summary", V.summaryTable(T.result, info())], ["Steps", V.reportTable(T.result)]]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   document.querySelectorAll("#modes button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));

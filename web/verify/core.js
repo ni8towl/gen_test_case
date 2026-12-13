@@ -308,6 +308,10 @@ const Verify = (() => {
       byKey.get(s.key).steps.push(s);
     }
     for (const sig of signals) sig.steps.sort((a, b) => a.time - b.time);
+    // A short name for lists and the grid: the part of the label before the colon when that is enough to tell the signals apart.
+    const head = (sig) => sig.label.split(/:\s/)[0], once = (f) => new Set(signals.map(f)).size === signals.length;
+    const naming = once(head) ? head : once((s) => s.ied + " " + head(s)) ? (s) => s.ied + " " + head(s) : (s) => s.label;
+    for (const sig of signals) sig.short = naming(sig) || sig.label;
     const first = Math.min(...record.steps.map((s) => s.time)), last = Math.max(...record.steps.map((s) => (s.assessed > s.time ? s.assessed : s.time)));
 
     // The events, for one reading of the dates and one choice of the variable column.
@@ -394,7 +398,7 @@ const Verify = (() => {
       });
       const unexpected = evs.filter((e) => inWindow(e) && !lined.used.has(evs.indexOf(e))), outside = evs.filter((e) => !inWindow(e)).length;
       count.unexpected += unexpected.length; count.outside += outside;
-      out.push({ key: sig.key, label: sig.label, ref: sig.ref, ied: sig.ied, iedText: sig.iedText, variable: name, score, of: sig.steps.length, runner, unsure, weak: name !== null && score < 2 && !byIdent && !forced, byIdent, forced, rows, unexpected, outside });
+      out.push({ key: sig.key, short: sig.short, label: sig.label, ref: sig.ref, ied: sig.ied, iedText: sig.iedText, variable: name, score, of: sig.steps.length, runner, unsure, weak: name !== null && score < 2 && !byIdent && !forced, byIdent, forced, rows, unexpected, outside });
     });
     diffs.sort((a, b) => a - b);
     const result = { roles, facts, order: win.order, orders: facts[timeCol].orders, evidence, notes, sure, tol: tol / 1000, rel, res, offset: { ms: off, min: diffs.length ? diffs[0] : off, max: diffs.length ? diffs[diffs.length - 1] : off, n: diffs.length },
@@ -415,24 +419,24 @@ const Verify = (() => {
   function findings(r) {
     const f = [], rows = r.signals.flatMap((s) => s.rows.map((row) => ({ ...row, sig: s })));
     const unpaired = r.signals.filter((s) => s.variable === null);
-    if (unpaired.length) f.push({ kind: "bad", title: `${plural(unpaired.length, "signal")} did not appear in the HMI event list at all.`, detail: listed(unpaired.map((s) => s.label)) + ". No HMI variable shows these values at these times." });
+    if (unpaired.length) f.push({ kind: "bad", title: `${plural(unpaired.length, "signal")} did not appear in the HMI event list at all.`, detail: listed(unpaired.map((s) => s.short)) + ". No HMI variable shows these values at these times." });
     const paired = rows.filter((x) => x.sig.variable !== null);
     const byValue = new Map(); for (const x of paired) { if (!byValue.has(x.step.value)) byValue.set(x.step.value, []); byValue.get(x.step.value).push(x); }
     let loose = [];
     for (const [value, list] of byValue) {
       const miss = list.filter((x) => x.verdict === "missing");
-      if (miss.length && miss.length === list.length && list.length > 1) f.push({ kind: "bad", title: `Value "${value}" never appeared in the HMI.`, detail: listed(miss.map((x) => x.sig.label)) + ". The test set sent the value. The HMI event list has no entry for it. If your HMI leaves this value out on purpose, this is expected." });
+      if (miss.length && miss.length === list.length && list.length > 1) f.push({ kind: "bad", title: `Value "${value}" never appeared in the HMI.`, detail: listed(miss.map((x) => x.sig.short)) + ". The test set sent the value. The HMI event list has no entry for it. If your HMI leaves this value out on purpose, this is expected." });
       else loose = loose.concat(miss);
     }
-    if (loose.length) f.push({ kind: "bad", title: `${plural(loose.length, "test step")} did not appear in the HMI.`, detail: listed(loose.map((x) => x.sig.label)) + ". See the tables below for the steps." });
+    if (loose.length) f.push({ kind: "bad", title: `${plural(loose.length, "test step")} did not appear in the HMI.`, detail: listed(loose.map((x) => x.sig.short)) + ". See the tables below for the steps." });
     const wrong = paired.filter((x) => x.verdict === "wrong");
-    if (wrong.length) f.push({ kind: "bad", title: `${plural(wrong.length, "test step")} appeared in the HMI with another text.`, detail: listed(wrong.map((x) => x.sig.label)) + ". An event came at the right time, and its text is not the value that was sent." });
+    if (wrong.length) f.push({ kind: "bad", title: `${plural(wrong.length, "test step")} appeared in the HMI with another text.`, detail: listed(wrong.map((x) => x.sig.short)) + ". An event came at the right time, and its text is not the value that was sent." });
     const byText = new Map(); for (const x of paired.filter((y) => y.verdict === "differs")) { const k = x.ev.text + "\u0000" + x.step.value; if (!byText.has(k)) byText.set(k, []); byText.get(k).push(x); }
-    for (const list of byText.values()) f.push({ kind: "warn", title: `HMI text "${list[0].ev.text}" ${textDifference(list[0].ev.text, list[0].step.value)}.`, raw: list[0].ev.text, detail: listed(list.map((x) => x.sig.label)) + `. The test set sent "${list[0].step.value}". The value arrived, and the text in the HMI is not identical.` });
+    for (const list of byText.values()) f.push({ kind: "warn", title: `HMI text "${list[0].ev.text}" ${textDifference(list[0].ev.text, list[0].step.value)}.`, raw: list[0].ev.text, detail: listed(list.map((x) => x.sig.short)) + `. The test set sent "${list[0].step.value}". The value arrived, and the text in the HMI is not identical.` });
     const failed = rows.filter((x) => x.step.failed);
-    if (failed.length) f.push({ kind: "warn", title: `${plural(failed.length, "test step")} did not pass in the test set itself.`, detail: listed(failed.map((x) => x.sig.label)) + ". Check these steps in the test record first." });
+    if (failed.length) f.push({ kind: "warn", title: `${plural(failed.length, "test step")} did not pass in the test set itself.`, detail: listed(failed.map((x) => x.sig.short)) + ". Check these steps in the test record first." });
     const unsure = r.signals.filter((s) => s.unsure || s.weak);
-    if (unsure.length) f.push({ kind: "warn", title: `The HMI variable of ${plural(unsure.length, "signal")} is not certain.`, detail: listed(unsure.map((s) => s.label)) + ". Another variable fits almost as well, or only one step was found. Check the pairing in the tables below." });
+    if (unsure.length) f.push({ kind: "warn", title: `The HMI variable of ${plural(unsure.length, "signal")} is not certain.`, detail: listed(unsure.map((s) => s.short)) + ". Another variable fits almost as well, or only one step was found. Check the pairing in the tables below." });
     if (r.offset.n) {
       const o = r.offset.ms, later = o >= 0;
       f.push({ kind: "info", title: `HMI event times are about ${seconds(Math.abs(o))} ${later ? "later" : "earlier"} than the test set times.`,
@@ -445,7 +449,7 @@ const Verify = (() => {
   // The time difference of one step in words, after the offset is removed.
   function deltaText(row, r) {
     if (row.delta === undefined) return "";
-    if (r.res >= 1000 && Math.abs(row.delta) <= 1000) return "within 1 s";
+    if (r.res >= 1000 && Math.abs(row.delta) <= 1000) return "";      // nothing to say: inside the resolution of the HMI list
     return (row.delta >= 0 ? "+" : "−") + (Math.abs(row.delta) / 1000).toFixed(r.res >= 1000 ? 1 : 3) + " s";
   }
   const VERDICT = { found: "Found", differs: "Found, text differs", wrong: "Other text in HMI", missing: "Missing in HMI" };
@@ -460,7 +464,7 @@ const Verify = (() => {
     return [head].concat(body);
   }
   function summaryTable(r, info) {
-    const rows = [["Signal verification report"], [], ["Test record", info.testName], ["HMI event list", info.hmiName], ["Test window, test set time (UTC)", `${day(r.window.first)} ${clock(r.window.first)} to ${clock(r.window.last)}`],
+    const rows = [["Signal verification report"], [], ["Station or project", info.station || ""], ["Tested by", info.tester || ""], ["Note", info.note || ""], ["Test record", info.testName], ["HMI event list", info.hmiName], ["Test window, test set time (UTC)", `${day(r.window.first)} ${clock(r.window.first)} to ${clock(r.window.last)}`],
       ["Clock offset, HMI against test set (s)", +(r.offset.ms / 1000).toFixed(1)], ["How the HMI file was read", info.reading], [],
       ["Test steps", r.count.steps], ["Found in the HMI", r.count.found], ["Found with a different text", r.count.differs], ["Other text in the HMI", r.count.wrong], ["Missing in the HMI", r.count.missing], [], ["Findings"]];
     for (const f of r.findings) rows.push([f.title, f.detail]);

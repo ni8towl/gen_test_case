@@ -90,18 +90,19 @@
       <p class="sub">Load the test record from the test set and the event list from the HMI. The tool compares them. Both files are read in your browser and are not uploaded.</p>
       <div class="acts"><button class="btn" id="vEx">Load the example</button><span class="hint">Two real files from a lab test: 4 switches, 20 test steps.</span></div>
       <div class="two">
-        <div class="card"><div class="lab">1. Test record</div>
+        <div class="card fc"><div class="lab">1. Test record</div>
           <div class="pick"><span>Test set</span><select id="vTsSel"></select></div>
           <div class="row"><div class="inp" id="vTsName"></div><label class="btn">Browse<input type="file" id="vTsFile" hidden></label></div>
           <textarea class="inp paste" id="vPaste" rows="1" placeholder="Or paste the copied report here" spellcheck="false"></textarea>
           <div class="fst" id="vTsSt"></div>
           <div class="hint tip" id="vTsHint"></div></div>
-        <div class="card"><div class="lab">2. HMI event list</div>
+        <div class="card fc"><div class="lab">2. HMI event list</div>
           <div class="pick"><span>HMI</span><select id="vHmiSel"></select></div>
           <div class="row"><div class="inp" id="vHmiName"></div><label class="btn">Browse<input type="file" id="vHmiFile" hidden></label></div>
           <div class="fst" id="vHmiSt"></div>
           <div class="hint tip" id="vHmiHint"></div></div>
       </div>
+      <p class="hint dz">You can also drop both files anywhere on this page.</p>
       <div class="card" id="vReadCard" hidden><div class="lab">How the HMI file was read</div>
         <div class="rsum" id="vReadSum"></div><a href="#" class="rlink" id="vReadToggle">Show how the file was read</a>
         <div id="vRead" hidden></div></div>
