@@ -8,9 +8,9 @@
     idea: { form: "idea.yml", prefix: "Idea: ", field: "idea", label: "Title", words: "A few words", title: "A short title", text: "What would help you?" },
     hmi: { form: "hmi_example.yml", prefix: "HMI example: ", field: "export", label: "HMI name and version", words: "Export function or menu you used", title: "For example zenon 10", text: "For example the Export CEL function" },
   };
-  const F = { kind: "idea", part: "Test plan" };
+  const F = { kind: "idea", part: "Logic test" };
   function draw() {
-    const k = KINDS[F.kind], part = F.kind === "hmi" ? "Signal verification" : F.part;      // an HMI example always belongs to the signal verification
+    const k = KINDS[F.kind], part = F.kind === "hmi" ? "Signal test" : F.part;      // an HMI example always belongs to the signal test
     document.querySelectorAll("#fbKind button").forEach((b) => { b.classList.toggle("a", b.dataset.k === F.kind); b.setAttribute("aria-pressed", b.dataset.k === F.kind); });
     document.querySelectorAll("#fbPart button").forEach((b) => { b.classList.toggle("a", b.dataset.p === part); b.setAttribute("aria-pressed", b.dataset.p === part); b.disabled = F.kind === "hmi" && b.dataset.p !== part; });
     el("fbTl").textContent = k.label; el("fbXl").textContent = k.words;
@@ -23,7 +23,7 @@
   }
   function open(show) {
     el("fb").hidden = !show;
-    if (show) { F.part = document.body.classList.contains("verify") ? "Signal verification" : "Test plan"; draw(); el("fbX").focus(); }
+    if (show) { F.part = document.body.classList.contains("verify") ? "Signal test" : "Logic test"; draw(); el("fbX").focus(); }
     else el("fbBtn").focus();
   }
   el("fbBtn").onclick = () => open(true);

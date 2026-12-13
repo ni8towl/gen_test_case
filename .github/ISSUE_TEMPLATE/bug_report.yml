@@ -13,8 +13,8 @@ body:
     attributes:
       label: Which part of the tool?
       options:
-        - Test plan
-        - Signal verification
+        - Logic test
+        - Signal test
   - type: textarea
     id: what
     attributes:
