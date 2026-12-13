@@ -88,6 +88,7 @@
     <section id="v0">
       <h2>Load the two files</h2>
       <p class="sub">Load the test record from the test set and the event list from the HMI. The tool compares them. Both files are read in your browser and are not uploaded.</p>
+      <div class="acts"><button class="btn" id="vEx">Load the example</button><span class="hint">Two real files from a lab test: 4 switches, 20 test steps.</span></div>
       <div class="two">
         <div class="card"><div class="lab">1. Test record</div>
           <div class="pick"><span>Test set</span><select id="vTsSel"></select></div>
@@ -108,7 +109,7 @@
         <div class="pick"><span>Time tolerance</span><select id="vTol"><option value="1">1 s</option><option value="2" selected>2 s</option><option value="5">5 s</option><option value="10">10 s</option></select><span class="hint">How far an HMI event may be from its test step, after the offset between the two clocks is removed.</span></div>
         <div class="pick"><span>Number tolerance</span><select id="vRel"><option value="0.001" selected>0.1 %</option><option value="0.01">1 %</option><option value="0.05">5 %</option></select><span class="hint">For measured values: how far the number in the HMI may be from the number that was sent.</span></div></div>
       <div class="foot"><span class="msg" id="vm0" data-hint="Load both files. Or try it with the example."></span>
-        <span><button class="btn" id="vEx">Load the example</button><button class="btn p" id="vGo" disabled>Show the report</button></span></div>
+        <span><button class="btn p" id="vGo" disabled>Show the report</button></span></div>
     </section>
     <section id="v1" hidden>
       <h2>Signal verification report</h2>
