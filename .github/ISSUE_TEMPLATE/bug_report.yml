@@ -8,6 +8,13 @@ body:
       value: |
         Thank you for taking the time to report this. Plain words are fine.
         Please do not attach files with real substation names or company data.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part of the tool?
+      options:
+        - Test plan
+        - Signal verification
   - type: textarea
     id: what
     attributes:

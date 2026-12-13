@@ -7,6 +7,13 @@ body:
     attributes:
       value: |
         Thank you for the idea. Plain words are fine.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part of the tool?
+      options:
+        - Test plan
+        - Signal verification
   - type: textarea
     id: idea
     attributes:

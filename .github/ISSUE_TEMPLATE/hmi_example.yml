@@ -1,0 +1,43 @@
+name: Share an HMI example
+description: Files from your HMI, so the signal verification can learn to read it.
+title: "HMI example: "
+labels: ["HMI example"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for sharing. Issues and attachments on GitHub are public, so anyone can see the files you attach.
+        Please remove station, device and computer names from both files before you attach them.
+  - type: input
+    id: hmi
+    attributes:
+      label: HMI name and version
+      placeholder: For example zenon 10
+    validations:
+      required: true
+  - type: input
+    id: export
+    attributes:
+      label: Which export function or menu did you use?
+      placeholder: For example the Export CEL function
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Both files from the same test run
+      description: Drag both files into this box. The HMI event list export, and the matching StationScout test report (.xlsx). Both are needed. Without the test report the tool has nothing to compare the HMI file with, so the new HMI cannot be verified.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else?
+      description: For example the settings of the export, or what you expect the report to show.
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send
+      options:
+        - label: I removed station, device and computer names from both files.
+          required: true

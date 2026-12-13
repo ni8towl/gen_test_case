@@ -194,10 +194,10 @@
   async function example() {
     const get = async (p) => new Uint8Array(await (await fetch(p)).arrayBuffer());
     try {
-      T.bytes = await get("examples/signal_verification/hmi_event_list_zenon.txt"); T.forced = {};
+      T.bytes = await get("examples/signal_verification/zenon/hmi_event_list_zenon.txt"); T.forced = {};
       T.table = V.SOURCES.hmi[0].readFile(T.bytes); T.tableName = "hmi_event_list_zenon.txt"; T.roles = null; T.order = null; T.stored = false;
       el("vHmiName").textContent = T.tableName; el("vHmiSel").selectedIndex = 0; el("vTsSel").selectedIndex = 0;
-      setRecord(await V.SOURCES.testset[0].readFile(await get("examples/signal_verification/test_record_stationscout.xlsx")), "test_record_stationscout.xlsx");
+      setRecord(await V.SOURCES.testset[0].readFile(await get("examples/signal_verification/zenon/test_record_stationscout.xlsx")), "test_record_stationscout.xlsx");
     } catch (e) { say("The example files could not be loaded."); }
   }
 

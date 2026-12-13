@@ -1,5 +1,5 @@
 // Checks the signal verification: the file readers, the reading of the HMI file, the clock offset, the pairing and the report.
-// examples/signal_verification holds a real test record and a real HMI event list, with device and computer names replaced.
+// examples/signal_verification holds one folder for each HMI: a real test record and a real HMI event list, with device and computer names replaced.
 // tests/fixtures holds made-up files (made by make_synthetic.py) for the cases the real files do not cover.
 // Run from the repository root:  npm install --no-save @xmldom/xmldom   then   node tests/verify.js
 "use strict";
@@ -17,8 +17,8 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
 
 (async () => {
   // ---- the real example
-  const record = await scout.readFile(bytes("examples", "signal_verification", "test_record_stationscout.xlsx"));
-  const table = zenon.readFile(bytes("examples", "signal_verification", "hmi_event_list_zenon.txt"));
+  const record = await scout.readFile(bytes("examples", "signal_verification", "zenon", "test_record_stationscout.xlsx"));
+  const table = zenon.readFile(bytes("examples", "signal_verification", "zenon", "hmi_event_list_zenon.txt"));
   report("test record: steps, signals, IED", record.steps.length === 20 && new Set(record.steps.map((s) => s.key)).size === 4 && record.steps.every((s) => s.ied === "AA1E1Q01BPCU" && s.result === "Passed" && !s.failed));
   report("test record: first step", same([record.steps[0].label, record.steps[0].ref, record.steps[0].value, V.clock(record.steps[0].time, true)], ["QA1: Control Position", "AA1E1Q01BPCUCircuitBreaker/CSWI1.Pos", "Closed", "23:15:58.702"]));
   report("HMI file: encoding, separator, size", same([table.encoding, table.separator, table.width, table.rows.length], ["UTF-16", "semicolon", 9, 99]));
@@ -30,8 +30,17 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
   report("events outside the test window ignored", r.events.inWindow === 16 && r.signals[0].outside === 5);
   report("findings in words", same(r.findings.map((f) => f.title), ['Value "Intermediate" never appeared in the HMI.', 'HMI text "Open " has a space at the end.', "HMI event times are about 59.5 s later than the test set times.", "No unexpected HMI events for the tested signals during the test."]));
 
+  // ---- the library of HMI examples: every folder must give its expected report, and every HMI in the drop-down must have a folder
+  const library = path.join(ROOT, "examples", "signal_verification"), folders = fs.readdirSync(library).filter((d) => fs.existsSync(path.join(library, d, "expected.json")));
+  for (const dir of folders) {
+    const want = JSON.parse(fs.readFileSync(path.join(library, dir, "expected.json"), "utf8")), hmi = V.SOURCES.hmi.find((x) => x.id === want.hmi);
+    const got = hmi && V.compare(await scout.readFile(bytes("examples", "signal_verification", dir, want.testFile)), hmi.readFile(bytes("examples", "signal_verification", dir, want.hmiFile)));
+    report(`HMI example "${dir}" gives its report`, got && !got.problem && got.sure && same([got.count.steps, got.count.found, got.count.differs, got.count.missing, got.count.wrong], [want.steps, want.found, want.differs, want.missing, want.wrong]) && same(got.signals.map((x) => x.variable), want.variables) && verdicts(got) === want.verdicts && fs.existsSync(path.join(library, dir, "README.md")));
+  }
+  report("every HMI in the drop-down has an example", V.SOURCES.hmi.every((x) => folders.includes(x.id)));
+
   // ---- the same report pasted as HTML gives the same test steps as the Excel file
-  const rows = await V.xlsxRows(bytes("examples", "signal_verification", "test_record_stationscout.xlsx")), x = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const rows = await V.xlsxRows(bytes("examples", "signal_verification", "zenon", "test_record_stationscout.xlsx")), x = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
   const html = "<html><body>" + rows.map((row) => (row.filter((c) => c !== "").length <= 1 ? `<p>${x(row[0] || "")}</p>` : `<table><tr>${row.map((c) => `<td>${x(c)}</td>`).join("")}</tr></table>`)).join("\n") + "</body></html>";
   report("pasted report equals Excel file", same(scout.readPaste(html, "").steps, record.steps));
   report("pasted plain text equals Excel file", same(scout.readPaste("", rows.map((row) => row.join("\t")).join("\r\n")).steps, record.steps));

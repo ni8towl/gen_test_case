@@ -1,0 +1,12 @@
+{
+  "hmi": "zenon",
+  "hmiFile": "hmi_event_list_zenon.txt",
+  "testFile": "test_record_stationscout.xlsx",
+  "steps": 20,
+  "found": 16,
+  "differs": 4,
+  "missing": 4,
+  "wrong": 0,
+  "variables": ["Q01BCU_QA1_CB_Pos_ST", "Q01BCU_QB1_Disc_Pos_ST", "Q01BCU_QB2_Disc_Pos_ST", "Q01BCU_QC9_EarthSw_Pos_ST"],
+  "verdicts": "fdmff fdmff fdmff fdmff"
+}

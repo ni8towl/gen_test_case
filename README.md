@@ -39,7 +39,7 @@ The report shows, for every signal and every value sent: found, found with a dif
 
 The tool does not rely on a fixed file layout. It finds the encoding, the separator, the date order and the columns of the HMI file from the content, and it finds the HMI variable of each signal from the order and the timing of the values. The page shows how the file was read. You can change every choice. When the tool is not sure, it says so.
 
-To try it, choose "Load the example". The two example files are in `examples/signal_verification`. They come from a lab test of four switches.
+To try it, choose "Load the example". The two example files are in `examples/signal_verification/zenon`, and you can download them from the page. They come from a lab test of four switches.
 
 Limits of the signal verification:
 
