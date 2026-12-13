@@ -264,6 +264,7 @@
   el("vCsv").onclick = () => save("signal_verification_report.csv", V.csv(V.reportTable(T.result)), "text/csv");
   el("vXlsx").onclick = () => save("signal_verification_report.xlsx", V.xlsxFile([["Summary", V.summaryTable(T.result, info())], ["Steps", V.reportTable(T.result)]]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
   document.querySelectorAll("#modes button").forEach((b) => (b.onclick = () => setMode(b.dataset.m)));
+  el("wnV").onclick = (e) => { e.preventDefault(); el("wn").hidden = true; setMode("verify"); };
   window.addEventListener("hashchange", () => setMode(location.hash === "#verify" ? "verify" : "plan"));
   setMode(location.hash === "#verify" ? "verify" : "plan");
 })();

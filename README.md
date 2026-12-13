@@ -4,6 +4,8 @@ Turn the logic of an interlocking scheme into a complete test plan.
 
 You draw the logic once as a function block diagram (IEC 61131-3). The tool reads it, lists every combination of the inputs, and writes a JSON test plan. For six inputs that is 64 combinations, built in a few seconds.
 
+The tool has a second function: **Signal verification**. It compares what a test set sent with what the HMI recorded, and writes a report. See "Signal verification" below.
+
 ## What you need
 
 1. The logic as a PLCopen XML file, for example an export from CODESYS. You can also draw the logic in the tool.
@@ -23,6 +25,31 @@ Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed
 
 To try it, choose "Load the example". The example files are also in `examples`.
 
+## Signal verification
+
+When every signal of a substation is tested against the HMI, someone normally watches the HMI and ticks each signal by eye. With this function the check is a comparison of two files, done after the test.
+
+1. **Run the signal test** with the test set. Nobody has to watch the HMI.
+2. **Get the two files.** The test record from the test set, and the event list exported from the HMI.
+   - StationScout: Export test report, Copy to clipboard. Paste it straight into the page, or paste it into an empty Excel sheet and save it as .xlsx.
+   - zenon: the text file written by the Export CEL function. No filter is needed.
+3. **Load both** on the Signal verification page, or drop them on the page. Choose "Show the report".
+
+The report shows, for every signal and every value sent: found, found with a different text (for example a space at the end), another text at that time, or missing. It also gives the difference between the HMI clock and the test set clock, and the HMI events that did not come from a test step.
+
+The tool does not rely on a fixed file layout. It finds the encoding, the separator, the date order and the columns of the HMI file from the content, and it finds the HMI variable of each signal from the order and the timing of the values. The page shows how the file was read. You can change every choice. When the tool is not sure, it says so.
+
+To try it, choose "Load the example". The two example files are in `examples/signal_verification`. They come from a lab test of four switches.
+
+Limits of the signal verification:
+
+- It compares two files. It does not see the HMI screen.
+- Times are compared after the clock difference is removed, so a constant delay of the HMI does not show.
+- Tested with real files for switch positions. Measurements, single points, failed steps and several IEDs are tested with made-up files only.
+- The zenon export has no heading line and its columns follow the project. Check "How the HMI file was read" when a result looks wrong.
+- A date and a time in two separate columns are not read yet.
+- English test reports only. The Excel route needs an .xlsx file.
+
 ## Limits
 
 - Up to 10 inputs. With "Every combination", the plan doubles with every input (10 inputs give 1,024 combinations). "Smart reduction" usually needs one step more than the number of inputs, plus the starting step, but it does not try every combination.
@@ -40,6 +67,8 @@ IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC
 
 - `web/engine.js` holds the logic: the formula, the file readers, the signal check and the test plan. It uses no library.
 - `web/app.js` is the page: the diagram editor and the three steps.
+- `web/verify/core.js` holds the logic of the signal verification, also with no library. `web/verify/page.js` is its page. Each test set and each HMI is one small file in `web/verify/sources`.
+- `node tests/verify.js` checks the signal verification with the example files and with the made-up files in `tests/fixtures`.
 - `node tests/check.js` rebuilds 49 reference test plans and compares them byte for byte. It needs `@xmldom/xmldom` to read XML outside a browser.
 - `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 49 plans.
 - `python web/build.py <output folder>` collects the site. The workflow in `.github/workflows` tests and publishes it.

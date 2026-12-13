@@ -11,7 +11,7 @@
 <div class="app">
   <aside>
     <h1>Interlocking<br>Test Generator</h1>
-    <p class="ver">version 1.1 <a href="#" id="wnBtn">What's new</a></p>
+    <p class="ver">version 2.0 <a href="#" id="wnBtn">What's new</a></p>
     <div class="modes"><div class="seg" id="modes"><button data-m="plan" class="a">Test plan</button><button data-m="verify">Signal verification</button></div></div>
     <nav id="nav"></nav>
     <nav id="vnav" hidden></nav>
@@ -124,7 +124,13 @@
 </div>
 <div class="scrim" id="wn" hidden><div class="dlg" role="dialog" aria-labelledby="wnT"><button class="x" id="wnX" aria-label="Close">&times;</button>
   <h2 id="wnT">What's new</h2><p class="sub">Changes to the Interlocking Test Generator, newest first.</p>
-  <div class="rel cur"><h4>Version 1.1</h4><ul>
+  <div class="rel cur"><h4>Version 2.0</h4><ul>
+    <li><b>Signal verification.</b> A second function, next to the test plan. Load the test record of the test set and the event list of the HMI. The tool compares them and reports every signal and every value: found, text different, or missing.</li>
+    <li>Nobody has to watch the HMI during the signal test. The check becomes a comparison of two files.</li>
+    <li>The tool works out the layout of the HMI file, the difference between the two clocks and the HMI variable of each signal by itself. It shows how it read the file, and you can correct it.</li>
+    <li>The report prints to PDF and downloads as Excel or CSV. Your files stay in your browser.</li></ul>
+    <a href="#" id="wnV">Open Signal verification &rarr;</a></div>
+  <div class="rel"><h4>Version 1.1</h4><ul>
     <li><b>Smart reduction.</b> On the Generate page you can pick a short plan instead of every combination. Every input is shown to change the answer on its own (the MC/DC method). The example drops from 65 steps to 8.</li>
     <li>The preview shows the IEC 61850 address of every signal. Point at a column heading to see it in full.</li>
     <li>Better layout on phones and small screens.</li>
