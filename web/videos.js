@@ -10,7 +10,7 @@ const Videos = (() => {
   const LIST = {
     playlist: { url: "https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" },
     logic: { url: "https://youtu.be/vI8tM4j3IEM" },                       // Logic test, version 1.0
-    signal: { url: "",                                                    // Signal test, version 2.0
+    signal: { url: "https://youtu.be/d6A-V1NscoA",                                                    // Signal test, version 2.0
       chapters: { "smart-reduction": "1:09", "export-button": "2:55", "test-report": "4:52", report: "5:50" } },   // start times, minutes:seconds
   };
   const seconds = (time) => String(time).split(":").reduce((sum, part) => sum * 60 + Number(part), 0);

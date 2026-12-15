@@ -9,6 +9,7 @@ The steps for the Logic test come first. The steps for the Signal test are under
 ## Demo videos
 
 - Logic test: https://youtu.be/vI8tM4j3IEM
+- Signal test: https://youtu.be/d6A-V1NscoA
 - All videos: https://www.youtube.com/playlist?list=PLLFEwzBpo63Y
 
 The button "Demo video" on the page opens the video for the tab you are in.
