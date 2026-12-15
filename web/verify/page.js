@@ -13,6 +13,7 @@
     el("pmain").hidden = el("nav").hidden = mode !== "plan";
     el("vmain").hidden = el("vnav").hidden = mode !== "verify";
     document.body.classList.toggle("verify", mode === "verify");
+    el("demo").dataset.video = (mode === "verify" ? "signal" : "logic") + "|playlist"; Videos.apply();        // the demo button opens the video of the open tab
     document.querySelectorAll("#modes button").forEach((b) => b.classList.toggle("a", b.dataset.m === mode));
     try { history.replaceState(null, "", mode === "verify" ? "#verify" : location.pathname + location.search); } catch (e) { /* the address stays as it is */ }
     if (mode === "verify") show(T.step); else if (typeof draw === "function") draw();
@@ -203,7 +204,10 @@
 
   // ---------------------------------------------------------------- wiring
   for (const [side, id] of [["testset", "vTsSel"], ["hmi", "vHmiSel"]]) el(id).innerHTML = V.SOURCES[side].map((s) => `<option>${esc(s.name)}</option>`).join("");
-  const hints = () => { el("vTsHint").textContent = source("testset").hint; el("vHmiHint").textContent = source("hmi").hint; el("vTsFile").accept = source("testset").accept; el("vHmiFile").accept = source("hmi").accept; el("vPaste").hidden = !source("testset").paste; };
+  const hints = () => { el("vTsHint").textContent = source("testset").hint; el("vHmiHint").textContent = source("hmi").hint; el("vTsFile").accept = source("testset").accept; el("vHmiFile").accept = source("hmi").accept; el("vPaste").hidden = !source("testset").paste;
+    // Each source may name the chapter of the demo video that shows how to make its file.
+    for (const [id, s] of [["vTsVid", source("testset")], ["vHmiVid", source("hmi")]]) { el(id).textContent = s.videoText || ""; el(id).dataset.video = s.video || ""; }
+    Videos.apply(el("v0")); };
   el("vTsSel").onchange = el("vHmiSel").onchange = hints; hints();
   el("vTsFile").onchange = (e) => { if (e.target.files[0]) loadRecord(e.target.files[0]); e.target.value = ""; };
   el("vHmiFile").onchange = (e) => { if (e.target.files[0]) loadTable(e.target.files[0]); e.target.value = ""; };

@@ -6,6 +6,13 @@ You draw the logic once as a function block diagram (IEC 61131-3). The tool read
 
 The steps for the Logic test come first. The steps for the Signal test are under "Signal verification" below.
 
+## Demo videos
+
+- Logic test: https://youtu.be/vI8tM4j3IEM
+- All videos: https://www.youtube.com/playlist?list=PLLFEwzBpo63Y
+
+The button "Demo video" on the page opens the video for the tab you are in.
+
 ## What you need
 
 1. The logic as a PLCopen XML file, for example an export from CODESYS. You can also draw the logic in the tool.
@@ -68,6 +75,7 @@ IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC
 - `web/engine.js` holds the logic: the formula, the file readers, the signal check and the test plan. It uses no library.
 - `web/app.js` is the page: the diagram editor and the three steps.
 - `web/verify/core.js` holds the logic of the signal verification, also with no library. `web/verify/page.js` is its page. Each test set and each HMI is one small file in `web/verify/sources`.
+- `web/videos.js` is the only place that holds a video address or a chapter time. A link in the page names the video it wants; a link with no address yet is hidden.
 - `node tests/verify.js` checks the signal verification with the example files and with the made-up files in `tests/fixtures`.
 - `node tests/check.js` rebuilds 49 reference test plans and compares them byte for byte. It needs `@xmldom/xmldom` to read XML outside a browser.
 - `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 49 plans.

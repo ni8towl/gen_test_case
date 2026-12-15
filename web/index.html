@@ -17,7 +17,7 @@
     <nav id="vnav" hidden></nav>
     <button class="fbb" id="fbBtn">Suggest an idea or report a bug</button>
     <div class="brand">
-      <a class="demo" id="demo" href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener"><span class="pl">▶</span>Demo video</a>
+      <a class="demo" id="demo" data-video="logic|playlist" href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener"><span class="pl">▶</span>Demo video</a>
       <label class="sw"><input type="checkbox" id="mode" checked><span class="tr"><span class="kn"></span></span>Dark mode</label>
       <div class="r"><img id="owl" src="assets/owl.png" alt="">Ni8towl</div>
       <div class="t">Engineering the modern grid</div>
@@ -99,12 +99,12 @@
           <div class="row"><div class="inp" id="vTsName"></div><label class="btn">Browse<input type="file" id="vTsFile" hidden></label></div>
           <textarea class="inp paste" id="vPaste" rows="1" placeholder="Or paste the copied report here" spellcheck="false"></textarea>
           <div class="fst" id="vTsSt"></div>
-          <div class="hint tip" id="vTsHint"></div></div>
+          <div class="hint tip" id="vTsHint"></div><a class="vlink" id="vTsVid" hidden></a></div>
         <div class="card fc"><div class="lab">2. HMI event list</div>
           <div class="pick"><span>HMI</span><select id="vHmiSel"></select></div>
           <div class="row"><div class="inp" id="vHmiName"></div><label class="btn">Browse<input type="file" id="vHmiFile" hidden></label></div>
           <div class="fst" id="vHmiSt"></div>
-          <div class="hint tip" id="vHmiHint"></div></div>
+          <div class="hint tip" id="vHmiHint"></div><a class="vlink" id="vHmiVid" hidden></a></div>
       </div>
       <p class="hint dz">You can also drop both files anywhere on this page.</p>
       <div class="card" id="vReadCard" hidden><div class="lab">How the HMI file was read</div>
@@ -119,7 +119,7 @@
     <section id="v1" hidden>
       <h2>Signal verification report</h2>
       <p class="sub" id="vTitleSub"></p>
-      <div class="acts"><button class="btn p" id="vPrint">Print or save as PDF</button><button class="btn" id="vXlsx">Download Excel</button><button class="btn" id="vCsv">Download CSV</button></div>
+      <div class="acts"><button class="btn p" id="vPrint">Print or save as PDF</button><button class="btn" id="vXlsx">Download Excel</button><button class="btn" id="vCsv">Download CSV</button><a class="vlink" data-video="signal:report" hidden>How to read this report</a></div>
       <div id="vRep"></div>
       <div class="foot"><span class="msg">The tool found the HMI variable of each signal from the order and the timing of the values. You can correct a pairing in the table of the signal.</span>
         <span><button class="btn" id="vBack">Back</button></span></div>
@@ -149,20 +149,22 @@
     <li><b>Download the example files.</b> On the Signal verification page you can save the example test record and the example HMI event list. The HMI file shows what the zenon export looks like.</li>
     <li><b>Suggest an idea or report a bug.</b> One button on every page. Write a few words, and the matching form opens on GitHub with your text filled in.</li>
     <li><b>Share an HMI example.</b> Send the two files of one test run, and the tool can learn to read your HMI.</li>
-    <li><b>New name.</b> The Interlocking Test Generator is now the Substation Test Toolkit. It tests any logic, and it now checks signals too.</li></ul>
-    <a href="#" id="wnV">Open Signal verification &rarr;</a></div>
+    <li><b>New name.</b> The Interlocking Test Generator is now the Substation Test Toolkit. It tests any logic, and it now checks signals too.</li>
+    <li><b>Demo video links.</b> The page opens the video that matches the tab you are in. Links beside the steps jump to the right chapter.</li></ul>
+    <a href="#" id="wnV">Open Signal verification &rarr;</a><a data-video="signal" hidden>Watch the demo video &rarr;</a></div>
   <div class="rel"><h4>Version 1.1</h4><ul>
     <li><b>Smart reduction.</b> On the Generate page you can pick a short plan instead of every combination. Every input is shown to change the answer on its own (the MC/DC method). The example drops from 65 steps to 8.</li>
     <li>The preview shows the IEC 61850 address of every signal. Point at a column heading to see it in full.</li>
     <li>Better layout on phones and small screens.</li>
     <li>This What's new panel.</li></ul>
-    <a href="#" id="wnGo">Show me on the Generate page &rarr;</a></div>
+    <a href="#" id="wnGo">Show me on the Generate page &rarr;</a><a data-video="signal:smart-reduction" hidden>Watch the demo video &rarr;</a></div>
   <div class="rel"><h4>Version 1.0</h4><ul>
     <li>Draw or import the logic, check every address against the SCD file, and generate the test plan for StationScout.</li></ul>
-    <a href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener">Watch the demo video &rarr;</a></div>
-  <div class="dfoot"><span>Full history and code on GitHub</span><a href="https://github.com/ni8towl/gen_test_case/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Release notes &rarr;</a></div>
+    <a data-video="logic" href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener">Watch the demo video &rarr;</a></div>
+  <div class="dfoot"><a data-video="playlist" href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener">All videos</a><span>Full history and code on GitHub</span><a href="https://github.com/ni8towl/gen_test_case/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Release notes &rarr;</a></div>
 </div></div>
 <script src="engine.js"></script>
+<script src="videos.js"></script>
 <script src="app.js"></script>
 <script src="verify/core.js"></script>
 <script src="verify/sources/testset_stationscout.js"></script>

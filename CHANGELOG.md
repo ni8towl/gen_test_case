@@ -12,6 +12,7 @@
 - **Share an HMI example.** A new form on GitHub for the two files of one test run: the HMI event list and the matching test record. Both are needed to check a new HMI.
 - A library of HMI examples in `examples/signal_verification`, one folder for each HMI. An HMI is added to the tool only after its pair of files gives the right report in the tests.
 - **New name.** The Interlocking Test Generator is now the Substation Test Toolkit. It tests any logic, and it now checks signals too.
+- **Demo video links.** The page opens the video that matches the tab you are in. Links beside the steps jump to the right chapter.
 
 ## Version 1.1
 

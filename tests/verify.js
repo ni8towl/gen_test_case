@@ -97,6 +97,19 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
   const started = Date.now(), rBig = V.compare(V.readTestRows(big.rows), { rows: big.ev, width: 3 });
   report("300 signals: right and fast", rBig.signals.every((s, i) => s.variable === "V" + i && s.score === 4) && rBig.sure && rBig.offset.ms < -3619000 && Date.now() - started < 10000, `${Date.now() - started} ms`);
 
+  // ---- the video links: every name used in the page exists in web/videos.js, and a missing address gives no link
+  const Videos = require("../web/videos.js"), pageHtml = fs.readFileSync(path.join(ROOT, "web", "index.html"), "utf8");
+  const wanted = [...pageHtml.matchAll(/data-video="([^"]+)"/g)].flatMap((m) => m[1].split("|")).concat(V.SOURCES.testset.concat(V.SOURCES.hmi).map((x) => x.video).filter(Boolean), ["signal", "logic", "playlist"]);
+  const known = (name) => { const [v, c] = name.split(":"); return !!Videos.LIST[v] && (!c || !!(Videos.LIST[v].chapters && Videos.LIST[v].chapters[c])); };
+  report("video links: every name is known", wanted.length >= 9 && wanted.every(known), wanted.filter((n) => !known(n)).join(" "));
+  report("video links: addresses and chapter times", Videos.seconds("1:09") === 69 && Videos.seconds("1:02:03") === 3723 && Videos.address("logic").startsWith("https://youtu.be/") && Videos.address("nothing") === "" && Videos.first("nothing|playlist") === Videos.LIST.playlist.url &&
+    (Videos.LIST.signal.url ? Videos.address("signal:export-button") === Videos.LIST.signal.url + (Videos.LIST.signal.url.includes("?") ? "&" : "?") + "t=175" : Videos.address("signal:export-button") === "" && Videos.first("signal|playlist") === Videos.LIST.playlist.url));
+
+  const keep = Videos.LIST.signal.url, built = (url) => { Videos.LIST.signal.url = url; return [Videos.address("signal"), Videos.address("signal:export-button"), Videos.first("signal|playlist")]; };
+  const short = built("https://youtu.be/abc"), long = built("https://www.youtube.com/watch?v=abc"), none = built("");
+  Videos.LIST.signal.chapters.bad = "2.55x"; const bad = (Videos.LIST.signal.url = "https://youtu.be/abc", Videos.address("signal:bad")); delete Videos.LIST.signal.chapters.bad; Videos.LIST.signal.url = keep;
+  report("video links: with and without an address", same(short, ["https://youtu.be/abc", "https://youtu.be/abc?t=175", "https://youtu.be/abc"]) && long[1] === "https://www.youtube.com/watch?v=abc&t=175" && same(none, ["", "", Videos.LIST.playlist.url]) && bad === "");
+
   // ---- problems the user can fix
   report("no time column: says so", /date and time/.test(V.compare(record, { rows: [["a", "b"], ["c", "d"]], width: 2 }).problem || ""));
   report("no test steps: says so", /No test steps/.test(V.compare({ steps: [], warnings: [] }, table).problem || ""));

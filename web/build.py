@@ -4,7 +4,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 out = sys.argv[1]
 shutil.rmtree(out, ignore_errors=True)
 os.makedirs(out)
-for f in ("index.html", "style.css", "app.js", "engine.js", "feedback.js"):
+for f in ("index.html", "style.css", "app.js", "engine.js", "feedback.js", "videos.js"):
     shutil.copy(os.path.join(ROOT, "web", f), out)
 shutil.copytree(os.path.join(ROOT, "web", "verify"), os.path.join(out, "verify"))
 for d in ("assets", "examples"):
