@@ -142,8 +142,15 @@ details.sig2 summary:before{content:"\25B8";color:var(--accent);font-size:14px}d
 #fb .inp{width:100%}#fb textarea{resize:vertical;font-family:inherit}#fb a.btn{text-decoration:none;margin:0;white-space:nowrap}.fbf{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-top:16px;font-size:13px;color:var(--hint)}
 a.btn{text-decoration:none}
 @media (max-width:900px){.fbb{width:calc(100% - 20px);margin:10px 10px 0}}
+/* dialogs on phones: the panel fits the visible screen, scrolls by itself, and the page behind stays still */
+.dlg{max-height:calc(100dvh - 90px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.scrim{overscroll-behavior:contain}
+.dlg .x{position:sticky;top:0;z-index:2}.dlg h2{position:sticky;top:-22px;z-index:1;background:var(--panel);margin:-22px -26px 0;padding:22px 26px 6px}
+@media (max-width:900px){html:has(.scrim:not([hidden])),html:has(.scrim:not([hidden])) body{overflow:hidden}
+.dlg h2{top:-18px;margin:-18px -18px 0;padding:18px 18px 6px}#fb .inp{font-size:16px}.scrim{padding:14px 10px}.dlg{max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px)}
+.dfoot{flex-wrap:wrap;gap:4px 12px}.dfoot a[data-video]{flex-basis:100%;margin-top:0}}
 .vlink{display:inline-block;margin-top:8px;color:var(--accent);font-weight:600;font-size:13px;text-decoration:none}.vlink:before{content:"\25B6";font-size:9px;margin-right:6px;vertical-align:1px}.acts .vlink{margin:0 0 0 4px}
-.rel a+a{margin-left:22px}.dfoot a[data-video]{margin-right:auto}a[hidden]{display:none!important}
+.rel a:not(:last-child){margin-right:22px}.dfoot a[data-video]{margin-right:auto}a[hidden]{display:none!important}
 h3{color:var(--strong);font-size:16px;margin-bottom:8px}
 .fc{border-left:5px solid var(--line)}.fc.done{border-left-color:var(--good)}.fc.done .lab:after{content:" \2713";color:var(--strong)}
 #v0.drag .fc{border-left-color:var(--accent);background:var(--gate)}.dz{margin:-4px 0 12px}
