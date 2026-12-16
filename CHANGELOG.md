@@ -1,6 +1,6 @@
 # What's new
 
-## Unreleased
+## Version 2.0, update of 16 December 2026
 
 - **Changed: the first step now follows the logic.** Every test plan starts with one step that puts the inputs in a known state: all switches open, or all inputs off. Until now the expected result of this step was fixed: released for a switchgear plan, off for a single point plan. It is now worked out from the logic, like every other step. Most plans stay the same. A plan changes when the logic blocks with all switches open, or is on with all inputs off: its first step now expects that result. In such a switchgear plan the blocked command moves to the first step, and the command that goes through moves to the first step that is released. One more effect for switchgear logic that blocks with all switches open: smart reduction could refuse it with the message "The output is true for every combination", and now makes the plan.
 - **Changed: a switchgear logic that never releases the command is refused.** The tool says: "The output is false for every combination. A switchgear test needs one combination that lets the command go through." This matches the refusal for a logic that never blocks the command.
