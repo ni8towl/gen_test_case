@@ -25,7 +25,8 @@
 //               "blocked"   the command is refused: the first step whose expected value is false
 //               "none"      no command is sent in this step
 //     proves    smart reduction only, otherwise []: [input index, step index] pairs. Compared with that other step,
-//               only this input differs and the result differs.
+//               only this input differs and the result differs. Every input has one pair or more in the plan.
+//               The starting step has none of its own: a pair with the starting step is listed at the other step.
 // A plan can be written with JSON.stringify and read back with JSON.parse.
 import { PlanError } from "./errors.js";
 import { MAX_INPUTS, truthRows } from "./formula.js";
@@ -115,7 +116,15 @@ export function buildTestPlan({ name, formula, signals, testType, method, device
   const startRow = switchgear ? table.length - 1 : 0, startValue = table[startRow][1];
   // Smart reduction of a switchgear plan: the row with every switch open is the starting step itself, with the
   // same inputs and the same expected value, so it is not repeated. A proof that names this row names step 0.
-  if (smart && switchgear) rows = rows.filter((r) => r.k !== startRow);
+  // A proof that this row carried moves to the other row of its pair: a pair proves the same from both sides.
+  if (smart && switchgear) {
+    const open = rows.find((r) => r.k === startRow);
+    rows = rows.filter((r) => r.k !== startRow).map((r) => ({ ...r, pairs: r.pairs.slice() }));
+    for (const [i, k] of open ? open.pairs : []) {
+      const other = rows.find((r) => r.k === k);
+      if (other) other.pairs.push([i, startRow]);
+    }
+  }
   const stepOf = new Map(rows.map((r, j) => [r.k, j + 1]));
   if (smart && switchgear) stepOf.set(startRow, 0);
   /** @type {PlanStep[]} */

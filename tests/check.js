@@ -135,6 +135,22 @@ const fails = (fn, Kind, text) => { try { fn(); } catch (e) { return e instanceo
   check("start: in the StationScout file", same(startFile(blockedOpen)[0], ["POS_OFF", "POS_OFF", false, "CAR_BLOCKED_BY_INTERLOCKING"]) && same(startFile(blockedOpen)[4], ["POS_OFF", "POS_OFF", false, "CAR_NO_OPERATION"])
     && same(startFile(blockedOpen)[1], ["POS_ON", "POS_ON", true, "CAR_POSITION_CHANGED"])
     && same(startFile(onWhenOff)[0], ["false", "false", true]) && same(startFile(onWhenOff)[1], ["false", "false", true]) && same(startFile(onWhenOff)[2], [false, true, false]));
+  // Smart reduction, switchgear: a proof that the row with every switch open carried is kept at the other row of the pair.
+  const moved = build("(Input5 or ((Input3 ^ (Input2 and Input1)) and (Input4 or Input3)))", 5, 2, true);
+  check("start: proofs of the all open row are kept", proofs(moved, 5) && twin(moved).length === 0 && moved.steps[0].proves.length === 0
+    && moved.steps.some((s) => s.proves.some(([i, other]) => i === 4 && other === 0)));
+  let seed = 7, proofsKept = true, withStart = 0; const rnd = (k) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % k; };
+  // a random logic that uses every input once: terms are joined two at a time
+  const gen = (n) => { const terms = Array.from({ length: n }, (_, i) => "Input" + (i + 1));
+    while (terms.length > 1) { const x = terms.splice(rnd(terms.length), 1)[0], y = terms.splice(rnd(terms.length), 1)[0];
+      terms.push((rnd(4) === 0 ? "not " : "") + "(" + x + [" and ", " or ", " ^ ", " or "][rnd(4)] + y + ")"); }
+    return terms[0]; };
+  let plansBuilt = 0;
+  for (let j = 0; j < 300; j++) { const n = 2 + rnd(5), f = gen(n); for (const t of [1, 2]) { plansBuilt++; const p = build(f, n, t, true);
+    const table = new Map(Engine.truthRows(f, n).map(([c, r]) => [c.join(), r]));
+    proofsKept = proofsKept && proofs(p, n) && p.steps.every((s) => table.get(s.inputs.join()) === s.expected) && (t === 1 || twin(p).length === 0);
+    if (p.steps.some((s) => s.proves.some(([, other]) => other === 0))) withStart++; } }
+  check("start: proofs hold for random logic", proofsKept && withStart > 20 && plansBuilt === 600, `plans=${plansBuilt}, with a proof against the first step=${withStart}`);
   // A switchgear logic that is never true: the first step is blocked and no step sends a command that goes through.
   const never = build("Input1 and not Input1 and Input2", 2, 2, false);
   check("start: switchgear logic that is never true", same(never.steps.map((s) => s.command), ["blocked", "none", "none", "none", "none"]) && never.steps.every((s) => s.expected === false)
