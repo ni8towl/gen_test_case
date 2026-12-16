@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**", "tests/**", "examples/**", "assets/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "engine/**", "tests/**", "examples/**", "assets/**", ".github/workflows/pages.yml"]
 permissions:
   contents: read
   pages: write

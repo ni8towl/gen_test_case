@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made-up logic file for tests/check.js: Lock := BreakerOpen AND NOT EarthClosed. Only the first input and the output carry an address. -->
+<project xmlns="http://www.plcopen.org/xml/tc6_0200">
+  <types>
+    <pous>
+      <pou name="SYNTHETIC" pouType="program">
+        <interface>
+          <inputVars>
+            <variable name="BreakerOpen">
+              <type><BOOL/></type>
+              <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml"> TESTIED1CTRL/XCBR1.Pos.stVal </xhtml></documentation>
+            </variable>
+            <variable name="EarthClosed">
+              <type><BOOL/></type>
+              <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml">earthing switch of the bay</xhtml></documentation>
+            </variable>
+          </inputVars>
+          <outputVars>
+            <variable name="Lock">
+              <type><BOOL/></type>
+              <documentation><xhtml xmlns="http://www.w3.org/1999/xhtml">TESTIED1CTRL/CILO1.EnaCls.stVal</xhtml></documentation>
+            </variable>
+          </outputVars>
+        </interface>
+        <body>
+          <FBD>
+            <inVariable localId="1"><connectionPointOut/><expression>BreakerOpen</expression></inVariable>
+            <inVariable localId="2"><connectionPointOut/><expression>EarthClosed</expression></inVariable>
+            <block localId="3" typeName="AND">
+              <inputVariables>
+                <variable formalParameter="In1"><connectionPointIn><connection refLocalId="1"/></connectionPointIn></variable>
+                <variable formalParameter="In2" negated="true"><connectionPointIn><connection refLocalId="2"/></connectionPointIn></variable>
+              </inputVariables>
+              <outputVariables><variable formalParameter="Out1"><connectionPointOut/></variable></outputVariables>
+            </block>
+            <outVariable localId="4"><connectionPointIn><connection refLocalId="3"/></connectionPointIn><expression>Lock</expression></outVariable>
+          </FBD>
+        </body>
+      </pou>
+    </pous>
+  </types>
+</project>

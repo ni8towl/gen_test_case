@@ -1,5 +1,10 @@
 # What's new
 
+## Unreleased
+
+- **Corrected: the namespace of the SCD file.** The tool took the namespace from the first declaration on the root element, not from the root element itself. When another namespace came first, the tool found no logical nodes and reported every signal as missing. In the browser this happened with a file whose elements carry a prefix. Outside a browser it also happened when the file declared `xmlns:xsi` before `xmlns`. The tool now reads the namespace of the root element.
+- **Corrected: logical nodes not mapped to an IED.** A logical node in the substation section with the IED name "None" was accepted as if a device named "None" existed. These nodes are now skipped.
+
 ## Version 2.0
 
 - **Signal verification.** A second function, next to the Logic test. Load the test record of the test set and the event list exported from the HMI. The tool compares them and writes a report for every signal and every value: found, found with a different text, another text, or missing. Nobody has to watch the HMI during the signal test.

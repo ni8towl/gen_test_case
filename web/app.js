@@ -1,8 +1,10 @@
-"use strict";
-// Substation Test Toolkit: the page. The logic is in engine.js. No file leaves the computer.
+// Substation Test Toolkit: the page. The logic is in the engine folder. No file leaves the computer.
+import * as Engine from "./engine/index.js";
 const $ = (id) => document.getElementById(id);
 const STEPS = ["Logic and signals", "Substation file", "Generate"];
-const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null };
+const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null,
+  // where each address came from ("manual" or "codesys"), and where the logic came from ("drawn" or "plcopen file")
+  src: { in: ["manual", "manual"], out: "manual", cmd: "manual" }, origin: "drawn", logicFile: null };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
@@ -62,9 +64,10 @@ async function loadPlc(file) {
   setTyped(false);
   S.n = plc.inputs.length; $("nSel").value = S.n;
   S.addr = plc.inputs.map((d) => d.address); S.out = plc.output.address; S.plan = null;
+  S.src.in = plc.inputs.map((d) => d.source || "manual"); S.src.out = plc.output.source || "manual";
   status("plcSt", `✓ ${file.name}`);
   fromGraph(plc);
-  $("formula").value = plc.formula; E.valid = true;
+  $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
   say("Logic read from the file. You can change it in the diagram, then choose Validate.", "ok"); fit();
 }
 // turns the graph read from the file into editor gates and wires, with a first layout
@@ -106,11 +109,12 @@ function setTyped(on) {
 function setN(n) {
   S.n = n; S.plan = null;
   S.addr = Array.from({ length: n }, (_, i) => S.addr[i] || "");
+  S.src.in = Array.from({ length: n }, (_, i) => S.src.in[i] || "manual");
   E.wires = E.wires.filter((w) => !(w.from.startsWith("in") && +w.from.slice(2) >= n));
   changed();
   if (E.typed) $("formula").value = Array.from({ length: n }, (_, i) => "Input" + (i + 1)).join(" or ");
 }
-function changed() { E.valid = false; S.plan = null; if (!E.typed) $("formula").value = ""; draw(); }
+function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; if (!E.typed) $("formula").value = ""; draw(); }
 function logicOk() {
   if (!E.typed && !E.valid && !validate()) return false;
   const problem = Engine.checkFormula($("formula").value, S.n);
@@ -240,7 +244,8 @@ function removeSelected() {
   E.sel = null; say(); changed();
 }
 function setSignal(sig, value) {
-  if (sig === "out") S.out = value; else if (sig === "cmd") S.cmd = value; else S.addr[+sig.slice(2)] = value;
+  if (sig === "out") { S.out = value; S.src.out = "manual"; } else if (sig === "cmd") { S.cmd = value; S.src.cmd = "manual"; }
+  else { S.addr[+sig.slice(2)] = value; S.src.in[+sig.slice(2)] = "manual"; }
   S.plan = null;
 }
 function wireEditor() {
@@ -303,6 +308,15 @@ function setType(t) {
 function signals() {
   return { inputs: S.addr.slice(0, S.n).map((a) => a.trim()), assess: S.out.trim(), command: S.type === 2 && S.cmd.trim() ? S.cmd.trim() : null };
 }
+// The same signals in the form of the engine's signal model, each with the source of its address.
+function planSignals() {
+  const g = signals();
+  return {
+    control: g.inputs.map((address, i) => Engine.makeSignal({ role: "control", variable: "Input" + (i + 1), address, source: S.src.in[i] })),
+    assess: Engine.makeSignal({ role: "assess", variable: "Output1", address: g.assess, source: S.src.out }),
+    command: g.command ? Engine.makeSignal({ role: "command", variable: "Send1", address: g.command, source: S.src.cmd }) : null,
+  };
+}
 function goSignal(sig) {
   show(0); fit();
   const el = $("draw").querySelector(`[data-sig="${sig}"]`); if (el) { el.focus(); el.select(); }
@@ -346,7 +360,9 @@ function generate() {
   const name = $("name").value.trim();
   if (!name || /[\\/:*?"<>|]/.test(name)) return say('Give the test plan a name without these characters: \\ / : * ? " < > |');
   const g = signals();
-  const r = call(() => Engine.makePlan($("formula").value, g.inputs, g.assess, g.command, S.type, S.scd, name, S.smart));
+  // the neutral test plan first, then the file for the test set
+  const r = call(() => Engine.exportStationScout(Engine.makeTestPlan({ name, formula: $("formula").value, signals: planSignals(),
+    testType: S.type, method: S.smart, origin: S.origin, reference: S.logicFile }, S.scd)));
   if (!r.ok) return say(r.problem || ("The test plan could not be made: " + r.error));
   const { text, steps, problems } = r.ok, valid = problems.length === 0;
   // on Windows, write Windows line ends, as the earlier Windows tool did
@@ -365,7 +381,7 @@ function download() {
 }
 async function example() {
   const get = async (p, n) => new File([await (await fetch(p)).blob()], n);
-  S.cmd = "AA1D1Q01Q1QB1/CSWI1.Pos";
+  S.cmd = "AA1D1Q01Q1QB1/CSWI1.Pos"; S.src.cmd = "manual";
   await loadPlc(await get("examples/interlocking_FBD_61131-3.xml", "interlocking_FBD_61131-3.xml"));
   await loadScd(await get("examples/20240610_NUCBX1.scd", "20240610_NUCBX1.scd"));
   say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
@@ -431,7 +447,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wn")
 $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
 $("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
 $("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
-$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
+$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
 $("formula").oninput = () => { S.plan = null; };
 $("nSel").onchange = (e) => setN(+e.target.value);
 $("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; $("gen").onclick = generate;
@@ -443,3 +459,4 @@ document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setTy
 $("mode").onchange = (e) => setMode(e.target.checked);
 let saved = "dark"; try { saved = localStorage.getItem("itg-mode") || "dark"; } catch (e) { /* default */ }
 $("mode").checked = saved !== "light"; wireEditor(); show(0); setMode(saved !== "light");
+window.draw = draw;            // the Signal test page redraws the diagram when its tab is left

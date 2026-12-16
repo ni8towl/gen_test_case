@@ -73,14 +73,26 @@ IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC
 
 ## For developers
 
-- `web/engine.js` holds the logic: the formula, the file readers, the signal check and the test plan. It uses no library.
-- `web/app.js` is the page: the diagram editor and the three steps.
+The repository has two parts. `engine` holds the logic of the Logic test. `web` holds the page.
+
+- `engine` is plain JavaScript in ES modules, with JSDoc types. It uses no library, touches no page and keeps no state between calls, so a website and another tool can both import it. `engine/index.js` exports the public functions.
+  - `formula.js`: the formula and its truth table.
+  - `reduction.js`: smart reduction (MC/DC).
+  - `xml.js`: reads XML text. `parse()` takes the DOMParser to use, or uses the global one of the browser.
+  - `scl.js`: reads the SCD file and checks each signal address against it.
+  - `plcopen.js`: reads the logic file (PLCopen XML).
+  - `signals.js`: the signal model. Each signal has a role (control, assess, command), the name of its logic variable, an address and the source of that address (manual, codesys, scl). It can hold a second address from another source beside the first.
+  - `logic.js`: where the logic came from (drawn, a PLCopen file, or an SCL file).
+  - `plan.js`: the neutral test plan. It describes the test with no words of any test set.
+  - `exports/stationscout.js`: turns the neutral test plan into the StationScout JSON file. The file format is described at the top of this module. A new output format is one new module in `exports`.
+- `web/app.js` is the page of the Logic test: the diagram editor and the three steps. It imports the engine as a module.
 - `web/verify/core.js` holds the logic of the signal verification, also with no library. `web/verify/page.js` is its page. Each test set and each HMI is one small file in `web/verify/sources`.
 - `web/videos.js` is the only place that holds a video address or a chapter time. A link in the page names the video it wants; a link with no address yet is hidden.
+- `python web/build.py <output folder>` collects the site: the files of `web`, a copy of `engine`, and the `assets` and `examples` folders. Nothing is compiled or bundled. Add `--preview` for a private try-out build that says so on the page. To run the page on your own computer, collect the site and serve that folder with any web server. The page loads the engine as a module, so it does not open from the `web` folder or by a double click on `index.html`.
+- `node tests/check.js` rebuilds 49 reference test plans and compares them byte for byte. It also checks the neutral test plan, the StationScout export, the signal model and the SCD reader. It needs `@xmldom/xmldom` to read XML outside a browser.
 - `node tests/verify.js` checks the signal verification with the example files and with the made-up files in `tests/fixtures`.
-- `node tests/check.js` rebuilds 49 reference test plans and compares them byte for byte. It needs `@xmldom/xmldom` to read XML outside a browser.
-- `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 49 plans.
-- `python web/build.py <output folder>` collects the site. The workflow in `.github/workflows` tests and publishes it.
+- `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 49 plans. It is kept as a reference only and does not get later corrections.
+- The workflow in `.github/workflows` runs the tests and publishes the site.
 
 ## Licence
 

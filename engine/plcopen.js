@@ -1,0 +1,96 @@
+// Reading a logic diagram in PLCopen XML (the format CODESYS exports for IEC 61131-3 logic).
+// The reader takes a parsed document. It does not know or care where the text came from: a file the user
+// loaded, a file named by an SCL file, or content carried inside an SCL file all go through readPlc.
+import { PlanError } from "./errors.js";
+import { MAX_INPUTS } from "./formula.js";
+import { makeSignal, OUTPUT_NAME } from "./signals.js";
+import { all, kids, attr, has } from "./xml.js";
+
+export const SUPPORTED_BLOCKS = Object.freeze(["AND", "OR", "XOR"]);
+
+function buildExpression(id, inVars, blocks, blockInputs) {
+  if (inVars.has(id)) return inVars.get(id);
+  if (blocks.has(id)) {
+    const type = blocks.get(id).toUpperCase();
+    const parts = (blockInputs.get(id) || []).map(([ref, neg]) => { const sub = buildExpression(ref, inVars, blocks, blockInputs); return neg ? `not (${sub})` : sub; });
+    if (type === "AND") return "(" + parts.join(" and ") + ")";
+    if (type === "OR") return "(" + parts.join(" or ") + ")";
+    if (type === "XOR") return "(" + parts.join(" ^ ") + ")";
+    return `${type}(` + parts.join(", ") + ")";
+  }
+  return `UNKNOWN(${id})`;
+}
+const firstKid = (e, name) => (e ? kids(e, name)[0] : undefined);
+const connection = (e) => firstKid(firstKid(e, "connectionPointIn"), "connection");
+const firstText = (e) => { const c = e && e.firstChild; return c && (c.nodeType === 3 || c.nodeType === 4) ? c.data : ""; };
+const need = (e, name) => { if (!has(e, name)) throw new Error("missing " + name); return attr(e, name); };
+function parsePou(pou) {
+  const inVars = new Map(), outVars = new Map(), blocks = new Map(), blockInputs = new Map(), outConnections = new Map();
+  for (const block of all(pou, "block")) {
+    const id = need(block, "localId"); blocks.set(id, need(block, "typeName"));
+    const inputs = [];
+    for (const v of all(block, "variable").filter((x) => x.parentNode.localName === "inputVariables")) {
+      const conn = connection(v);
+      if (conn) inputs.push([need(conn, "refLocalId"), attr(v, "negated") === "true"]);
+    }
+    blockInputs.set(id, inputs);
+  }
+  for (const v of all(pou, "inVariable")) inVars.set(need(v, "localId"), firstText(firstKid(v, "expression")));
+  for (const v of all(pou, "outVariable")) {
+    const id = need(v, "localId"); outVars.set(id, firstText(firstKid(v, "expression")));
+    const conn = connection(v);
+    if (conn) outConnections.set(id, need(conn, "refLocalId"));
+  }
+  return { inVars, outVars, blocks, blockInputs, outConnections };
+}
+// The IEC 61850 address typed in the documentation field of a variable.
+function address61850(variable) {
+  const doc = all(variable, "documentation")[0], xhtml = doc && all(doc, "xhtml")[0], text = xhtml ? firstText(xhtml).trim() : "";
+  return text.includes("/") || text.includes(".") ? text : "";
+}
+const under = (e, name) => { for (let p = e.parentNode; p && p.nodeType === 1; p = p.parentNode) if (p.localName === name) return p; return null; };
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/**
+ * @typedef {import("./signals.js").Signal & {name: string}} PlcSignal
+ *   a signal of the signal model, plus `name`: the name the variable has in the logic file
+ * @typedef {Object} PlcLogic
+ * @property {string} program        the name of the program in the file
+ * @property {PlcSignal[]} inputs    role "control", variable Input1..InputN, in the order of the file
+ * @property {PlcSignal} output      role "assess", variable Output1
+ * @property {string} formula        the logic over Input1..InputN
+ * @property {string[]} unsupported  block types in the file that the tool cannot test
+ * @property {Object} graph          the blocks and connections, for drawing
+ */
+
+/**
+ * Reads a PLCopen XML document. An address found in the documentation field of a variable gets the source "codesys".
+ * @param {XMLDocument} doc
+ * @returns {PlcLogic}
+ */
+export function readPlc(doc) {
+  const pou = all(doc, "pou").find((p) => all(p, "outVariable").length);
+  if (!pou) throw new PlanError("No program with an output was found in this file.");
+  const { inVars, outVars, blocks, blockInputs, outConnections } = parsePou(pou);
+  if (!outConnections.size) throw new PlanError("The output of the logic is not connected.");
+  const inside = (group) => all(pou, "variable").filter((v) => { const g = under(v, group); return g && under(g, "interface"); });
+  const inElems = inside("inputVars"), outElems = inside("outputVars");
+  let names = inElems.map((e) => need(e, "name"));
+  if (!names.length) names = Array.from(new Set(inVars.values())).sort();
+  if (names.length > MAX_INPUTS) throw new PlanError(`This logic has ${names.length} inputs. The tool handles up to ${MAX_INPUTS}.`);
+  const addr = new Map(inElems.map((e) => [attr(e, "name"), address61850(e)]));
+  const [outId, src] = Array.from(outConnections)[0], outName = outVars.get(outId);
+  const outElem = outElems.find((e) => need(e, "name") === outName);
+  const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())))).sort();
+  let formula = buildExpression(src, inVars, blocks, blockInputs);
+  // the logic expects the names Input1..InputN
+  names.forEach((n, i) => { formula = formula.replace(new RegExp(`\\b${escapeRe(n)}\\b`, "g"), `\0${i}\0`); });
+  names.forEach((n, i) => { formula = formula.split(`\0${i}\0`).join(`Input${i + 1}`); });
+  return {
+    program: attr(pou, "name"),
+    inputs: names.map((n, i) => ({ name: n, ...makeSignal({ role: "control", variable: `Input${i + 1}`, address: addr.get(n) || "", source: "codesys" }) })),
+    output: { name: outName, ...makeSignal({ role: "assess", variable: OUTPUT_NAME, address: outElem ? address61850(outElem) : "", source: "codesys" }) },
+    formula, unsupported,
+    graph: { in_ids: Object.fromEntries(inVars), blocks: Object.fromEntries(blocks), block_inputs: Object.fromEntries(blockInputs), out_src: src },
+  };
+}
