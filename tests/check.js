@@ -1,6 +1,8 @@
 // Checks the engine (the ES modules in the folder engine).
 //   1. It still gives the reference test plans, byte for byte. The plans in tests/expected were made by the earlier,
 //      Excel based version of the tool; the three plans named example_smart_* and example_every_* were made by the engine of version 2.0.
+//      Eleven of the plans were made again when the first step began to follow the logic: the logic of these plans
+//      blocks with all switches open, or is on with all inputs off.
 //   2. The neutral test plan, the StationScout export, the signal model, the logic source and the SCD reader.
 // The made-up files are in tests/fixtures.
 // Run from the repository root:  npm install --no-save @xmldom/xmldom   then   node tests/check.js
@@ -109,6 +111,47 @@ const fails = (fn, Kind, text) => { try { fn(); } catch (e) { return e instanceo
   check("plan: smart reduction, all open row", same(and2.steps, [{ kind: "start", inputs: [true, true], expected: true, command: "executed", proves: [] },
       { kind: "combination", inputs: [false, true], expected: false, command: "blocked", proves: [[0, 0]] }, { kind: "combination", inputs: [true, false], expected: false, command: "none", proves: [[1, 0]] }])
     && same(and2One.steps.map((s) => s.inputs), [[false, false], [true, true], [false, true], [true, false]]) && same(and2One.steps.map((s) => s.proves), [[], [], [[0, 1]], [[1, 1]]]));
+  // The first step follows the logic. It has the same expected value as the combination with the same inputs.
+  const sigs = (n) => Engine.signalsFromAddresses(Array.from({ length: n }, (_, i) => "A/B.C" + i), "A/E.F", "A/G.H");
+  const build = (formula, n, testType, method) => Engine.buildTestPlan({ name: "p", formula, signals: sigs(n), testType, method });
+  const twin = (p) => p.steps.slice(1).filter((s) => same(s.inputs, p.steps[0].inputs));
+  const proofs = (p, n) => { const done = new Set(); return p.steps.every((s) => s.proves.every(([i, other]) => { done.add(i); const o = p.steps[other];
+    return o && o !== s && o.expected !== s.expected && s.inputs.every((v, j) => (j === i) !== (v === o.inputs[j])); })) && done.size === n; };
+  const NAND = "not (Input1 and Input2)", NOR = "not (Input1 or Input2)";
+  const blockedOpen = build(NAND, 2, 2, false), blockedOpenFew = build(NAND, 2, 2, true);
+  check("start: switchgear that blocks when all open", same(blockedOpen.steps[0], { kind: "start", inputs: [true, true], expected: false, command: "blocked", proves: [] })
+    && twin(blockedOpen).length === 1 && twin(blockedOpen)[0] === blockedOpen.steps[4] && twin(blockedOpen)[0].expected === false
+    && same(blockedOpen.steps.map((s) => s.command), ["blocked", "executed", "none", "none", "none"]) && same(blockedOpen.steps.map((s) => s.expected), [false, true, true, true, false]));
+  check("start: the same with smart reduction", blockedOpenFew.steps[0].expected === false && blockedOpenFew.steps[0].command === "blocked" && twin(blockedOpenFew).length === 0
+    && proofs(blockedOpenFew, 2) && blockedOpenFew.steps.some((s) => s.proves.some(([, other]) => other === 0))
+    && blockedOpenFew.steps.filter((s) => s.command === "executed").length === 1 && blockedOpenFew.steps.find((s) => s.command === "executed").expected === true
+    && blockedOpenFew.steps.every((s) => s.expected === !(s.inputs[0] && s.inputs[1])));
+  const onWhenOff = build(NOR, 2, 1, false), onWhenOffFew = build(NOR, 2, 1, true);
+  check("start: single point that is on when all off", same(onWhenOff.steps[0], { kind: "start", inputs: [false, false], expected: true, command: null, proves: [] })
+    && twin(onWhenOff).length === 1 && twin(onWhenOff)[0] === onWhenOff.steps[1] && onWhenOff.steps[1].expected === true && same(onWhenOff.steps.map((s) => s.expected), [true, true, false, false, false]));
+  check("start: the same with smart reduction", onWhenOffFew.steps[0].expected === true && twin(onWhenOffFew).every((s) => s.expected === true) && proofs(onWhenOffFew, 2)
+    && onWhenOffFew.steps.every((s) => s.expected === !(s.inputs[0] || s.inputs[1])));
+  const startFile = (p) => Engine.toStationScout(p).testCases[0].testSteps.map((s) => s.expected.map((x) => ("value" in x ? x.value : x.commandResult)));
+  check("start: in the StationScout file", same(startFile(blockedOpen)[0], ["POS_OFF", "POS_OFF", false, "CAR_BLOCKED_BY_INTERLOCKING"]) && same(startFile(blockedOpen)[4], ["POS_OFF", "POS_OFF", false, "CAR_NO_OPERATION"])
+    && same(startFile(blockedOpen)[1], ["POS_ON", "POS_ON", true, "CAR_POSITION_CHANGED"])
+    && same(startFile(onWhenOff)[0], ["false", "false", true]) && same(startFile(onWhenOff)[1], ["false", "false", true]) && same(startFile(onWhenOff)[2], [false, true, false]));
+  // A switchgear logic that is never true: the first step is blocked and no step sends a command that goes through.
+  const never = build("Input1 and not Input1 and Input2", 2, 2, false);
+  check("start: switchgear logic that is never true", same(never.steps.map((s) => s.command), ["blocked", "none", "none", "none", "none"]) && never.steps.every((s) => s.expected === false)
+    && Engine.exportStationScout({ ...never, device: "D" }).problems.length === 0 && !Engine.exportStationScout(never).text.includes("CAR_POSITION_CHANGED")
+    && Engine.exportStationScout(never).text.includes("CAR_BLOCKED_BY_INTERLOCKING"));
+  // Every case, both test types, both methods: the first step agrees with the logic, and so does every other step.
+  let startRight = true, plansTried = 0;
+  for (const c of cases) for (const t of [1, 2]) for (const m of [false, true]) {
+    let p; try { p = build(c.formula, c.inputs.length, t, m); } catch (e) { if (e instanceof Engine.PlanError) continue; throw e; }
+    const table = new Map(Engine.truthRows(c.formula, c.inputs.length).map(([combo, r]) => [combo.join(), r])), s0 = p.steps[0]; plansTried++;
+    startRight = startRight && s0.kind === "start" && s0.inputs.every((v) => v === (t === 2)) && p.steps.every((s) => table.get(s.inputs.join()) === s.expected)
+      && (m ? proofs(p, c.inputs.length) && (t === 1 || twin(p).length === 0) : twin(p).length === 1)
+      && (t === 1 || (p.steps.filter((s) => s.command === "blocked").length === 1 && p.steps.findIndex((s) => s.command === "blocked") === p.steps.findIndex((s) => !s.expected)
+        && p.steps.findIndex((s) => s.command === "executed") === p.steps.findIndex((s) => s.expected)));
+  }
+  check("start: every case follows the logic", startRight && plansTried > 150, `plans=${plansTried}`);
+
   // The first problem the user sees is the same as in the earlier versions.
   const first = (fn) => { try { fn(); } catch (e) { return e instanceof Engine.PlanError ? e.message : "other: " + e.message; } return "none"; };
   const NOT_IN = "Not in the SCD file: NOWHERE/X.Y", gone = Engine.signalsFromAddresses(["NOWHERE/X.Y"], exOut);

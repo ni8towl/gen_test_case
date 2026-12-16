@@ -1,6 +1,7 @@
 """Checks the Python reference of the logic (tests/reference) against the reference test plans, byte for byte.
 The page runs the modules in the folder engine, which tests/check.js checks against the same plans.
-The plans in tests/expected were made by the earlier, Excel based version of the tool.
+The plans in tests/expected were made by the earlier, Excel based version of the tool. Eleven were made again
+when the first step began to follow the logic.
 Run from the repository root:  python tests/check.py"""
 import json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

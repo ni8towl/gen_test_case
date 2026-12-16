@@ -55,11 +55,11 @@
             },
             {
               "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
-              "value": true
+              "value": false
             },
             {
               "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
-              "commandResult": "CAR_POSITION_CHANGED"
+              "commandResult": "CAR_BLOCKED_BY_INTERLOCKING"
             }
           ]
         },
@@ -89,7 +89,7 @@
             },
             {
               "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
-              "commandResult": "CAR_BLOCKED_BY_INTERLOCKING"
+              "commandResult": "CAR_NO_OPERATION"
             }
           ]
         },
@@ -119,7 +119,7 @@
             },
             {
               "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
-              "commandResult": "CAR_NO_OPERATION"
+              "commandResult": "CAR_POSITION_CHANGED"
             }
           ]
         },

@@ -28,7 +28,7 @@
 //   Single point control signal: true or false. Two exceptions, kept so the file stays the same as the earlier
 //   versions wrote it: the starting step carries the text "false" in place of the value false, and with the method
 //   "every combination" the first combination (every input false) carries the text "false" too.
-//   Assess signal: always true or false.
+//   Assess signal: always true or false. In the starting step too it is the value the logic gives.
 //   Command result: "CAR_POSITION_CHANGED" (the command goes through), "CAR_BLOCKED_BY_INTERLOCKING" (refused),
 //   "CAR_NO_OPERATION" (no command in this step).
 // The text has two spaces of indent, line feeds between lines, no line feed at the end, and every character

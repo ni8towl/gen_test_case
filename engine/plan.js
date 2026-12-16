@@ -13,14 +13,15 @@
 //              The plan holds its own copies, with the fields of the signal model only.
 //   steps      in the order to run them. Each step is:
 //     kind      "start"        the first step: a known state before the combinations.
-//                              Switchgear: every switch open, result expected true. Single point: every input false, result expected false.
-//                              This expected value is fixed. It is not worked out from the formula, as in the earlier versions.
+//                              Switchgear: every switch open. Single point: every input false.
+//                              Its expected value comes from the logic, as in every other step.
 //               "combination"  one row of the truth table
 //     inputs    the value of Input1..InputN in this step (true or false)
 //     expected  the value the assess signal must have (true or false)
 //     command   switchgear only, otherwise null: what must happen to a command sent in this step.
 //               It is filled in also when the plan has no command signal.
-//               "executed"  the command goes through: the first step whose expected value is true
+//               "executed"  the command goes through: the first step whose expected value is true.
+//                           A logic that is never true has no such step.
 //               "blocked"   the command is refused: the first step whose expected value is false
 //               "none"      no command is sent in this step
 //     proves    smart reduction only, otherwise []: [input index, step index] pairs. Compared with that other step,
@@ -100,17 +101,25 @@ export function buildTestPlan({ name, formula, signals, testType, method, device
   if (smart && type === null) throw new PlanError("Unknown test type.");
   /** @type {import("./reduction.js").SmartRow[]} */
   let rows;
+  let table;
   if (smart) {
     rows = smartRows(text, n);
-    if (switchgear) rows = rows.filter((r) => !r.combo.every(Boolean));          // equal to the starting step: not repeated
+    table = truthRows(text, n);
   } else {
-    rows = truthRows(text, n).map(([combo, result], k) => ({ combo, result, k, pairs: [] }));
+    table = truthRows(text, n);
+    rows = table.map(([combo, result], k) => ({ combo, result, k, pairs: [] }));
     if (type === null) throw new PlanError("Unknown test type.");
   }
+  // The starting step: every switch open (all true, the last row of the table) or every input false (the first row).
+  // Its expected value is the value of the logic for these inputs.
+  const startRow = switchgear ? table.length - 1 : 0, startValue = table[startRow][1];
+  // Smart reduction of a switchgear plan: the row with every switch open is the starting step itself, with the
+  // same inputs and the same expected value, so it is not repeated. A proof that names this row names step 0.
+  if (smart && switchgear) rows = rows.filter((r) => r.k !== startRow);
   const stepOf = new Map(rows.map((r, j) => [r.k, j + 1]));
-  if (smart && switchgear) stepOf.set(2 ** n - 1, 0);                             // all open is the starting step
+  if (smart && switchgear) stepOf.set(startRow, 0);
   /** @type {PlanStep[]} */
-  const steps = [{ kind: "start", inputs: new Array(n).fill(switchgear), expected: switchgear, command: null, proves: [] }];
+  const steps = [{ kind: "start", inputs: new Array(n).fill(switchgear), expected: startValue, command: null, proves: [] }];
   for (const r of rows) {
     steps.push({ kind: "combination", inputs: r.combo.slice(), expected: r.result, command: null,
       proves: r.pairs.map(([i, k]) => /** @type {[number, number]} */ ([i, stepOf.get(k)])) });
@@ -119,7 +128,7 @@ export function buildTestPlan({ name, formula, signals, testType, method, device
     const results = steps.map((s) => s.expected);
     if (!results.includes(false)) throw new PlanError(ALL_TRUE);
     steps.forEach((s) => { s.command = "none"; });
-    steps[results.indexOf(true)].command = "executed";
+    if (results.includes(true)) steps[results.indexOf(true)].command = "executed";
     steps[results.indexOf(false)].command = "blocked";
   }
   return {

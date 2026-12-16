@@ -158,18 +158,21 @@ def build_plan(name, formula, inputs, assess, command, test_type, parent):
     switchgear = test_type == SWITCHGEAR
     if switchgear:
         word = {False: "POS_ON", True: "POS_OFF"}          # False is a closed switch
+        # The starting step has every switch open: the last row of the table. Its result comes from the logic.
         states = [["POS_OFF"] * len(inputs)] + [[word[v] for v in combo] for combo, _ in rows]
-        results = [True] + [r for _, r in rows]
+        results = [rows[-1][1]] + [r for _, r in rows]
         if False not in results:
             raise PlanError("The output is true for every combination. A switchgear test needs one combination that blocks the command.")
         commands = ["CAR_NO_OPERATION"] * len(results)
-        commands[results.index(True)] = "CAR_POSITION_CHANGED"
+        if True in results:
+            commands[results.index(True)] = "CAR_POSITION_CHANGED"
         commands[results.index(False)] = "CAR_BLOCKED_BY_INTERLOCKING"
     elif test_type == SINGLE_POINT:
         # The starting step and the first combination carry the text "false"; later steps carry true/false values.
         # This keeps the plan identical to the plans made by the earlier versions of the tool.
+        # The starting step has every input false: the first row of the table. Its result comes from the logic.
         states = [["false"] * len(inputs)] * 2 + [list(combo) for combo, _ in rows[1:]]
-        results = [False] + [r for _, r in rows]
+        results = [rows[0][1]] + [r for _, r in rows]
         commands = None
     else:
         raise PlanError("Unknown test type.")

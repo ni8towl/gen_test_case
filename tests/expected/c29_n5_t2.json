@@ -60,40 +60,6 @@
             },
             {
               "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
-              "value": true
-            },
-            {
-              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
-              "commandResult": "CAR_POSITION_CHANGED"
-            }
-          ]
-        },
-        {
-          "description": "",
-          "ordered": true,
-          "expected": [
-            {
-              "signalRef": "AA1D1Q02Q1CONTROL/CSWI1.Pos",
-              "value": "POS_ON"
-            },
-            {
-              "signalRef": "AA1D1Q03Q1CONTROL/RREC1.Pos",
-              "value": "POS_ON"
-            },
-            {
-              "signalRef": "AA1D1Q01Q1QB1/CILO1.Pos",
-              "value": "POS_ON"
-            },
-            {
-              "signalRef": "AA1D1Q05Q2MU/BTVTR6.Pos",
-              "value": "POS_ON"
-            },
-            {
-              "signalRef": "AA1D1Q02Q2MEASUREMENT/NTVTR4.Pos",
-              "value": "POS_ON"
-            },
-            {
-              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
               "value": false
             },
             {
@@ -124,6 +90,40 @@
             },
             {
               "signalRef": "AA1D1Q02Q2MEASUREMENT/NTVTR4.Pos",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.EnaCls",
+              "value": false
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
+              "commandResult": "CAR_NO_OPERATION"
+            }
+          ]
+        },
+        {
+          "description": "",
+          "ordered": true,
+          "expected": [
+            {
+              "signalRef": "AA1D1Q02Q1CONTROL/CSWI1.Pos",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q03Q1CONTROL/RREC1.Pos",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q01Q1QB1/CILO1.Pos",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q05Q2MU/BTVTR6.Pos",
+              "value": "POS_ON"
+            },
+            {
+              "signalRef": "AA1D1Q02Q2MEASUREMENT/NTVTR4.Pos",
               "value": "POS_OFF"
             },
             {
@@ -268,7 +268,7 @@
             },
             {
               "signalRef": "AA1D1Q01Q1QB1/CSWI1.Pos",
-              "commandResult": "CAR_NO_OPERATION"
+              "commandResult": "CAR_POSITION_CHANGED"
             }
           ]
         },

@@ -389,17 +389,17 @@ async function example() {
 
 // ---------------------------------------------------------------- 3 how many steps (smart reduction, MC/DC)
 function smartInfo() {
-  const r = call(() => Engine.smartRows($("formula").value.trim(), S.n));
+  // the steps come from the neutral test plan, so the table shows what the file will hold
+  const r = call(() => Engine.buildTestPlan({ name: "", formula: $("formula").value, signals: planSignals(), testType: S.type, method: true }));
   if (!r.ok) return { error: r.problem || r.error };
-  const sw = S.type === 2;
-  return { rows: sw ? r.ok.filter((x) => !x.combo.every(Boolean)) : r.ok, sw };
+  return { steps: r.ok.steps, sw: S.type === 2 };
 }
 function sizes() {
   $("cAll").textContent = `${2 ** S.n + 1} steps`;
   const info = smartInfo();
   $("oSmart").classList.toggle("off", !!info.error);
   $("szSmart").disabled = !!info.error;
-  $("cSmart").textContent = info.error ? "not available" : `${info.rows.length + 1} steps`;
+  $("cSmart").textContent = info.error ? "not available" : `${info.steps.length} steps`;
   $("dSmart").textContent = info.error || "Every input is shown to change the answer on its own, with all other inputs held the same.";
   if (info.error && S.smart) S.smart = false;
   $("szAll").checked = !S.smart; $("szSmart").checked = S.smart;
@@ -407,11 +407,9 @@ function sizes() {
   $("prev").hidden = !S.smart;
   if (S.smart) preview(info);
 }
-function preview({ rows, sw }) {
-  const n = S.n, g = signals(), cmd = sw && g.command, all = (1 << n) - 1;
-  const stepOf = new Map(); rows.forEach((x, j) => stepOf.set(x.k, j + 2));
-  if (sw) stepOf.set(all, 1);
-  const firstFalse = rows.findIndex((x) => !x.result);
+function preview({ steps, sw }) {
+  const n = S.n, g = signals(), cmd = sw && g.command, start = steps[0], rows = steps.slice(1);
+  const sent = { executed: "goes through", blocked: "blocked", none: "none" };
   const cell = (v, ring) => `<td><span class="${sw ? (v ? "po" : "pc") : v ? "pc" : "po"}${ring ? " pf" : ""}">${sw ? (v ? "open" : "closed") : String(v)}</span></td>`;
   const res = (v) => `<td class="${v ? "rg" : "rb"}">${sw ? (v ? "Released" : "Not released") : String(v)}</td>`;
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -422,12 +420,12 @@ function preview({ rows, sw }) {
   };
   let h = "<tr><th>Step</th>" + Array.from({ length: n }, (_, i) => head(`Input${i + 1}`, g.inputs[i])).join("") + head("Expected", g.assess) +
     (cmd ? head("Command", g.command) : "") + "<th>Versus</th></tr>";
-  h += "<tr><td>1</td>" + Array.from({ length: n }, () => sw ? cell(true) : '<td><span class="po">false</span></td>').join("") + res(sw) + (cmd ? "<td>goes through</td>" : "") + "<td></td></tr>";
+  h += "<tr><td>1</td>" + start.inputs.map((v) => cell(v)).join("") + res(start.expected) + (cmd ? `<td>${sent[start.command]}</td>` : "") + "<td></td></tr>";
   rows.forEach((x, j) => {
-    const ring = new Set(x.pairs.map(([i]) => i));
-    const why = x.pairs.length ? x.pairs.map(([i, o]) => `step ${stepOf.get(o)}`).join(", ") : "";
-    h += `<tr><td>${j + 2}</td>` + x.combo.map((v, i) => cell(v, ring.has(i))).join("") + res(x.result) +
-      (cmd ? `<td>${j === firstFalse ? "blocked" : "none"}</td>` : "") + `<td>${why}</td></tr>`;
+    const ring = new Set(x.proves.map(([i]) => i));
+    const why = x.proves.map(([, other]) => `step ${other + 1}`).join(", ");
+    h += `<tr><td>${j + 2}</td>` + x.inputs.map((v, i) => cell(v, ring.has(i))).join("") + res(x.expected) +
+      (cmd ? `<td>${sent[x.command]}</td>` : "") + `<td>${why}</td></tr>`;
   });
   $("pt").innerHTML = h;
 }
