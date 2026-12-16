@@ -1,0 +1,478 @@
+// Substation Test Toolkit: the page. The logic is in the engine folder. No file leaves the computer.
+// This file is an ES module. index.html loads it. A page saved by a browser before the move loads it through app.js.
+import * as Engine from "./engine/index.js";
+
+// web/build.py writes the version mark of the build here. The address this file was asked by carries the mark
+// of the page that asked (main.js?v=...). When the two differ, the browser shows a saved copy of an older page
+// with this newer file. The page is then loaded again, once for each build. If it is still the older copy, the
+// Logic test starts anyway; if it cannot, the small script at the end of index.html says so.
+const BUILD = "dev";
+{
+  const asked = new URL(import.meta.url).searchParams.get("v");
+  let again = false;
+  try {
+    if (asked && asked !== BUILD && sessionStorage.getItem("logicTestBuild") !== BUILD) { sessionStorage.setItem("logicTestBuild", BUILD); again = true; }
+  } catch (e) { /* no session storage: start with the page as it is */ }
+  if (again) { window.logicTestReloading = true; location.reload(); throw new Error("The page is older than its files. It is loaded again."); }
+}
+const $ = (id) => document.getElementById(id);
+const STEPS = ["Logic and signals", "Substation file", "Generate"];
+const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null,
+  // where each address came from ("manual" or "codesys"), and where the logic came from ("drawn" or "plcopen file")
+  src: { in: ["manual", "manual"], out: "manual", cmd: "manual" }, origin: "drawn", logicFile: null };
+
+// ---------------------------------------------------------------- frame
+function show(i) {
+  S.step = i;
+  for (let k = 0; k < 3; k++) $("p" + k).hidden = k !== i;
+  $("nav").innerHTML = STEPS.map((name, k) =>
+    `<div class="step ${k === i ? "on" : k < i ? "done" : ""}" data-k="${k}"><span class="n">${k < i ? "✓" : k + 1}</span>${name}</div>`).join("");
+  say();
+  if (i === 0) draw();
+  if (i === 1) checkSignals();
+  if (i === 2) { $("res").hidden = !S.plan; sizes(); }
+}
+function say(text, kind) {
+  const m = $("m" + S.step);
+  m.textContent = text || m.dataset.hint;
+  m.className = "msg" + (text ? " " + (kind || "bad") : "");
+}
+function setMode(dark) {
+  document.documentElement.dataset.mode = dark ? "dark" : "light";
+  $("owl").src = dark ? "assets/owl.png" : "assets/owl_light.png";
+  try { localStorage.setItem("itg-mode", dark ? "dark" : "light"); } catch (e) { /* not stored */ }
+  draw();
+}
+
+// ---------------------------------------------------------------- files
+// Reads an XML file as text, in the encoding the file itself declares.
+async function xmlText(file) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let enc = "utf-8";
+  if (bytes[0] === 0xFF && bytes[1] === 0xFE) enc = "utf-16le";
+  else if (bytes[0] === 0xFE && bytes[1] === 0xFF) enc = "utf-16be";
+  else { const m = /encoding=["']([\w.-]+)["']/.exec(new TextDecoder("latin1").decode(bytes.subarray(0, 200))); if (m) enc = m[1]; }
+  try { return new TextDecoder(enc).decode(bytes); } catch (e) { return new TextDecoder().decode(bytes); }
+}
+// Runs a step of the logic. Returns {ok: result}, or {problem: text for the user}, or {error: text}.
+function call(fn) {
+  try { return { ok: fn() }; } catch (e) { return e instanceof Engine.PlanError || (e && e.name === "PlanError") ? { problem: e.message } : { error: e.message }; }
+}
+
+// ---------------------------------------------------------------- 1 logic and signals
+// The diagram is a small editor. E holds it: gates, wires, what is selected and the view (pan and zoom).
+const GATES = { AND: "and", OR: "or", XOR: "^", NAND: "and", NOR: "or", XNOR: "^", NOT: "" };
+const NEGATED = { NAND: 1, NOR: 1, XNOR: 1, NOT: 1 };
+const TX = 16, TW = 262, TH = 52, PITCH = 60, Y0 = 134, BW = 86, GMIN = TX + TW + 30;
+const E = { gates: {}, wires: [], out: null, sel: null, seq: 0, typed: false, valid: false, drag: null, panMode: false, space: false, v: { x: 0, y: 0, k: 1 }, fitted: false };
+const inId = (i) => "in" + i;
+const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+async function loadPlc(file) {
+  const text = await xmlText(file), r = call(() => Engine.readPlc(Engine.parse(text)));
+  if (!r.ok) { status("plcSt", "✕ not readable", true); return say(r.problem || "This file is not a PLCopen XML export."); }
+  const plc = r.ok;
+  if (plc.unsupported.length) {
+    status("plcSt", "✕ block not supported", true);
+    return say("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR and XOR.");
+  }
+  setTyped(false);
+  S.n = plc.inputs.length; $("nSel").value = S.n;
+  S.addr = plc.inputs.map((d) => d.address); S.out = plc.output.address; S.plan = null;
+  S.src.in = plc.inputs.map((d) => d.source || "manual"); S.src.out = plc.output.source || "manual";
+  status("plcSt", `✓ ${file.name}`);
+  fromGraph(plc);
+  $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
+  say("Logic read from the file. You can change it in the diagram, then choose Validate.", "ok"); fit();
+}
+// turns the graph read from the file into editor gates and wires, with a first layout
+function fromGraph(plc) {
+  const g = plc.graph, names = plc.inputs.map((d) => d.name), idOf = {}, depth = {}, y = {};
+  E.gates = {}; E.wires = []; E.out = null; E.sel = null; E.seq = 0;
+  for (const [k, nm] of Object.entries(g.in_ids)) { idOf[k] = inId(Math.max(0, names.indexOf(nm))); y[k] = inY(Math.max(0, names.indexOf(nm))); }
+  const dep = (k) => (k in g.in_ids) ? 0 : (depth[k] ??= 1 + Math.max(0, ...g.block_inputs[k].map(([r]) => dep(r))));
+  Object.keys(g.blocks).forEach(dep);
+  const maxd = Math.max(0, ...Object.values(depth)), colw = 150;
+  const mean = (b) => g.block_inputs[b].reduce((a, [r]) => a + y[r], 0) / Math.max(g.block_inputs[b].length, 1);
+  for (let d = 1; d <= maxd; d++) {
+    let last = -1e9;
+    for (const b of Object.keys(g.blocks).filter((k) => depth[k] === d).sort((p, q) => mean(p) - mean(q))) {
+      const h = Math.max(46, 18 * g.block_inputs[b].length + 14), yy = Math.max(mean(b), last + h / 2 + 10, 100 + h / 2);
+      last = yy + h / 2; y[b] = yy;
+      idOf[b] = addGate(g.blocks[b].toUpperCase(), TX + TW + 96 + (d - 1) * colw, yy);
+    }
+  }
+  for (const b of Object.keys(g.blocks)) {
+    for (const [r, neg] of g.block_inputs[b]) {
+      if (neg) { const n = addGate("NOT", E.gates[idOf[b]].x - 66, y[r]); E.wires.push({ from: idOf[r], to: n }, { from: n, to: idOf[b] }); }
+      else E.wires.push({ from: idOf[r], to: idOf[b] });
+    }
+  }
+  E.wires.push({ from: idOf[g.out_src], to: "out" });
+}
+function addGate(type, x, y) {
+  const id = "g" + (++E.seq), n = Object.values(E.gates).filter((q) => q.type === type).length + 1;
+  E.gates[id] = { type, x, y, name: type + n, w: type === "NOT" ? 50 : BW };
+  return id;
+}
+function setTyped(on) {
+  E.typed = on;
+  $("formula").readOnly = !on;
+  $("manual").textContent = on ? "Use the diagram" : "Type the formula";
+  for (const id of ["chips", "chipLab", "del", "clear", "val"]) $(id).style.visibility = on ? "hidden" : "";
+}
+function setN(n) {
+  S.n = n; S.plan = null;
+  S.addr = Array.from({ length: n }, (_, i) => S.addr[i] || "");
+  S.src.in = Array.from({ length: n }, (_, i) => S.src.in[i] || "manual");
+  E.wires = E.wires.filter((w) => !(w.from.startsWith("in") && +w.from.slice(2) >= n));
+  changed();
+  if (E.typed) $("formula").value = Array.from({ length: n }, (_, i) => "Input" + (i + 1)).join(" or ");
+}
+function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; if (!E.typed) $("formula").value = ""; draw(); }
+function logicOk() {
+  if (!E.typed && !E.valid && !validate()) return false;
+  const problem = Engine.checkFormula($("formula").value, S.n);
+  if (problem) { say(problem); return false; }
+  return true;
+}
+function status(id, text, bad) { $(id).textContent = text; $(id).className = "st" + (bad ? " bad" : ""); }
+
+// ---------------------------------------------------------------- checking the diagram
+function sources(id) { return E.wires.filter((w) => w.to === id).map((w) => w.from).sort((a, b) => pos(a).y - pos(b).y); }
+function reaches(from, target, seen = new Set()) {
+  if (from === target) return true;
+  if (seen.has(from)) return false;
+  seen.add(from);
+  return E.wires.some((w) => w.from === from && reaches(w.to, target, seen));
+}
+function expr(id) {
+  if (id.startsWith("in")) return "Input" + (+id.slice(2) + 1);
+  const g = E.gates[id], parts = sources(id).map(expr);
+  if (g.type === "NOT") return `(not ${parts[0]})`;
+  const core = parts.join(` ${GATES[g.type]} `);
+  return NEGATED[g.type] ? `(not (${core}))` : `(${core})`;
+}
+function validate() {
+  const bad = [];
+  for (let i = 0; i < S.n; i++) if (!E.wires.some((w) => w.from === inId(i))) bad.push(`Input${i + 1} is not connected to a gate or to Output1.`);
+  for (const [id, g] of Object.entries(E.gates)) {
+    const k = sources(id).length;
+    if (g.type === "NOT" ? k !== 1 : k < 2) bad.push(g.type === "NOT" ? `${g.name} needs one input.` : `${g.name} needs at least two inputs.`);
+    if (!E.wires.some((w) => w.from === id)) bad.push(`${g.name} is not connected to another gate or to Output1.`);
+    else if (!reaches(id, "out")) bad.push(`${g.name} does not lead to Output1.`);
+  }
+  const outs = E.wires.filter((w) => w.to === "out");
+  if (outs.length !== 1) bad.push("Connect one gate or one input to Output1.");
+  for (let i = 0; i < S.n && !bad.length; i++) if (!reaches(inId(i), "out")) bad.push(`Input${i + 1} does not lead to Output1.`);
+  if (bad.length) { E.valid = false; $("formula").value = ""; say(bad.slice(0, 3).join(" ") + (bad.length > 3 ? ` And ${bad.length - 3} more.` : "")); return false; }
+  $("formula").value = expr(outs[0].from); E.valid = true;
+  const n = Object.keys(E.gates).length;
+  say(`The logic is valid: ${S.n} input${S.n !== 1 ? "s" : ""}, ${n} gate${n !== 1 ? "s" : ""}. The formula is updated.`, "ok");
+  return true;
+}
+
+// ---------------------------------------------------------------- drawing the diagram
+function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
+function inY(i) { return Y0 + PITCH * i; }
+// Output1 places itself to the right of the gates until the user moves it; then it stays where it was put.
+function outX() { return E.out ? E.out.x : Math.max(TX + TW + 380, ...Object.values(E.gates).map((g) => g.x + g.w + 70)); }
+function outY() { return E.out ? E.out.y : Math.max(170, (inY(0) + inY(S.n - 1)) / 2); }
+function world() { return { w: Math.max(outX() + TW, TX + TW + 380, ...Object.values(E.gates).map((g) => g.x + g.w + 40)) + 16, h: Math.max(inY(S.n - 1) + 46, outY() + 46, ...Object.values(E.gates).map((g) => g.y + 60)) }; }
+function gateH(id) { return E.gates[id].type === "NOT" ? 30 : Math.max(46, 18 * sources(id).length + 14); }
+function pos(id) {                      // where a wire leaves this node
+  if (id.startsWith("in")) return { x: TX + TW, y: inY(+id.slice(2)) };
+  const g = E.gates[id]; return { x: g.x + g.w, y: g.y };
+}
+function tile(sig, x, y, name, role, col, value, off) {
+  const gate = css("--gate"), strong = css("--strong"), text = css("--text"), line = css("--line");
+  return `<g${sig === "out" ? ' data-node="out" class="outtile"' : ""}><rect x="${x}" y="${y - TH / 2}" width="${TW}" height="${TH}" rx="8" fill="${gate}" stroke="${line}"/>
+<rect x="${x}" y="${y - TH / 2}" width="6" height="${TH}" rx="3" fill="${col}"/>
+<text x="${x + 16}" y="${y - 11}" font-size="12" font-weight="700" fill="${strong}">${name}</text><text x="${x + TW - 10}" y="${y - 11}" text-anchor="end" font-size="11" fill="${text}">${role}</text>
+<foreignObject x="${x + 14}" y="${y - 5}" width="${TW - 24}" height="26"><input xmlns="http://www.w3.org/1999/xhtml" class="ti" data-sig="${sig}" value="${esc(value)}" spellcheck="false" placeholder="${off ? "not used" : "type the IEC 61850 address"}"${off ? " disabled" : ""}></foreignObject></g>`;
+}
+function draw() {
+  const box = $("draw"); if (!box || !box.clientWidth) return;
+  if (!E.fitted) { E.fitted = true; return fit(); }
+  const cw = box.clientWidth, ch = box.clientHeight, v = E.v, wd = world(), X = outX(), Y = outY();
+  const line = css("--accent"), strong = css("--strong"), text = css("--text"), gate = css("--gate"), field = css("--field"), sel = "#F97316";
+  const act = document.activeElement, keep = act && act.dataset && act.dataset.sig ? { sig: act.dataset.sig, a: act.selectionStart, b: act.selectionEnd } : null;
+  let s = `<defs><marker id="ah" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="${line}"/></marker><marker id="ahs" markerWidth="9" markerHeight="8" refX="8" refY="4" orient="auto"><path d="M0,0 L9,4 L0,8 z" fill="${sel}"/></marker></defs>`;
+  // command lane
+  s += `<rect x="8" y="10" width="${wd.w - 16}" height="64" rx="10" fill="${css("--side")}"/><text x="24" y="38" font-size="12" font-weight="700" fill="${strong}">Command signal (optional)</text>
+<text x="24" y="56" font-size="11.5" fill="${text}">${S.type === 2 ? "Type the address in the Send1 tile. Leave it empty for no command." : "Not used for the single point signal type."}</text>`;
+  s += tile("cmd", wd.w - TW - 16, 42, "Send1", "Command", css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
+  s += `<circle cx="${TX + 6}" cy="92" r="5" fill="${css("--in")}"/><text x="${TX + 18}" y="96" font-size="12" font-weight="700" fill="${strong}">Control signals</text><text x="${TX + 118}" y="96" font-size="11.5" fill="${text}">the tool changes these</text>`;
+  s += `<circle cx="${X + 6}" cy="${Y - 44}" r="5" fill="#10B981"/><text x="${X + 18}" y="${Y - 40}" font-size="12" font-weight="700" fill="${strong}">Assess signal</text><text x="${X + 106}" y="${Y - 40}" font-size="11.5" fill="${text}">the tool checks this</text>`;
+  if (!E.typed) E.wires.forEach((w, i) => {
+    const a = pos(w.from); let bx, by;
+    if (w.to === "out") { bx = X; by = Y; }
+    else { const g = E.gates[w.to], src = sources(w.to), h = gateH(w.to), j = src.indexOf(w.from); bx = g.x; by = g.y - h / 2 + (j + 1) * h / (src.length + 1); }
+    const lane = w.to === "out" ? 0 : sources(w.to).indexOf(w.from), k = w.to === "out" ? 1 : sources(w.to).length;
+    const mx = Math.max(a.x + 14, bx - 16 - 9 * (k - Math.abs(2 * lane - (k - 1))) / 2), on = E.sel === "w" + i;
+    const d = bx - a.x >= 28 ? `M${a.x},${a.y} H${mx} V${by} H${bx}` : `M${a.x},${a.y} h14 V${(a.y + by) / 2 + 30} H${bx - 14} V${by} H${bx}`;
+    s += `<path d="${d}" fill="none" stroke="${on ? sel : line}" stroke-width="${on ? 3 : 2}" stroke-linejoin="round" marker-end="url(#${on ? "ahs" : "ah"})"/><path class="hit" data-wire="${i}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`;
+  });
+  const port = (id, x, y) => E.typed ? "" : `<circle class="port" data-port="${id}" cx="${x}" cy="${y}" r="6.5" fill="${field}" stroke="${line}" stroke-width="2"/>`;
+  for (let i = 0; i < S.n; i++) s += tile(inId(i), TX, inY(i), "Input" + (i + 1), "Control", css("--in"), S.addr[i] || "") + port(inId(i), TX + TW, inY(i));
+  s += tile("out", X, Y, "Output1", "Assess", "#10B981", S.out);
+  if (E.typed) s += `<text x="${(TX + TW + X) / 2}" y="${Y}" text-anchor="middle" font-size="13" fill="${text}">The formula is typed by hand. To draw it, choose "Use the diagram".</text>`;
+  else for (const [id, g] of Object.entries(E.gates)) {
+    const h = gateH(id), base = g.type.replace(/^N(?=AND|OR)/, "").replace("XNOR", "XOR");
+    const col = E.sel === id ? sel : css({ AND: "--and", OR: "--or", XOR: "--xor", NOT: "--strong" }[base] || "--strong");
+    s += `<g class="gate" data-node="${id}"><rect x="${g.x}" y="${g.y - h / 2}" width="${g.w}" height="${h}" rx="8" fill="${gate}" stroke="${col}" stroke-width="${E.sel === id ? 3 : 2}"/><text x="${g.x + g.w / 2}" y="${g.y + 4}" text-anchor="middle" font-size="${g.type === "NOT" ? 11 : 13}" font-weight="700" fill="${strong}">${g.name}</text></g>` + port(id, g.x + g.w, g.y);
+  }
+  if (E.drag && E.drag.wire) s += `<path d="M${E.drag.x0},${E.drag.y0} L${E.drag.x},${E.drag.y}" stroke="${sel}" stroke-width="2" fill="none" pointer-events="none"/>`;
+  box.innerHTML = `<svg id="svg" class="${E.drag && E.drag.pan ? "panning" : ""}" viewBox="${v.x} ${v.y} ${cw / v.k} ${ch / v.k}" font-family="Inter, Segoe UI, sans-serif">${s}</svg>`;
+  $("zl").textContent = Math.round(v.k * 100) + "%";
+  if (keep) { const el = box.querySelector(`[data-sig="${keep.sig}"]`); if (el && !el.disabled) { el.focus(); try { el.setSelectionRange(keep.a, keep.b); } catch (e) { /* not a text field */ } } }
+}
+// ---------------------------------------------------------------- view: zoom, pan, fit
+function fit() {
+  const box = $("draw"); if (!box.clientWidth) return;
+  const wd = world(), k = Math.max(0.3, Math.min(1.25, (box.clientWidth - 16) / wd.w, (box.clientHeight - 16) / wd.h));
+  E.v = { k, x: (wd.w - box.clientWidth / k) / 2, y: (wd.h + 10 - box.clientHeight / k) / 2 };
+  E.fitted = true; draw();
+}
+function zoom(f, cx, cy) {                // cx, cy: the point of the diagram that stays in place
+  const v = E.v, k = Math.max(0.3, Math.min(2.5, v.k * f)), box = $("draw");
+  if (cx === undefined) { cx = v.x + box.clientWidth / v.k / 2; cy = v.y + box.clientHeight / v.k / 2; }
+  E.v = { k, x: cx - (cx - v.x) * v.k / k, y: cy - (cy - v.y) * v.k / k }; draw();
+}
+function pt(e) {
+  const svg = $("svg"), p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+  const q = p.matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: q.y };
+}
+function nodeAt(e) { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest("[data-node]") ? el.closest("[data-node]").dataset.node : null; }
+function connect(from, to) {
+  if (!to || from === to || to.startsWith("in")) return;
+  if (E.wires.some((w) => w.from === from && w.to === to)) return;
+  if (to !== "out" && reaches(to, from)) return say("That connection would make a loop.");
+  if (to === "out") E.wires = E.wires.filter((w) => w.to !== "out");
+  if (to !== "out" && E.gates[to].type === "NOT") E.wires = E.wires.filter((w) => w.to !== to);
+  E.wires.push({ from, to }); say(); changed();
+}
+function removeSelected() {
+  if (!E.sel) return say("Click a line or a gate first.");
+  if (E.sel[0] === "w") E.wires.splice(+E.sel.slice(1), 1);
+  else { E.wires = E.wires.filter((w) => w.from !== E.sel && w.to !== E.sel); delete E.gates[E.sel]; }
+  E.sel = null; say(); changed();
+}
+function setSignal(sig, value) {
+  if (sig === "out") { S.out = value; S.src.out = "manual"; } else if (sig === "cmd") { S.cmd = value; S.src.cmd = "manual"; }
+  else { S.addr[+sig.slice(2)] = value; S.src.in[+sig.slice(2)] = "manual"; }
+  S.plan = null;
+}
+function wireEditor() {
+  const box = $("draw");
+  box.addEventListener("input", (e) => { if (e.target.dataset.sig) setSignal(e.target.dataset.sig, e.target.value); });
+  box.addEventListener("pointerdown", (e) => {
+    const t = e.target; if (!$("svg") || t.tagName === "INPUT") return;
+    if (document.activeElement && document.activeElement.tagName === "INPUT") document.activeElement.blur();
+    const pan = () => { E.drag = { pan: true, sx: e.clientX, sy: e.clientY, vx: E.v.x, vy: E.v.y }; };
+    if (e.button === 1 || E.panMode || E.space) pan();
+    else if (e.button !== 0) return;
+    else if (t.dataset.port !== undefined) { const a = pos(t.dataset.port); E.drag = { wire: t.dataset.port, x0: a.x, y0: a.y, ...pt(e) }; }
+    else if (t.dataset.wire !== undefined) { E.sel = "w" + t.dataset.wire; }
+    else if (t.closest(".outtile")) { const p = pt(e); E.drag = { out: true, dx: p.x - outX(), dy: p.y - outY() }; }
+    else if (t.closest(".gate")) { const id = t.closest(".gate").dataset.node, p = pt(e), g = E.gates[id]; E.sel = id; E.drag = { move: id, dx: p.x - g.x, dy: p.y - g.y }; }
+    else { E.sel = null; pan(); }
+    e.preventDefault(); draw();
+  });
+  window.addEventListener("pointermove", (e) => {
+    const d = E.drag; if (!d || !$("svg")) return;
+    if (d.chip) {                                    // a gate dragged in from the list
+      const r = box.getBoundingClientRect();
+      if (e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom) { const p = pt(e), id = addGate(d.chip, p.x - 43, p.y); E.sel = id; E.drag = { move: id, dx: E.gates[id].w / 2, dy: 0 }; changed(); }
+      return;
+    }
+    if (d.pan) { E.v.x = d.vx - (e.clientX - d.sx) / E.v.k; E.v.y = d.vy - (e.clientY - d.sy) / E.v.k; return draw(); }
+    const p = pt(e);
+    if (d.wire) { d.x = p.x; d.y = p.y; }
+    else if (d.out) E.out = { x: Math.max(GMIN, p.x - d.dx), y: Math.max(126, p.y - d.dy) };
+    else if (d.move) { const g = E.gates[d.move]; g.x = Math.max(GMIN, p.x - d.dx); g.y = Math.max(100, p.y - d.dy); }
+    draw();
+  });
+  window.addEventListener("pointerup", (e) => {
+    const d = E.drag; E.drag = null; if (!d) return;
+    if (d.chip) { const k = Object.keys(E.gates).length; E.sel = addGate(d.chip, GMIN + 60 + (k % 3) * 110, 130 + (k % 5) * 56); changed(); }
+    else if (d.wire) connect(d.wire, nodeAt(e));
+    draw();
+  });
+  box.addEventListener("wheel", (e) => { if (!$("svg")) return; e.preventDefault(); const p = pt(e); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, p.x, p.y); }, { passive: false });
+  box.addEventListener("auxclick", (e) => e.preventDefault());
+  window.addEventListener("keydown", (e) => {
+    const typing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement.tagName) || $("pmain").hidden || !$("fb").hidden || !$("wn").hidden;
+    if ((e.key === "Delete" || e.key === "Backspace") && E.sel && !typing) { e.preventDefault(); removeSelected(); }
+    if (e.key === " " && !typing && S.step === 0) { E.space = true; e.preventDefault(); }
+  });
+  window.addEventListener("keyup", (e) => { if (e.key === " ") E.space = false; });
+  window.addEventListener("resize", () => { if (S.step === 0) draw(); });
+  $("chips").innerHTML = Object.keys(GATES).map((g) => `<span class="chip" data-g="${g}">${g}</span>`).join("");
+  $("chips").addEventListener("pointerdown", (e) => { if (e.target.dataset.g) { E.drag = { chip: e.target.dataset.g }; e.preventDefault(); } });
+  $("del").onclick = removeSelected; $("val").onclick = validate;
+  $("clear").onclick = () => { E.gates = {}; E.wires = []; E.out = null; E.sel = null; E.seq = 0; say(); changed(); };
+  $("zi").onclick = () => zoom(1.2); $("zo").onclick = () => zoom(1 / 1.2); $("zf").onclick = fit;
+  $("zp").onclick = () => { E.panMode = !E.panMode; $("zp").classList.toggle("a", E.panMode); };
+}
+function setType(t) {
+  S.type = t; S.plan = null;
+  document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("a", +b.dataset.t === t));
+  draw();
+}
+function signals() {
+  return { inputs: S.addr.slice(0, S.n).map((a) => a.trim()), assess: S.out.trim(), command: S.type === 2 && S.cmd.trim() ? S.cmd.trim() : null };
+}
+// The same signals in the form of the engine's signal model, each with the source of its address.
+function planSignals() {
+  const g = signals();
+  return {
+    control: g.inputs.map((address, i) => Engine.makeSignal({ role: "control", variable: "Input" + (i + 1), address, source: S.src.in[i] })),
+    assess: Engine.makeSignal({ role: "assess", variable: "Output1", address: g.assess, source: S.src.out }),
+    command: g.command ? Engine.makeSignal({ role: "command", variable: "Send1", address: g.command, source: S.src.cmd }) : null,
+  };
+}
+function goSignal(sig) {
+  show(0); fit();
+  const el = $("draw").querySelector(`[data-sig="${sig}"]`); if (el) { el.focus(); el.select(); }
+}
+
+// ---------------------------------------------------------------- 2 substation file: every signal is checked
+async function loadScd(file) {
+  const text = await xmlText(file), r = call(() => Engine.parse(text));
+  S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; checkSignals();
+}
+function checkSignals() {
+  const g = signals(), list = g.inputs.map((a, i) => ["Input" + (i + 1), a]).concat([["Output1", g.assess]], g.command ? [["Send1", g.command]] : []);
+  S.scdOk = false; S.parent = null;
+  const r = S.hasScd && !S.scd ? {} : call(() => Engine.checkSignals(S.scd, list));
+  if (!r.ok) { status("scdSt", "✕ not readable", true); $("chk").innerHTML = ""; $("chkCnt").textContent = ""; $("chkText").textContent = ""; say("This file is not a readable SCD file."); return false; }
+  if (S.hasScd) S.parent = Engine.findDevice(Engine.readScd(S.scd).ieds, g.assess);
+  const bad = r.ok.filter((x) => !x.ok).length, col = (n) => (n === "Output1" ? "#10B981" : n === "Send1" ? css("--cmd") : css("--in"));
+  const sigOf = (n) => (n === "Output1" ? "out" : n === "Send1" ? "cmd" : "in" + (+n.slice(5) - 1));
+  $("chk").innerHTML = r.ok.map((x) => `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
+<span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(x.problem)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sigOf(x.name)}">Go to the signal</button>`}</div>`).join("");
+  $("chkCnt").textContent = bad ? `${bad} problem${bad !== 1 ? "s" : ""}` : (S.hasScd ? "No problems" : "");
+  $("chkCnt").className = "cnt" + (bad ? " bad" : "");
+  $("chkText").textContent = !S.hasScd ? "Load the SCD file. Until then, only the form of the addresses is checked."
+    : bad ? `${r.ok.length - bad} of ${r.ok.length} signals are correct. Correct the problems before you generate the plan.` : `All ${r.ok.length} signals are in the SCD file.`;
+  $("dut").textContent = !S.hasScd ? "Shown after you load the SCD file" : S.parent ? `✓ ${S.parent}, found from the Output1 address` : "✕ No device in the SCD file matches the Output1 address";
+  status("scdSt", S.hasScd ? "✓ file read" : "");
+  S.scdOk = S.hasScd && !bad && !!S.parent;
+  if (S.step === 1) say();
+  return S.scdOk;
+}
+function nextScd() {
+  if (!S.hasScd) return say("Load the SCD file first.");
+  if (!checkSignals()) return say(S.parent ? "Correct the problems in the list first." : "No device in the SCD file matches the Output1 address.");
+  show(2);
+}
+
+// ---------------------------------------------------------------- 3 generate
+function generate() {
+  if (!logicOk()) { const m = $("m2").textContent; show(0); return say(m); }
+  if (!checkSignals()) { show(1); return say(S.hasScd ? "Correct the problems in the list first." : "Load the SCD file first."); }
+  const name = $("name").value.trim();
+  if (!name || /[\\/:*?"<>|]/.test(name)) return say('Give the test plan a name without these characters: \\ / : * ? " < > |');
+  const g = signals();
+  // the neutral test plan first, then the file for the test set
+  const r = call(() => Engine.exportStationScout(Engine.makeTestPlan({ name, formula: $("formula").value, signals: planSignals(),
+    testType: S.type, method: S.smart, origin: S.origin, reference: S.logicFile }, S.scd)));
+  if (!r.ok) return say(r.problem || ("The test plan could not be made: " + r.error));
+  const { text, steps, problems } = r.ok, valid = problems.length === 0;
+  // on Windows, write Windows line ends, as the earlier Windows tool did
+  S.plan = { name: name + ".json", text: /Win/.test(navigator.platform) ? text.replace(/\n/g, "\r\n") : text };
+  $("s0").textContent = steps; $("s1").textContent = S.n; $("s2").textContent = valid ? "✓" : "✕";
+  $("s2").style.color = valid ? css("--good") : css("--warn");
+  $("resName").textContent = S.plan.name;
+  $("log").textContent = [`Read ${g.inputs.length + 1 + (g.command ? 1 : 0)} signal addresses`, `Device under test: ${S.parent}`, "All signal addresses found in the SCD file",
+    S.smart ? `Smart reduction (MC/DC): ${steps - 1} combinations that show each input changes the answer, and 1 starting step` : `Built ${2 ** S.n} input combinations and 1 starting step`, `Made ${S.plan.name}` + (valid ? " and checked its format" : "")].join("\n");
+  $("res").hidden = false; say("Test plan ready. The download has started.", "ok"); download();
+}
+function download() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([S.plan.text], { type: "application/json" }));
+  a.download = S.plan.name; document.body.appendChild(a); a.click(); a.remove();
+}
+async function example() {
+  const get = async (p, n) => new File([await (await fetch(p)).blob()], n);
+  S.cmd = "AA1D1Q01Q1QB1/CSWI1.Pos"; S.src.cmd = "manual";
+  await loadPlc(await get("examples/interlocking_FBD_61131-3.xml", "interlocking_FBD_61131-3.xml"));
+  await loadScd(await get("examples/20240610_NUCBX1.scd", "20240610_NUCBX1.scd"));
+  say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
+}
+
+// ---------------------------------------------------------------- 3 how many steps (smart reduction, MC/DC)
+function smartInfo() {
+  // the steps come from the neutral test plan, so the table shows what the file will hold
+  const r = call(() => Engine.buildTestPlan({ name: "", formula: $("formula").value, signals: planSignals(), testType: S.type, method: true }));
+  if (!r.ok) return { error: r.problem || r.error };
+  return { steps: r.ok.steps, sw: S.type === 2 };
+}
+function sizes() {
+  $("cAll").textContent = `${2 ** S.n + 1} steps`;
+  const info = smartInfo();
+  $("oSmart").classList.toggle("off", !!info.error);
+  $("szSmart").disabled = !!info.error;
+  $("cSmart").textContent = info.error ? "not available" : `${info.steps.length} steps`;
+  $("dSmart").textContent = info.error || "Every input is shown to change the answer on its own, with all other inputs held the same.";
+  if (info.error && S.smart) S.smart = false;
+  $("szAll").checked = !S.smart; $("szSmart").checked = S.smart;
+  $("oAll").classList.toggle("on", !S.smart); $("oSmart").classList.toggle("on", S.smart);
+  $("prev").hidden = !S.smart;
+  if (S.smart) preview(info);
+}
+function preview({ steps, sw }) {
+  const n = S.n, g = signals(), cmd = sw && g.command, start = steps[0], rows = steps.slice(1);
+  const sent = { executed: "goes through", blocked: "blocked", none: "none" };
+  const cell = (v, ring) => `<td><span class="${sw ? (v ? "po" : "pc") : v ? "pc" : "po"}${ring ? " pf" : ""}">${sw ? (v ? "open" : "closed") : String(v)}</span></td>`;
+  const res = (v) => `<td class="${v ? "rg" : "rb"}">${sw ? (v ? "Released" : "Not released") : String(v)}</td>`;
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const head = (label, addr) => {
+    const a = (addr || "").trim(), cut = a.indexOf("/");
+    const shown = !a ? "no address" : cut > 0 ? esc(a.slice(0, cut + 1)) + "<br>" + esc(a.slice(cut + 1)) : esc(a);
+    return `<th title="${esc(a || "no address")}">${label}<span class="pa">${shown}</span></th>`;
+  };
+  let h = "<tr><th>Step</th>" + Array.from({ length: n }, (_, i) => head(`Input${i + 1}`, g.inputs[i])).join("") + head("Expected", g.assess) +
+    (cmd ? head("Command", g.command) : "") + "<th>Versus</th></tr>";
+  h += "<tr><td>1</td>" + start.inputs.map((v) => cell(v)).join("") + res(start.expected) + (cmd ? `<td>${sent[start.command]}</td>` : "") + "<td></td></tr>";
+  rows.forEach((x, j) => {
+    const ring = new Set(x.proves.map(([i]) => i));
+    const why = x.proves.map(([, other]) => `step ${other + 1}`).join(", ");
+    h += `<tr><td>${j + 2}</td>` + x.inputs.map((v, i) => cell(v, ring.has(i))).join("") + res(x.expected) +
+      (cmd ? `<td>${sent[x.command]}</td>` : "") + `<td>${why}</td></tr>`;
+  });
+  $("pt").innerHTML = h;
+}
+function pick(smart) { if (smart && $("szSmart").disabled) return; if (S.smart !== smart) { S.smart = smart; S.plan = null; $("res").hidden = true; } sizes(); }
+$("oAll").onclick = (e) => { e.preventDefault(); pick(false); };
+$("oSmart").onclick = (e) => { e.preventDefault(); pick(true); };
+
+// ---------------------------------------------------------------- what's new
+function whatsNew(open) { $("wn").hidden = !open; if (open) $("wnX").focus(); }
+$("wnBtn").onclick = (e) => { e.preventDefault(); whatsNew(true); };
+$("wnX").onclick = () => whatsNew(false);
+$("wn").onclick = (e) => { if (e.target === $("wn")) whatsNew(false); };
+$("wnGo").onclick = (e) => { e.preventDefault(); whatsNew(false); show(2); };
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wn").hidden) whatsNew(false); });
+
+// ---------------------------------------------------------------- wiring
+$("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
+$("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
+$("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
+$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
+$("formula").oninput = () => { S.plan = null; };
+$("nSel").onchange = (e) => setN(+e.target.value);
+$("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; $("gen").onclick = generate;
+$("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
+$("dl").onclick = download; $("ex").onclick = example;
+$("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
+$("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); };
+document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));
+$("mode").onchange = (e) => setMode(e.target.checked);
+let saved = "dark"; try { saved = localStorage.getItem("itg-mode") || "dark"; } catch (e) { /* default */ }
+$("mode").checked = saved !== "light"; wireEditor(); show(0); setMode(saved !== "light");
+window.draw = draw;            // the Signal test page redraws the diagram when its tab is left
+// The Logic test has started. index.html, app.js and engine.js look for this mark and show a message without it.
+window.logicTestStarted = true;
+{ const n = document.getElementById("staleNote"); if (n) n.remove(); }

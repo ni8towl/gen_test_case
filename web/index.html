@@ -164,11 +164,23 @@
   <div class="dfoot"><a data-video="playlist" href="https://www.youtube.com/playlist?list=PLLFEwzBpo63Y" target="_blank" rel="noopener">All videos</a><span>Full history and code on GitHub</span><a href="https://github.com/ni8towl/gen_test_case/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Release notes &rarr;</a></div>
 </div></div>
 <script src="videos.js"></script>
-<script type="module" src="app.js"></script>
+<script type="module" src="main.js"></script>
 <script defer src="verify/core.js"></script>
 <script defer src="verify/sources/testset_stationscout.js"></script>
 <script defer src="verify/sources/hmi_zenon.js"></script>
 <script defer src="verify/page.js"></script>
 <script defer src="feedback.js"></script>
+<script>
+// When the page has loaded, the Logic test must have started (main.js sets window.logicTestStarted).
+// If it has not, a file is missing or the browser mixed this page with files of another build: say so.
+window.addEventListener("load", function () {
+  if (window.logicTestStarted || window.logicTestReloading || document.getElementById("staleNote")) return;
+  var n = document.createElement("div");
+  n.id = "staleNote"; n.setAttribute("role", "alert");
+  n.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:1000;background:#7F1D1D;color:#fff;padding:12px 16px;font:600 14px/1.4 Segoe UI,Arial,sans-serif;text-align:center";
+  n.textContent = "The Logic test could not start. Reload the page. If this message stays, press Ctrl+F5.";
+  document.body.appendChild(n);
+});
+</script>
 </body>
 </html>
