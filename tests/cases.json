@@ -8,7 +8,8 @@
   ],
   "assess": "AA1D1Q01Q1QB1/CILO1.EnaCls",
   "command": "AA1D1Q01Q1QB1/CSWI1.Pos",
-  "test_type": 2
+  "test_type": 2,
+  "error": "The output is false for every combination. A switchgear test needs one combination that lets the command go through."
  },
  {
   "name": "always_true_spc",

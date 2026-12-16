@@ -20,8 +20,7 @@
 //     expected  the value the assess signal must have (true or false)
 //     command   switchgear only, otherwise null: what must happen to a command sent in this step.
 //               It is filled in also when the plan has no command signal.
-//               "executed"  the command goes through: the first step whose expected value is true.
-//                           A logic that is never true has no such step.
+//               "executed"  the command goes through: the first step whose expected value is true
 //               "blocked"   the command is refused: the first step whose expected value is false
 //               "none"      no command is sent in this step
 //     proves    smart reduction only, otherwise []: [input index, step index] pairs. Compared with that other step,
@@ -87,6 +86,7 @@ function planSignal(signal, role, variable) {
 }
 
 const ALL_TRUE = "The output is true for every combination. A switchgear test needs one combination that blocks the command.";
+const ALL_FALSE = "The output is false for every combination. A switchgear test needs one combination that lets the command go through.";
 
 /**
  * Builds the neutral test plan. Throws a PlanError with a message for the user when the plan cannot be made.
@@ -136,8 +136,9 @@ export function buildTestPlan({ name, formula, signals, testType, method, device
   if (switchgear) {
     const results = steps.map((s) => s.expected);
     if (!results.includes(false)) throw new PlanError(ALL_TRUE);
+    if (!results.includes(true)) throw new PlanError(ALL_FALSE);
     steps.forEach((s) => { s.command = "none"; });
-    if (results.includes(true)) steps[results.indexOf(true)].command = "executed";
+    steps[results.indexOf(true)].command = "executed";
     steps[results.indexOf(false)].command = "blocked";
   }
   return {

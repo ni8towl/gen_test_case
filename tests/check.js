@@ -1,7 +1,8 @@
 // Checks the engine (the ES modules in the folder engine).
-//   1. It still gives the reference test plans, byte for byte. The plans in tests/expected were made by the earlier,
+//   1. It still gives the reference test plans, byte for byte. A case with "error" in tests/cases.json must be refused
+//      with that message, and has no plan in tests/expected. The plans in tests/expected were made by the earlier,
 //      Excel based version of the tool; the three plans named example_smart_* and example_every_* were made by the engine of version 2.0.
-//      Eleven of the plans were made again when the first step began to follow the logic: the logic of these plans
+//      Ten of the plans were made again when the first step began to follow the logic: the logic of these plans
 //      blocks with all switches open, or is on with all inputs off.
 //   2. The neutral test plan, the StationScout export, the signal model, the logic source and the SCD reader.
 // The made-up files are in tests/fixtures.
@@ -24,7 +25,13 @@ const fails = (fn, Kind, text) => { try { fn(); } catch (e) { return e instanceo
   const scd = parse(read("examples", "20240610_NUCBX1.scd")), cases = JSON.parse(read("tests", "cases.json"));
 
   // ------------------------------------------------------------------ the reference test plans
+  const refused = (fn) => { try { fn(); } catch (e) { if (e instanceof Engine.PlanError) return e.message; throw e; } return null; };
   for (const c of cases) {
+    if (c.error) {
+      const message = refused(() => Engine.makePlan(c.formula, c.inputs, c.assess, c.command, c.test_type, scd, c.name));
+      report(c.name, message === c.error && !fs.existsSync(path.join(ROOT, "tests", "expected", c.name + ".json")), `inputs=${String(c.inputs.length).padStart(2)} refused  `);
+      continue;
+    }
     const r = Engine.makePlan(c.formula, c.inputs, c.assess, c.command, c.test_type, scd, c.name);
     report(c.name, r.text === expected(c.name) && r.problems.length === 0, `inputs=${String(c.inputs.length).padStart(2)} steps=${String(r.steps).padStart(5)}`);
   }
@@ -151,11 +158,27 @@ const fails = (fn, Kind, text) => { try { fn(); } catch (e) { return e instanceo
     proofsKept = proofsKept && proofs(p, n) && p.steps.every((s) => table.get(s.inputs.join()) === s.expected) && (t === 1 || twin(p).length === 0);
     if (p.steps.some((s) => s.proves.some(([, other]) => other === 0))) withStart++; } }
   check("start: proofs hold for random logic", proofsKept && withStart > 20 && plansBuilt === 600, `plans=${plansBuilt}, with a proof against the first step=${withStart}`);
-  // A switchgear logic that is never true: the first step is blocked and no step sends a command that goes through.
-  const never = build("Input1 and not Input1 and Input2", 2, 2, false);
-  check("start: switchgear logic that is never true", same(never.steps.map((s) => s.command), ["blocked", "none", "none", "none", "none"]) && never.steps.every((s) => s.expected === false)
-    && Engine.exportStationScout({ ...never, device: "D" }).problems.length === 0 && !Engine.exportStationScout(never).text.includes("CAR_POSITION_CHANGED")
-    && Engine.exportStationScout(never).text.includes("CAR_BLOCKED_BY_INTERLOCKING"));
+  // A switchgear logic that is never true is refused, as one that is never false is. Single point plans of both are made.
+  const NEVER_TRUE = "The output is false for every combination. A switchgear test needs one combination that lets the command go through.";
+  const ALWAYS_TRUE = "The output is true for every combination. A switchgear test needs one combination that blocks the command.";
+  const refusal = (formula, n, t, m) => refused(() => build(formula, n, t, m));
+  check("switchgear: never true is refused", refusal("Input1 and not Input1 and Input2", 2, 2, false) === NEVER_TRUE
+    && refusal("not (Input1 or not Input1)", 1, 2, false) === NEVER_TRUE && refusal("Input1 ^ Input1 and Input2 and Input3", 3, 2, false) === NEVER_TRUE
+    && refusal("Input1 or not Input1 or Input2", 2, 2, false) === ALWAYS_TRUE
+    && refusal("Input1 and not Input1 and Input2", 2, 1, false) === null && refusal("Input1 or not Input1 or Input2", 2, 1, false) === null);
+  // With smart reduction both are refused one check earlier: no input changes the answer. This is the same as before.
+  check("switchgear: never true, smart reduction and order", refusal("Input1 and not Input1 and Input2", 2, 2, true).startsWith("Input1 never changes the answer")
+    && refusal("Input1 or not Input1 or Input2", 2, 2, true).startsWith("Input1 never changes the answer")
+    && refused(() => Engine.makePlan("Input1 and not Input1", [exInputs[0]], exOut, COMMAND, 2, scd, "p")) === NEVER_TRUE
+    && refused(() => Engine.makePlan("Input1 and not Input1", ["NOWHERE/X.Y"], exOut, COMMAND, 2, scd, "p")) === "Not in the SCD file: NOWHERE/X.Y");
+  // Any switchgear plan that is made has exactly one step whose command goes through and one that is blocked.
+  let bothOnce = true, sgPlans = 0;
+  for (const c of cases) for (const m of [false, true]) {
+    let p; try { p = build(c.formula, c.inputs.length, 2, m); } catch (e) { if (e instanceof Engine.PlanError) continue; throw e; }
+    sgPlans++; const cmds = p.steps.map((s) => s.command);
+    bothOnce = bothOnce && cmds.filter((x) => x === "executed").length === 1 && cmds.filter((x) => x === "blocked").length === 1;
+  }
+  check("switchgear: one command through, one blocked", bothOnce && sgPlans > 50, `plans=${sgPlans}`);
   // Every case, both test types, both methods: the first step agrees with the logic, and so does every other step.
   let startRight = true, plansTried = 0;
   for (const c of cases) for (const t of [1, 2]) for (const m of [false, true]) {
@@ -187,11 +210,12 @@ const fails = (fn, Kind, text) => { try { fn(); } catch (e) { return e instanceo
   check("export: smart reduction", Engine.exportStationScout(few).text === expected("example_smart_switchgear") && Engine.exportStationScout(oneFew).text === expected("example_smart_single_point"));
   let viaPlan = true;
   for (const c of cases) {
+    if (c.error) continue;
     const plan = Engine.makeTestPlan({ name: c.name, formula: c.formula, signals: Engine.signalsFromAddresses(c.inputs, c.assess, c.command), testType: c.test_type, method: "every combination" }, scd);
     const out = Engine.exportStationScout(JSON.parse(JSON.stringify(plan)));           // the plan survives being stored as text
     viaPlan = viaPlan && out.text === expected(c.name) && out.problems.length === 0 && out.steps === plan.steps.length;
   }
-  check("export: all cases through the plan", viaPlan, `cases=${cases.length}`);
+  check("export: all cases through the plan", viaPlan, `cases=${cases.filter((c) => !c.error).length}`);
   // The quirk of the single point file: text "false" in the starting step, and in the first combination of "every combination".
   const values = (p, k) => Engine.toStationScout(p).testCases[0].testSteps[k].expected.slice(0, 6).map((x) => x.value);
   const allFalseStep = oneFew.steps.findIndex((s, k) => k > 0 && !s.inputs.some(Boolean));

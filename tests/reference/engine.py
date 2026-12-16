@@ -163,9 +163,10 @@ def build_plan(name, formula, inputs, assess, command, test_type, parent):
         results = [rows[-1][1]] + [r for _, r in rows]
         if False not in results:
             raise PlanError("The output is true for every combination. A switchgear test needs one combination that blocks the command.")
+        if True not in results:
+            raise PlanError("The output is false for every combination. A switchgear test needs one combination that lets the command go through.")
         commands = ["CAR_NO_OPERATION"] * len(results)
-        if True in results:
-            commands[results.index(True)] = "CAR_POSITION_CHANGED"
+        commands[results.index(True)] = "CAR_POSITION_CHANGED"
         commands[results.index(False)] = "CAR_BLOCKED_BY_INTERLOCKING"
     elif test_type == SINGLE_POINT:
         # The starting step and the first combination carry the text "false"; later steps carry true/false values.
