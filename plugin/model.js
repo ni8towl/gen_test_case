@@ -1,0 +1,196 @@
+// Substation Test Toolkit, OpenSCD plugin: everything that is not the screen.
+// Plain functions over plain objects. No page code, so the tests run them outside a browser.
+// The open document is only read. Nothing here changes it or keeps a part of it.
+import * as Engine from "../engine/index.js";
+import { all, kids, attr } from "../engine/xml.js";
+
+export const DEFAULT_NAME = "Interlocking_test";
+const NAME_RULE = /[\\/:*?"<>|]/;
+
+// ---------------------------------------------------------------- the state of the screen
+// A state is a plain object. Functions never change the state they are given. They return a new one.
+//   formula    the logic over Input1..InputN
+//   origin     where the logic came from: "drawn" (typed here) or "plcopen file"
+//   reference  the name of the logic file, or null
+//   names      the name each input has in the logic file, "" when the formula was typed
+//   outName    the name the output has in the logic file, or ""
+//   control    one signal of the engine's signal model for each input
+//   assess     the signal the test set checks
+//   command    the signal a command goes to. Its address is "" when there is no command.
+//   testType   "switchgear" or "single point"
+//   method     "every combination" or "smart reduction"
+//   name       the name of the test plan
+//   spare      the signals of inputs the typed formula no longer names, kept in case it names them again
+
+const controlSignal = (i, address = "", source = "manual") => Engine.makeSignal({ role: "control", variable: "Input" + (i + 1), address, source });
+
+/** @param {number} [n] the number of inputs */
+export function newState(n = 2) {
+  return {
+    formula: "", origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "",
+    control: Array.from({ length: n }, (_, i) => controlSignal(i)),
+    assess: Engine.makeSignal({ role: "assess", variable: "Output1" }),
+    command: Engine.makeSignal({ role: "command", variable: "Send1" }),
+    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [],
+  };
+}
+/** The number of inputs a typed formula names: the highest Input number in it, 0 when there is none or too many. */
+export function inputCount(formula) {
+  let top = 0;
+  for (const m of String(formula).matchAll(/\bInput(\d+)\b/g)) top = Math.max(top, Number(m[1]));
+  return top >= 1 && top <= Engine.MAX_INPUTS ? top : 0;
+}
+/** The same state with n inputs. Addresses already given are kept. */
+function withInputs(state, n) {
+  if (n === state.control.length) return state;
+  // an input that drops out while the formula is being typed keeps its address in `spare`, and gets it back
+  const known = state.control.concat(state.spare.slice(state.control.length));
+  return { ...state, names: Array.from({ length: n }, (_, i) => state.names[i] || ""),
+    control: Array.from({ length: n }, (_, i) => known[i] || controlSignal(i)), spare: known };
+}
+/**
+ * The state after the user typed a formula. The logic is then "drawn": it no longer comes from a file.
+ * The number of inputs follows the formula.
+ */
+export function setFormula(state, formula) {
+  const text = String(formula);
+  if (text === state.formula) return state;
+  const n = inputCount(text) || state.control.length;
+  return { ...withInputs(state, n), formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "" };
+}
+/**
+ * The state after a PLCopen XML logic file was opened. An address written in the file gets the source "codesys".
+ * Throws a PlanError with a message for the user when the file cannot be used.
+ * @param {object} state @param {XMLDocument} plcDoc @param {string} fileName
+ */
+export function loadLogic(state, plcDoc, fileName) {
+  const plc = Engine.readPlc(plcDoc);
+  if (plc.unsupported.length) {
+    throw new Engine.PlanError("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR and XOR.");
+  }
+  const own = ({ role, variable, address, source }) => Engine.makeSignal({ role, variable, address, source: source || "manual" });
+  return { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
+    names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
+    control: plc.inputs.map(own), assess: own(plc.output), spare: [] };
+}
+/** The signal behind a key of the screen: "in0".."in9", "out" or "cmd". */
+export function signalAt(state, key) {
+  return key === "out" ? state.assess : key === "cmd" ? state.command : state.control[Number(key.slice(2))];
+}
+/** The keys of the signals on the screen, in order. */
+export const signalKeys = (state) => state.control.map((_, i) => "in" + i).concat(["out", "cmd"]);
+/** The state after the user typed or picked an address. Its source is then "manual". */
+export function setAddress(state, key, address) {
+  const next = Engine.withAddress(signalAt(state, key), address, "manual");
+  if (key === "out") return { ...state, assess: next };
+  if (key === "cmd") return { ...state, command: next };
+  return { ...state, control: state.control.map((s, i) => (i === Number(key.slice(2)) ? next : s)) };
+}
+export function setTestType(state, testType) {
+  if (!Engine.TEST_TYPES.includes(testType)) throw new TypeError("Unknown test type: " + testType);
+  return { ...state, testType };
+}
+export function setMethod(state, method) {
+  if (!Engine.METHODS.includes(method)) throw new TypeError("Unknown method: " + method);
+  return { ...state, method };
+}
+export const setName = (state, name) => ({ ...state, name: String(name) });
+
+/**
+ * The signals as the plan takes them: spaces around an address are cut, and each address keeps its source.
+ * A command is used in a switchgear test only, and only when it has an address.
+ */
+export function planSignals(state) {
+  const cut = (s) => Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address.trim(), source: s.source || "manual" });
+  const command = cut(state.command);
+  return { control: state.control.map(cut), assess: cut(state.assess), command: state.testType === "switchgear" && command.address ? command : null };
+}
+
+// ---------------------------------------------------------------- reading the open document
+/**
+ * What the screen needs from the open document.
+ * @param {XMLDocument|null|undefined} doc
+ * @returns {{open: boolean, scl: boolean, ieds: string[], nodes: string[], lnTypes: Map<string, string>, kinds: Map<string, Map<string, string>>}}
+ *   open     a document was given
+ *   scl      its root element is SCL
+ *   ieds     the IED names
+ *   nodes    the logical nodes the substation section maps to an IED, as Device/LogicalNode, sorted
+ *   lnTypes  the type of each logical node of each IED
+ *   kinds    the members of each type in the template section: name to type
+ */
+export function readDocument(doc) {
+  const none = { open: !!doc, scl: false, ieds: [], nodes: [], lnTypes: new Map(), kinds: new Map() };
+  const root = doc && doc.documentElement;
+  if (!root || root.localName !== "SCL") return none;
+  const { ieds, nodes } = Engine.readScd(doc);
+  const ns = root.namespaceURI || null, lnTypes = new Map(), kinds = new Map();
+  const mine = (node, name) => all(node, name).filter((e) => (e.namespaceURI || null) === ns);
+  for (const ied of mine(doc, "IED")) for (const ld of mine(ied, "LDevice")) for (const ln of kids(ld)) {
+    if (ln.localName === "LN0" || ln.localName === "LN") lnTypes.set(`${attr(ied, "name")}${attr(ld, "inst")}/${attr(ln, "prefix")}${attr(ln, "lnClass")}${attr(ln, "inst")}`, attr(ln, "lnType"));
+  }
+  for (const [kind, childTags] of [["LNodeType", ["DO"]], ["DOType", ["SDO", "DA"]], ["DAType", ["BDA"]]]) {
+    for (const t of mine(doc, kind)) kinds.set(attr(t, "id"), new Map(kids(t).filter((c) => childTags.includes(c.localName)).map((c) => [attr(c, "name"), attr(c, "type")])));
+  }
+  return { open: true, scl: true, ieds, nodes: Array.from(nodes).sort(), lnTypes, kinds };
+}
+/**
+ * A reader that reads the document once for each version. A host can change the content of the document and
+ * keep the same object, so the object alone does not say that the content is the same: the version does.
+ * @returns {(doc: XMLDocument|null|undefined, version: unknown) => ReturnType<typeof readDocument>}
+ */
+export function makeReader() {
+  let has = false, lastDoc, lastVersion, value;
+  return (doc, version) => {
+    if (!has || doc !== lastDoc || version !== lastVersion) { value = readDocument(doc); has = true; lastDoc = doc; lastVersion = version; }
+    return value;
+  };
+}
+/** The data objects of a mapped logical node, in file order. Empty when the document does not describe them. */
+export function objectChoices(read, node) {
+  const members = read.kinds.get(read.lnTypes.get(node));
+  return members ? Array.from(members.keys()) : [];
+}
+/** The data attributes (and sub data objects) of a data object of a logical node, in file order. */
+export function attributeChoices(read, node, object) {
+  const members = read.kinds.get(read.lnTypes.get(node)), inner = members && read.kinds.get(members.get(object));
+  return inner ? Array.from(inner.keys()) : [];
+}
+/** The address of a pick. The data attribute can be left out, as for a command. */
+export const pickedAddress = (node, object, attribute) => (node && object ? `${node}.${object}${attribute ? "." + attribute : ""}` : "");
+
+// ---------------------------------------------------------------- the signal check and the plan
+/**
+ * Checks every signal against the open document.
+ * @param {object} state @param {XMLDocument|null} doc  null: only the form of each address is checked
+ * @param {ReturnType<typeof readDocument>} read
+ * @returns {{results: {key: string, name: string, address: string, ok: boolean, problem: string}[], device: string|null, ok: boolean}}
+ */
+export function checkState(state, doc, read) {
+  const g = planSignals(state), list = g.control.concat([g.assess], g.command ? [g.command] : []);
+  const keys = g.control.map((_, i) => "in" + i).concat(["out"], g.command ? ["cmd"] : []);
+  const usable = read.scl ? doc : null;
+  const results = Engine.checkSignals(usable, list).map((r, i) => ({ key: keys[i], ...r }));
+  const device = usable ? Engine.findDevice(read.ieds, g.assess.address) : null;
+  return { results, device, ok: !!usable && results.every((r) => r.ok) && !!device };
+}
+/**
+ * Makes the neutral test plan and the StationScout file. Throws a PlanError with a message for the user.
+ * @param {object} state @param {XMLDocument|null} doc @param {ReturnType<typeof readDocument>} read
+ * @param {{windows?: boolean}} [options]  windows: write Windows line ends, as the website does on Windows
+ * @returns {{plan: object, fileName: string, text: string, steps: number, problems: string[]}}
+ */
+export function generate(state, doc, read, { windows = false } = {}) {
+  if (!read.open) throw new Engine.PlanError("No document is open. Open the SCL file of the substation in the editor first.");
+  if (!read.scl) throw new Engine.PlanError("The open document is not an SCL file.");
+  const problem = Engine.checkFormula(state.formula, state.control.length);
+  if (problem) throw new Engine.PlanError(problem);
+  const name = state.name.trim();
+  if (!name || NAME_RULE.test(name)) throw new Engine.PlanError('Give the test plan a name without these characters: \\ / : * ? " < > |');
+  const check = checkState(state, doc, read);
+  if (!check.results.every((r) => r.ok)) throw new Engine.PlanError("Correct the problems in the signal list first.");
+  if (!check.device) throw new Engine.PlanError("No device in the open document matches the Output1 address.");
+  const plan = Engine.makeTestPlan({ name, formula: state.formula, signals: planSignals(state), testType: state.testType,
+    method: state.method, origin: state.origin, reference: state.reference }, doc);
+  const { text, steps, problems } = Engine.exportStationScout(plan);
+  return { plan, fileName: name + ".json", text: windows ? text.replace(/\n/g, "\r\n") : text, steps, problems };
+}

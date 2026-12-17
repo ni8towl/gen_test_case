@@ -1,0 +1,136 @@
+// Checks the part of the OpenSCD plugin that has no screen (plugin/model.js), and the form of its entry file.
+// The screen itself is checked in a browser: see tests/plugin_host.js.
+// Run from the repository root:  npm install --no-save @xmldom/xmldom   then   node tests/plugin.js
+"use strict";
+const fs = require("fs"), path = require("path");
+const { DOMParser, XMLSerializer } = require("@xmldom/xmldom");
+const ROOT = path.dirname(__dirname), read = (...p) => fs.readFileSync(path.join(ROOT, ...p), "utf8");
+const expected = (name) => read("tests", "expected", name + ".json").replace(/\r\n/g, "\n");
+let ok = true;
+const check = (name, good, extra = "") => { ok = ok && !!good; console.log(name.padEnd(52), extra, good ? "ok" : "WRONG"); };
+const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "PlanError" ? e.message : "other: " + e.message; } return null; };
+
+(async () => {
+  const Engine = await import("../engine/index.js"), Model = await import("../plugin/model.js");
+  const parse = (text) => Engine.parse(text, DOMParser), xml = (doc) => new XMLSerializer().serializeToString(doc);
+  const scdText = read("examples", "20240610_NUCBX1.scd"), scd = parse(scdText), before = xml(scd);
+  const logic = () => parse(read("examples", "interlocking_FBD_61131-3.xml"));
+  const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos";
+
+  // ------------------------------------------------------------------ reading the open document, once for each version
+  const reader = Model.makeReader(), first = reader(scd, 1);
+  check("document: IEDs and mapped logical nodes", first.open && first.scl && first.ieds.length > 0 && first.nodes.length > 0
+    && first.nodes.includes("AA1D1Q01Q1QB1/CSWI1") && first.nodes.join() === first.nodes.slice().sort().join(), `nodes=${first.nodes.length}`);
+  check("document: read once for each version", reader(scd, 1) === first);
+  // a host can swap the content and keep the object: only the version tells
+  const live = parse(scdText), liveReader = Model.makeReader(), full = liveReader(live, "a");
+  const other = parse(read("tests", "fixtures", "synthetic_unmapped_lnode.scd"));
+  while (live.documentElement.firstChild) live.documentElement.removeChild(live.documentElement.firstChild);
+  for (let c = other.documentElement.firstChild; c; c = c.nextSibling) live.documentElement.appendChild(live.importNode(c, true));
+  const stale = liveReader(live, "a"), fresh = liveReader(live, "b");
+  check("document: same version, same read", stale === full);
+  check("document: new version, read again", fresh !== full && fresh.nodes.join() === Model.readDocument(other).nodes.join() && fresh.nodes.join() !== full.nodes.join());
+  check("document: another object, read again", reader(parse(scdText), 1) !== first);
+  check("document: unmapped logical node left out", !Model.readDocument(other).nodes.some((n) => n.startsWith("None")));
+  for (const f of ["synthetic_prefixed_root.scd", "synthetic_xsi_first.scd"]) {
+    check("document: " + f, Model.readDocument(parse(read("tests", "fixtures", f))).nodes.length > 0);
+  }
+  const none = Model.readDocument(null), notScl = Model.readDocument(logic());
+  check("document: none open", !none.open && !none.scl && none.nodes.length === 0);
+  check("document: not an SCL file", notScl.open && !notScl.scl && notScl.nodes.length === 0);
+
+  // ------------------------------------------------------------------ picking an address
+  const objects = Model.objectChoices(first, "AA1D1Q01Q1QB1/CSWI1"), attributes = Model.attributeChoices(first, "AA1D1Q01Q1QB1/CSWI1", "Pos");
+  check("pick: data objects and attributes", objects.includes("Pos") && attributes.includes("stVal"), `objects=${objects.length} attributes=${attributes.length}`);
+  check("pick: unknown node gives nothing", Model.objectChoices(first, "X/Y1").length === 0 && Model.attributeChoices(first, "X/Y1", "Pos").length === 0);
+  check("pick: address", Model.pickedAddress("A/B1", "Pos", "stVal") === "A/B1.Pos.stVal" && Model.pickedAddress("A/B1", "Pos", "") === "A/B1.Pos" && Model.pickedAddress("A/B1", "", "") === "");
+  const everyPick = first.nodes.every((n) => Model.objectChoices(first, n).every((o) => Engine.checkSignals(scd, [["Output1", Model.pickedAddress(n, o, Model.attributeChoices(first, n, o)[0] || "")]])[0].ok));
+  check("pick: every pick passes the signal check", everyPick);
+
+  // ------------------------------------------------------------------ the state: logic origin and address sources
+  const empty = Model.newState();
+  check("state: starts drawn, no address, no source", empty.origin === "drawn" && empty.control.length === 2 && empty.control.every((s) => s.address === "" && s.source === null) && empty.assess.source === null);
+  const fromFile = Model.loadLogic(empty, logic(), "interlocking_FBD_61131-3.xml");
+  check("state: logic file", fromFile.origin === "plcopen file" && fromFile.reference === "interlocking_FBD_61131-3.xml" && fromFile.control.length === 6
+    && fromFile.formula === "(Input1 and (Input2 or (Input3 and Input4 and Input5)) and Input6)" && fromFile.names.every(Boolean));
+  check("state: addresses of the file have the source codesys", fromFile.control.every((s) => s.address && s.source === "codesys") && fromFile.assess.source === "codesys");
+  check("state: the given state is not changed", empty.control.length === 2 && empty.origin === "drawn");
+  const typedOne = Model.setAddress(fromFile, "in1", " X1/CSWI1.Pos.stVal ");
+  check("state: a typed address is manual, the rest stay", typedOne.control[1].source === "manual" && typedOne.control[1].address === " X1/CSWI1.Pos.stVal "
+    && typedOne.control[0].source === "codesys" && typedOne.origin === "plcopen file" && fromFile.control[1].source === "codesys");
+  const withCommand = Model.setAddress(fromFile, "cmd", COMMAND);
+  check("state: command is manual", withCommand.command.source === "manual" && Model.planSignals(withCommand).command.address === COMMAND);
+  check("state: no command in a single point test", Model.planSignals(Model.setTestType(withCommand, "single point")).command === null && Model.planSignals(fromFile).command === null);
+  check("state: spaces around an address are cut for the plan", Model.planSignals(typedOne).control[1].address === "X1/CSWI1.Pos.stVal" && Model.planSignals(typedOne).control[1].source === "manual");
+  const cleared = Model.setAddress(fromFile, "in0", "");
+  check("state: an emptied address has no source", cleared.control[0].source === null && Model.planSignals(cleared).control[0].source === null);
+  const typed = Model.setFormula(withCommand, "Input1 and not Input2 or Input3");
+  check("state: a typed formula is drawn", typed.origin === "drawn" && typed.reference === null && typed.control.length === 3 && typed.names.join("") === "" && typed.command.address === COMMAND);
+  check("state: inputs kept while the formula is typed", Model.setFormula(typed, "Input1 or Input4").control[3].address === fromFile.control[3].address
+    && Model.setFormula(Model.setFormula(typed, "Input1"), "Input1 or Input2").control[1].address === fromFile.control[1].address);
+  check("state: input count", Model.inputCount("Input1 and Input10") === 10 && Model.inputCount("Input11") === 0 && Model.inputCount("a or b") === 0);
+  check("state: unknown test type or method", (() => { try { Model.setTestType(empty, "x"); } catch (e) { try { Model.setMethod(empty, "x"); } catch (f) { return e instanceof TypeError && f instanceof TypeError; } } return false; })());
+  const badBlock = read("examples", "interlocking_FBD_61131-3.xml").replace('typeName="AND"', 'typeName="TON"');
+  check("state: block not supported", (refused(() => Model.loadLogic(empty, parse(badBlock), "x.xml")) || "").includes("TON"));
+
+  // ------------------------------------------------------------------ the signal check
+  const good = Model.checkState(withCommand, scd, first);
+  check("check: example", good.ok && good.device === "AA1D1Q01Q1" && good.results.length === 8 && good.results.map((r) => r.key).join() === "in0,in1,in2,in3,in4,in5,out,cmd");
+  const wrong = Model.checkState(Model.setAddress(withCommand, "in2", "AA1D1Q05Q1CBSW/XSWI2.Poss.stVal"), scd, first);
+  check("check: a problem is named", !wrong.ok && wrong.results[2].problem === "Data object Poss is not in logical node XSWI2." && wrong.results[0].ok);
+  const noDoc = Model.checkState(withCommand, null, none);
+  check("check: no document, form only", !noDoc.ok && noDoc.device === null && noDoc.results.every((r) => r.ok));
+  check("check: not an SCL file, form only", !Model.checkState(withCommand, logic(), notScl).ok && Model.checkState(withCommand, logic(), notScl).results.every((r) => r.ok));
+
+  // ------------------------------------------------------------------ the plan and the file
+  const named = (state, name) => Model.setName(state, name), smart = (state) => Model.setMethod(state, "smart reduction");
+  const every = Model.generate(named(withCommand, "example_from_file"), scd, first);
+  check("plan: every combination, switchgear", every.text === expected("example_from_file") && every.steps === 65 && every.problems.length === 0 && every.fileName === "example_from_file.json", `steps=${every.steps}`);
+  check("plan: smart reduction, switchgear", Model.generate(smart(withCommand), scd, first).text === expected("example_smart_switchgear"));
+  const single = Model.setTestType(withCommand, "single point");
+  check("plan: smart reduction, single point", Model.generate(smart(single), scd, first).text === expected("example_smart_single_point"));
+  check("plan: every combination, single point", Model.generate(single, scd, first).text === expected("example_every_single_point"));
+  const site = Engine.makePlan(fromFile.formula, fromFile.control.map((s) => s.address), fromFile.assess.address, COMMAND, 2, scd, "Interlocking_test", false);
+  check("plan: same file as the short way of the engine", Model.generate(withCommand, scd, first).text === site.text);
+  check("plan: Windows line ends on request", Model.generate(withCommand, scd, first, { windows: true }).text === site.text.replace(/\n/g, "\r\n"));
+  const plan = Model.generate(Model.setAddress(withCommand, "in1", fromFile.control[1].address), scd, first).plan;
+  check("plan: logic origin and file name", plan.logic.origin === "plcopen file" && plan.logic.reference === "interlocking_FBD_61131-3.xml" && plan.device === "AA1D1Q01Q1");
+  check("plan: source of every address", plan.signals.control.map((s) => s.source).join() === "codesys,manual,codesys,codesys,codesys,codesys" && plan.signals.assess.source === "codesys" && plan.signals.command.source === "manual");
+  let hand = Model.setFormula(Model.newState(), fromFile.formula);
+  fromFile.control.forEach((s, i) => { hand = Model.setAddress(hand, "in" + i, s.address); });
+  hand = Model.setAddress(Model.setAddress(hand, "out", fromFile.assess.address), "cmd", COMMAND);
+  const handPlan = Model.generate(hand, scd, first);
+  check("plan: typed formula and typed addresses", handPlan.text === site.text && handPlan.plan.logic.origin === "drawn" && handPlan.plan.logic.reference === null
+    && handPlan.plan.signals.control.every((s) => s.source === "manual") && handPlan.plan.signals.assess.source === "manual");
+  check("plan: can be written and read back", JSON.stringify(JSON.parse(JSON.stringify(plan))) === JSON.stringify(plan));
+
+  // ------------------------------------------------------------------ refusals, each with a message for the user
+  check("refused: no document", (refused(() => Model.generate(withCommand, null, none)) || "").startsWith("No document is open."));
+  check("refused: not an SCL file", refused(() => Model.generate(withCommand, logic(), notScl)) === "The open document is not an SCL file.");
+  check("refused: no formula", (refused(() => Model.generate(Model.newState(), scd, first)) || "").startsWith("The formula is not complete."));
+  check("refused: name", (refused(() => Model.generate(named(withCommand, "a/b"), scd, first)) || "").startsWith("Give the test plan a name") && (refused(() => Model.generate(named(withCommand, " "), scd, first)) || "").startsWith("Give the test plan a name"));
+  check("refused: signal problem", refused(() => Model.generate(Model.setAddress(withCommand, "in0", ""), scd, first)) === "Correct the problems in the signal list first.");
+  check("refused: no device", refused(() => Model.generate(withCommand, other, Model.readDocument(other))) !== null);
+  check("refused: unused input", (refused(() => Model.generate(Model.setFormula(withCommand, "Input1 or Input3"), scd, first)) || "").includes("does not use Input2"));
+
+  // ------------------------------------------------------------------ the document is only read
+  check("document: not changed by any of this", xml(scd) === before);
+
+  // ------------------------------------------------------------------ the entry file
+  const entry = read("plugin", "index.js"), model = read("plugin", "model.js"), noComments = (t) => t.replace(/^\s*\/\/.*$/gm, "");
+  check("entry: never defines an element itself", !/customElements/.test(noComments(entry)) && !/customElements/.test(noComments(model)));
+  check("entry: sends no event and writes nothing to the document", !/dispatchEvent|CustomEvent|setAttribute|removeChild|appendChild\(|createElementNS/.test(noComments(model))
+    && !/dispatchEvent|CustomEvent/.test(noComments(entry)));
+  const imports = (t) => Array.from(noComments(t).matchAll(/^\s*(?:import|export)\s[^;'"]*?from\s*["']([^"']+)["']|\bimport\s*\(\s*["'`]([^"'`]+)["'`]/gm), (m) => m[1] || m[2]);
+  check("entry: imports only its own files and the engine", imports(entry).concat(imports(model)).every((p) => /^\.\.?\//.test(p)) && imports(entry).includes("../engine/index.js"));
+  // the class itself, loaded with a stand-in for the browser's element class: the default export, and no element defined
+  let defined = 0;
+  globalThis.HTMLElement = class {}; globalThis.customElements = { define() { defined++; }, get() { return undefined; } };
+  const Plugin = (await import("../plugin/index.js")).default;
+  const props = Object.getOwnPropertyNames(Plugin.prototype);
+  check("entry: default export is the element class", typeof Plugin === "function" && Object.getPrototypeOf(Plugin) === globalThis.HTMLElement && defined === 0);
+  check("entry: doc and docVersion can be set", ["doc", "docVersion", "editCount", "docName"].every((p) => props.includes(p) && typeof Object.getOwnPropertyDescriptor(Plugin.prototype, p).set === "function"));
+
+  console.log(ok ? "ALL OK" : "PROBLEMS FOUND");
+  process.exit(ok ? 0 : 1);
+})().catch((e) => { console.error(e); process.exit(1); });

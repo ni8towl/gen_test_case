@@ -33,6 +33,21 @@ Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed
 
 To try it, choose "Load the example". The example files are also in `examples`.
 
+## Use it as an OpenSCD plugin
+
+The Logic test also runs inside an OpenSCD editor, as a plugin. Add a plugin by its web address in the editor, and give this address:
+
+`https://ni8towl.github.io/gen_test_case/plugin/index.js`
+
+The plugin works with the SCL file that is open in the editor, so there is no SCD file to load.
+
+1. Open a PLCopen XML logic file, or type a formula.
+2. Give each input, the assess signal and the optional command an address. Type it, or pick it from the logical nodes that the substation section of the open file maps to an IED. Addresses written in the logic file are filled in.
+3. The plugin checks every address against the open file and names each problem.
+4. Choose the signal type and the method, then generate. The JSON test plan is downloaded. It is the same file the website makes for the same inputs.
+
+The plugin only reads the open file. It never changes it. Everything runs inside your browser.
+
 ## Signal verification
 
 When every signal of a substation is tested against the HMI, someone normally watches the HMI and ticks each signal by eye. With this function the check is a comparison of two files, done after the test.
@@ -73,7 +88,7 @@ IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC
 
 ## For developers
 
-The repository has two parts. `engine` holds the logic of the Logic test. `web` holds the page.
+The repository has three parts. `engine` holds the logic of the Logic test. `web` holds the page. `plugin` holds the OpenSCD plugin.
 
 - `engine` is plain JavaScript in ES modules, with JSDoc types. It uses no library, touches no page and keeps no state between calls, so a website and another tool can both import it. `engine/index.js` exports the public functions.
   - `formula.js`: the formula and its truth table.
@@ -85,12 +100,14 @@ The repository has two parts. `engine` holds the logic of the Logic test. `web` 
   - `logic.js`: where the logic came from (drawn, a PLCopen file, or an SCL file).
   - `plan.js`: the neutral test plan. It describes the test with no words of any test set.
   - `exports/stationscout.js`: turns the neutral test plan into the StationScout JSON file. The file format is described at the top of this module. A new output format is one new module in `exports`.
+- `plugin/index.js` is the OpenSCD plugin: one module whose default export is a custom element class with a shadow root. It never defines the element itself, because each editor defines it under a tag of its own. It needs only the properties `doc` and `docVersion` from the editor, reads the document again when the version changes, and sends no edit. The lists it shows from the document are read once for each version; the signal check is made once for each version and each set of addresses. It uses no library and imports the engine by a relative address, so the site serves the two together. `plugin/model.js` holds everything that is not the screen.
 - `web/main.js` is the page of the Logic test: the diagram editor and the three steps. It is a module and imports the engine.
 - `web/app.js` and `web/engine.js` are two small files with the names the page used before the logic became modules. A browser can show a copy of the page that it saved before that change. `app.js` starts `main.js` for such a copy. `engine.js` loads the page again once, and shows a message if the Logic test still cannot start. A short script at the end of `index.html` shows the same kind of message when `main.js` has not started by the time the page has loaded.
 - `web/verify/core.js` holds the logic of the signal verification, also with no library. `web/verify/page.js` is its page. Each test set and each HMI is one small file in `web/verify/sources`.
 - `web/videos.js` is the only place that holds a video address or a chapter time. A link in the page names the video it wants; a link with no address yet is hidden.
-- `python web/build.py <output folder>` collects the site: the files of `web`, a copy of `engine`, and the `assets` and `examples` folders. Nothing is compiled or bundled. The build adds a version mark, the short commit hash, to the address of every script, style sheet and module import (`main.js?v=...`), so a browser never runs a new page with modules it saved from an older build. The mark is also written into `main.js`: when an older saved page gets a newer `main.js`, the page is loaded again. Add `--preview` for a private try-out build that says so on the page. To run the page on your own computer, collect the site and serve that folder with any web server. The page loads the engine as a module, so it does not open from the `web` folder or by a double click on `index.html`.
+- `python web/build.py <output folder>` collects the site: the files of `web`, a copy of `engine` and of `plugin`, and the `assets` and `examples` folders. Nothing is compiled or bundled. The build adds a version mark, the short commit hash, to the address of every script, style sheet and module import (`main.js?v=...`), so a browser never runs a new page with modules it saved from an older build. The mark is also written into `main.js`: when an older saved page gets a newer `main.js`, the page is loaded again. Add `--preview` for a private try-out build that says so on the page. To run the page on your own computer, collect the site and serve that folder with any web server. The page loads the engine as a module, so it does not open from the `web` folder or by a double click on `index.html`.
 - `node tests/check.js` rebuilds 48 reference test plans and compares them byte for byte, and checks that one more case is refused with the right message. It also checks the neutral test plan, the StationScout export, the signal model and the SCD reader. It needs `@xmldom/xmldom` to read XML outside a browser.
+- `node tests/plugin.js` checks the part of the plugin that has no screen, with the same reference test plans. `node tests/plugin_host.js` checks the plugin in headless Chrome, inside the small test host in `tests/host`: the file made in the plugin must be the same, byte for byte, as the file the website makes. It needs `puppeteer-core` and Chrome. The test host also serves for a try-out by hand: collect the site, copy `tests/host` into it as `host`, serve the folder and open `host/index.html`.
 - `node tests/verify.js` checks the signal verification with the example files and with the made-up files in `tests/fixtures`.
 - `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 48 plans and the same refused case. It is a second, separate form of the plan builder, so the two can be checked against each other. It does not have the corrections of the SCD reader.
 - The workflow in `.github/workflows` runs the tests and publishes the site.

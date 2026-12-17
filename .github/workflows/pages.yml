@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**", "engine/**", "tests/**", "examples/**", "assets/**", ".github/workflows/pages.yml"]
+    paths: ["web/**", "engine/**", "plugin/**", "tests/**", "examples/**", "assets/**", ".github/workflows/pages.yml"]
 permissions:
   contents: read
   pages: write
@@ -30,6 +30,7 @@ jobs:
           npm install --no-save @xmldom/xmldom@0.9.12
           node tests/check.js
           node tests/verify.js
+          node tests/plugin.js
           python tests/check.py
       - name: Collect the site
         run: python web/build.py _site

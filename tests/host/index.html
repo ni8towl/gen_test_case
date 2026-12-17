@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Test host for the plugin</title>
+<style>
+body{margin:0;font:14px/1.4 "Segoe UI",system-ui,sans-serif;background:#F1F4F9;color:#0A0E1A}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:#FFFFFF;border-bottom:1px solid #AEB9CE}
+.bar b{margin-right:6px}button,label.b{font:inherit;padding:6px 10px;border-radius:6px;border:1px solid #AEB9CE;background:#E4E9F2;cursor:pointer}
+#state{color:#27324D}
+</style>
+</head>
+<body>
+<!-- A small host that follows the OpenSCD plugin contract, for tests and for a try-out by hand.
+     It imports the plugin file as a module, takes the default export, and defines it under a tag of its own.
+     It sets only `doc` and `docVersion`. It can change the content of the document and keep the same object.
+     Address:  index.html?plugin=<address of the plugin file>   (left out: ../plugin/index.js) -->
+<div class="bar">
+  <b>Test host</b>
+  <label class="b">Open an SCL file<input type="file" id="open" hidden></label>
+  <button id="example">Open the example SCD file</button>
+  <button id="swap">Swap the content, same object</button>
+  <button id="bump">Change docVersion only</button>
+  <button id="close">Close the document</button>
+  <span id="state"></span>
+</div>
+<div id="slot"></div>
+<script type="module">
+const params = new URLSearchParams(location.search);
+const pluginAddress = new URL(params.get("plugin") || "../plugin/index.js", location.href).href;
+const TAG = "test-host-plugin-" + Math.random().toString(36).slice(2, 8);
+
+// every element definition made on this page is counted: the plugin must make none
+const defined = [], define = customElements.define.bind(customElements);
+customElements.define = (name, ...rest) => { defined.push(name); return define(name, ...rest); };
+
+const module = await import(pluginAddress);
+customElements.define(TAG, module.default);
+const element = document.createElement(TAG);
+document.getElementById("slot").appendChild(element);
+
+let doc = null, docVersion = 0;
+const parse = (text) => new DOMParser().parseFromString(text, "application/xml");
+const state = () => { document.getElementById("state").textContent = (doc ? "document open" : "no document") + ", docVersion " + docVersion; };
+const host = {
+  tag: TAG, element, defined, pluginAddress,
+  get doc() { return doc; }, get docVersion() { return docVersion; },
+  /** Opens a document: a new object and a new version. */
+  open(text) { doc = parse(text); docVersion += 1; element.doc = doc; element.docVersion = docVersion; state(); },
+  async openAddress(address) { host.open(await (await fetch(address)).text()); },
+  /** Puts the content of another file into the open document. The object stays the same; only docVersion changes. */
+  swap(text) {
+    const other = parse(text).documentElement, root = doc.documentElement;
+    for (const a of Array.from(root.attributes)) root.removeAttributeNode(a);
+    for (const a of Array.from(other.attributes)) root.setAttributeNS(a.namespaceURI, a.name, a.value);
+    root.replaceChildren(...Array.from(other.childNodes).map((c) => doc.importNode(c, true)));
+    docVersion += 1; element.docVersion = docVersion; state();
+  },
+  async swapAddress(address) { host.swap(await (await fetch(address)).text()); },
+  bump() { docVersion += 1; element.docVersion = docVersion; state(); },
+  close() { doc = null; docVersion += 1; element.doc = null; element.docVersion = docVersion; state(); },
+  text() { return doc ? new XMLSerializer().serializeToString(doc) : ""; },
+};
+window.host = host;
+const EXAMPLE = new URL("../examples/20240610_NUCBX1.scd", location.href).href;
+document.getElementById("open").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) host.open(await f.text()); });
+document.getElementById("example").onclick = () => host.openAddress(EXAMPLE);
+document.getElementById("swap").onclick = async () => { if (doc) host.swap(host.text().replace(/iedName="[^"]*"/, 'iedName="None"')); };
+document.getElementById("bump").onclick = () => host.bump();
+document.getElementById("close").onclick = () => host.close();
+state();
+window.hostReady = true;
+</script>
+</body>
+</html>

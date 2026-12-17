@@ -59,12 +59,15 @@ for f in ("index.html", "style.css", "main.js", "app.js", "engine.js", "feedback
 shutil.copytree(os.path.join(ROOT, "web", "verify"), os.path.join(out, "verify"))
 # the engine lives beside web/ so that other tools can import it too; the site gets a copy of its modules
 shutil.copytree(os.path.join(ROOT, "engine"), os.path.join(out, "engine"), ignore=shutil.ignore_patterns("package.json"))
+# the OpenSCD plugin is served from the site, beside the engine it imports (../engine/index.js)
+shutil.copytree(os.path.join(ROOT, "plugin"), os.path.join(out, "plugin"))
 for d in ("assets", "examples"):
     shutil.copytree(os.path.join(ROOT, d), os.path.join(out, d))
 
 modules = [os.path.join(out, "main.js"), os.path.join(out, "app.js")]
-for folder, _, files in os.walk(os.path.join(out, "engine")):
-    modules += [os.path.join(folder, f) for f in files if f.endswith(".js")]
+for part in ("engine", "plugin"):
+    for folder, _, files in os.walk(os.path.join(out, part)):
+        modules += [os.path.join(folder, f) for f in files if f.endswith(".js")]
 for path in modules:
     stamp_modules(path)
 # main.js knows the mark of its own build
@@ -73,7 +76,7 @@ text = open(main, encoding="utf-8").read()
 if text.count('const BUILD = "dev";') != 1:
     sys.exit('main.js must hold the line  const BUILD = "dev";  once.')
 open(main, "w", encoding="utf-8", newline="").write(text.replace('const BUILD = "dev";', f'const BUILD = "{VERSION}";'))
-for name, wanted in (("main.js", "./engine/index.js"), ("app.js", "./main.js")):
+for name, wanted in (("main.js", "./engine/index.js"), ("app.js", "./main.js"), ("plugin/index.js", "../engine/index.js"), ("plugin/index.js", "./model.js"), ("plugin/model.js", "../engine/index.js")):
     if f"{wanted}?v={VERSION}" not in open(os.path.join(out, name), encoding="utf-8").read():
         sys.exit(f"{name} does not import {wanted} with the version mark.")
 
