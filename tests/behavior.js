@@ -156,19 +156,25 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const graphRows = (l) => combos(l.inputs.length).map((combo) => {
     const value = (id) => {
       if (id in l.graph.in_ids) return combo[l.inputs.findIndex((i) => i.name === l.graph.in_ids[id])];
-      const t = l.graph.blocks[id], neg = /^(NAND|NOR|XNOR)$/.test(t), base = neg ? t.replace(/^N/, "").replace("XNOR", "XOR").replace(/^OR$/, "OR") : t;
-      const ins = l.graph.block_inputs[id].map(([ref, n]) => value(ref) !== n);
-      const r = (OPS[base === "XNOR" ? "XOR" : base] || OPS.AND)(ins);
-      return neg ? !r : r;
+      // the page upper-cases the type; NAND, NOR and XNOR are AND, OR and XOR with a negated result
+      const t = String(l.graph.blocks[id]).toUpperCase(), base = { NAND: "AND", NOR: "OR", XNOR: "XOR" }[t] || t;
+      if (!OPS[base]) throw new Error("drawing = formula: unknown block type " + t);
+      const r = OPS[base](l.graph.block_inputs[id].map(([ref, n]) => value(ref) !== n));
+      return base !== t ? !r : r;
     };
     return value(l.graph.out_src) ? 1 : 0;
   }).join("");
   const samples = [["the example (PLCopen)", fs.readFileSync(path.join(ROOT, "examples", "interlocking_FBD_61131-3.xml"), "utf8")], ["synthetic_logic.xml", plc], ["negated input (PLCopen)", inNegText],
     ["negated block output (PLCopen)", plcBlockNeg], ["negated output (PLCopen)", plcNeg], ["synthetic_logic_61131_10.xml", base10], ["mixed", fixture("synthetic_logic_61131_10_mixed.xml")],
-    ["fan-out", fanout], ["NAND", nand], ["negated sink", sinkNeg], ["two negations", bothNeg], ["negated source", srcNeg], ["local variable", local], ["lone input", lone], ["XOR with a negated input", xorNeg], ["one block reached twice", twice]];
+    ["fan-out", fanout], ["NAND", nand], ["negated sink", sinkNeg], ["two negations", bothNeg], ["negated source", srcNeg], ["local variable", local], ["lone input", lone], ["XOR with a negated input", xorNeg], ["one block reached twice", twice],
+    ["block type in small letters (PLCopen)", plc.replace('typeName="AND"', 'typeName="and"')],
+    ["negated input straight to the output (PLCopen)", inNegText.replace('<connection refLocalId="3"/></connectionPointIn><expression>Lock', '<connection refLocalId="1"/></connectionPointIn><expression>Lock')],
+    ["negated input straight to a negated output (PLCopen)", inNegText.replace('<outVariable localId="4">', '<outVariable localId="4" negated="true">').replace('<connection refLocalId="3"/></connectionPointIn><expression>Lock', '<connection refLocalId="1"/></connectionPointIn><expression>Lock')]];
+  if (process.env.BEHAVIOR_SAMPLES) for (const n of fs.readdirSync(process.env.BEHAVIOR_SAMPLES).filter((n) => /\.xml$/i.test(n))) samples.push(["S.E.T. file", fs.readFileSync(path.join(process.env.BEHAVIOR_SAMPLES, n), "utf8")]);
   for (const [name, text] of samples) {
     const l = E.readPlc(parse(text)), want = formulaRows(l), got = graphRows(l);
     check("drawing = formula: " + name, got === want, `${want} ${got}`);
+    if (/straight to/.test(name)) check("drawing = formula: " + name + " is a direct wire", l.graph.out_src in l.graph.in_ids || /^not:/.test(l.graph.out_src), JSON.stringify(l.graph));
   }
 
   // ------------------------------------------------------------------ files saved from S.E.T., when given (never in the repository)
