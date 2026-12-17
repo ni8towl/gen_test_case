@@ -70,7 +70,7 @@ const host = {
   text() { return doc ? new XMLSerializer().serializeToString(doc) : ""; },
 };
 window.host = host;
-const EXAMPLE = new URL("../examples/20240610_NUCBX1.scd", location.href).href;
+const EXAMPLE = new URL("../examples/20261217_NUCBX1.scd", location.href).href;
 document.getElementById("open").addEventListener("change", async (e) => { const f = e.target.files[0]; if (f) host.open(await f.text()); });
 document.getElementById("example").onclick = () => host.openAddress(EXAMPLE);
 document.getElementById("swap").onclick = async () => { if (doc) host.swap(host.text().replace(/iedName="[^"]*"/, 'iedName="None"')); };

@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests", "reference"))
 import core, engine
 
-SCD = os.path.join(ROOT, "examples", "20240610_NUCBX1.scd")
+SCD = os.path.join(ROOT, "examples", "20261217_NUCBX1.scd")
 ok = True
 for c in json.load(open(os.path.join(ROOT, "tests", "cases.json"))):
     if "error" in c:                      # this case must be refused with this message, and has no plan

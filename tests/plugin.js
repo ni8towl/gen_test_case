@@ -13,7 +13,7 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
 (async () => {
   const Engine = await import("../engine/index.js"), Model = await import("../plugin/model.js");
   const parse = (text) => Engine.parse(text, DOMParser), xml = (doc) => new XMLSerializer().serializeToString(doc);
-  const scdText = read("examples", "20240610_NUCBX1.scd"), scd = parse(scdText), before = xml(scd);
+  const scdText = read("examples", "20261217_NUCBX1.scd"), scd = parse(scdText), before = xml(scd);
   const logic = () => parse(read("examples", "interlocking_FBD_61131-3.xml"));
   const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos";
 

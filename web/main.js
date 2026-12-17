@@ -643,7 +643,7 @@ async function example() {
     return say("Example logic and signals loaded. " + (none ? "No SCD file is in use yet." : "The SCD file stays the one in use.")
       + " To try the example SCD file, download it in the next step and open it in the editor.", "ok");
   }
-  await loadScd(await get("examples/20240610_NUCBX1.scd", "20240610_NUCBX1.scd"));
+  await loadScd(await get("examples/20261217_NUCBX1.scd", "20261217_NUCBX1.scd"));
   say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
 }
 

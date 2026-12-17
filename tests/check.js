@@ -22,7 +22,7 @@ const fails = (fn, Kind, text) => { try { fn(); } catch (e) { return e instanceo
   const Engine = await import("../engine/index.js");          // the engine is an ES module
   // The engine is given the DOMParser to use. No global one is set, as in a tool that brings its own.
   const parse = (text) => Engine.parse(text, DOMParser);
-  const scd = parse(read("examples", "20240610_NUCBX1.scd")), cases = JSON.parse(read("tests", "cases.json"));
+  const scd = parse(read("examples", "20261217_NUCBX1.scd")), cases = JSON.parse(read("tests", "cases.json"));
 
   // ------------------------------------------------------------------ the reference test plans
   const refused = (fn) => { try { fn(); } catch (e) { if (e instanceof Engine.PlanError) return e.message; throw e; } return null; };
