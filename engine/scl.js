@@ -44,6 +44,15 @@ function readDataModel(doc) {
   return { lnTypes, kinds };
 }
 /**
+ * Everything the signal check needs from an SCD file, read in one go. A caller that checks signals many
+ * times against the same file reads it once with this, and then calls checkSignalsIn.
+ * @param {XMLDocument} doc
+ * @returns {{ieds: string[], nodes: Set<string>, lnTypes: Map<string, string>, kinds: Map<string, Map<string, string>>}}
+ */
+export function readSignalModel(doc) {
+  return { ...readScd(doc), ...readDataModel(doc) };
+}
+/**
  * Checks every signal on its own.
  * @param {XMLDocument|null} doc  the SCD file. null: only the checks that need no file are made.
  * @param {([string, string] | {variable: string, address: string})[]} signals
@@ -51,7 +60,16 @@ function readDataModel(doc) {
  * @returns {{name: string, address: string, ok: boolean, problem: string}[]} one for each signal, in the same order
  */
 export function checkSignals(doc, signals) {
-  const nodes = doc ? readScd(doc).nodes : null, model = doc ? readDataModel(doc) : { lnTypes: new Map(), kinds: new Map() };
+  return checkSignalsIn(doc ? readSignalModel(doc) : null, signals);
+}
+/**
+ * The same check, against a file that was read before with readSignalModel.
+ * @param {ReturnType<typeof readSignalModel>|null} read  null: only the checks that need no file are made.
+ * @param {([string, string] | {variable: string, address: string})[]} signals
+ * @returns {{name: string, address: string, ok: boolean, problem: string}[]} one for each signal, in the same order
+ */
+export function checkSignalsIn(read, signals) {
+  const nodes = read ? read.nodes : null, model = read || { lnTypes: new Map(), kinds: new Map() };
   const seen = new Map(), results = [];
   for (const s of signals) {
     const [name, raw] = Array.isArray(s) ? s : [s.variable, s.address];

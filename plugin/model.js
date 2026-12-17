@@ -2,7 +2,6 @@
 // Plain functions over plain objects. No page code, so the tests run them outside a browser.
 // The open document is only read. Nothing here changes it or keeps a part of it.
 import * as Engine from "../engine/index.js";
-import { all, kids, attr } from "../engine/xml.js";
 
 export const DEFAULT_NAME = "Interlocking_test";
 const NAME_RULE = /[\\/:*?"<>|]/;
@@ -117,21 +116,14 @@ export function planSignals(state) {
  *   nodes    the logical nodes the substation section maps to an IED, as Device/LogicalNode, sorted
  *   lnTypes  the type of each logical node of each IED
  *   kinds    the members of each type in the template section: name to type
+ *   model    the same read as the engine's signal check takes it, or null
  */
 export function readDocument(doc) {
-  const none = { open: !!doc, scl: false, ieds: [], nodes: [], lnTypes: new Map(), kinds: new Map() };
+  const none = { open: !!doc, scl: false, ieds: [], nodes: [], lnTypes: new Map(), kinds: new Map(), model: null };
   const root = doc && doc.documentElement;
   if (!root || root.localName !== "SCL") return none;
-  const { ieds, nodes } = Engine.readScd(doc);
-  const ns = root.namespaceURI || null, lnTypes = new Map(), kinds = new Map();
-  const mine = (node, name) => all(node, name).filter((e) => (e.namespaceURI || null) === ns);
-  for (const ied of mine(doc, "IED")) for (const ld of mine(ied, "LDevice")) for (const ln of kids(ld)) {
-    if (ln.localName === "LN0" || ln.localName === "LN") lnTypes.set(`${attr(ied, "name")}${attr(ld, "inst")}/${attr(ln, "prefix")}${attr(ln, "lnClass")}${attr(ln, "inst")}`, attr(ln, "lnType"));
-  }
-  for (const [kind, childTags] of [["LNodeType", ["DO"]], ["DOType", ["SDO", "DA"]], ["DAType", ["BDA"]]]) {
-    for (const t of mine(doc, kind)) kinds.set(attr(t, "id"), new Map(kids(t).filter((c) => childTags.includes(c.localName)).map((c) => [attr(c, "name"), attr(c, "type")])));
-  }
-  return { open: true, scl: true, ieds, nodes: Array.from(nodes).sort(), lnTypes, kinds };
+  const model = Engine.readSignalModel(doc), { ieds, nodes, lnTypes, kinds } = model;
+  return { open: true, scl: true, ieds, nodes: Array.from(nodes).sort(), lnTypes, kinds, model };
 }
 /**
  * A reader that reads the document once for each version. A host can change the content of the document and
@@ -161,21 +153,22 @@ export const pickedAddress = (node, object, attribute) => (node && object ? `${n
 // ---------------------------------------------------------------- the signal check and the plan
 /**
  * Checks every signal against the open document.
- * @param {object} state @param {XMLDocument|null} doc  null: only the form of each address is checked
+ * @param {object} state @param {XMLDocument|null} doc  the open document. It is not read here.
  * @param {ReturnType<typeof readDocument>} read
  * @returns {{results: {key: string, name: string, address: string, ok: boolean, problem: string}[], device: string|null, ok: boolean}}
  */
 export function checkState(state, doc, read) {
   const g = planSignals(state), list = g.control.concat([g.assess], g.command ? [g.command] : []);
   const keys = g.control.map((_, i) => "in" + i).concat(["out"], g.command ? ["cmd"] : []);
-  const usable = read.scl ? doc : null;
-  const results = Engine.checkSignals(usable, list).map((r, i) => ({ key: keys[i], ...r }));
-  const device = usable ? Engine.findDevice(read.ieds, g.assess.address) : null;
-  return { results, device, ok: !!usable && results.every((r) => r.ok) && !!device };
+  // the document itself is not read here: the check works on what was read of it before
+  const results = Engine.checkSignalsIn(read.model, list).map((r, i) => ({ key: keys[i], ...r }));
+  const device = read.scl ? Engine.findDevice(read.ieds, g.assess.address) : null;
+  return { results, device, ok: read.scl && results.every((r) => r.ok) && !!device };
 }
 /**
  * Makes the neutral test plan and the StationScout file. Throws a PlanError with a message for the user.
- * @param {object} state @param {XMLDocument|null} doc @param {ReturnType<typeof readDocument>} read
+ * @param {object} state @param {XMLDocument|null} doc  the open document. It is not read here.
+ * @param {ReturnType<typeof readDocument>} read
  * @param {{windows?: boolean}} [options]  windows: write Windows line ends, as the website does on Windows
  * @returns {{plan: object, fileName: string, text: string, steps: number, problems: string[]}}
  */
@@ -189,8 +182,8 @@ export function generate(state, doc, read, { windows = false } = {}) {
   const check = checkState(state, doc, read);
   if (!check.results.every((r) => r.ok)) throw new Engine.PlanError("Correct the problems in the signal list first.");
   if (!check.device) throw new Engine.PlanError("No device in the open document matches the Output1 address.");
-  const plan = Engine.makeTestPlan({ name, formula: state.formula, signals: planSignals(state), testType: state.testType,
-    method: state.method, origin: state.origin, reference: state.reference }, doc);
+  const plan = Engine.buildTestPlan({ name, formula: state.formula, signals: planSignals(state), testType: state.testType,
+    method: state.method, device: check.device, origin: state.origin, reference: state.reference });
   const { text, steps, problems } = Engine.exportStationScout(plan);
   return { plan, fileName: name + ".json", text: windows ? text.replace(/\n/g, "\r\n") : text, steps, problems };
 }

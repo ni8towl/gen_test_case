@@ -21,7 +21,7 @@ export { PlanError } from "./errors.js";
 export { MAX_INPUTS, checkFormula, truthRows } from "./formula.js";
 export { smartRows } from "./reduction.js";
 export { parse } from "./xml.js";
-export { readScd, findDevice, missingSignals, checkSignals } from "./scl.js";
+export { readScd, findDevice, missingSignals, checkSignals, readSignalModel, checkSignalsIn } from "./scl.js";
 export { readPlc, SUPPORTED_BLOCKS } from "./plcopen.js";
 export { ROLES, SOURCES, makeSignal, withAddress, withCandidate, disagrees, signalsFromAddresses } from "./signals.js";
 export { LOGIC_ORIGINS, makeLogic } from "./logic.js";

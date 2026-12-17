@@ -5,8 +5,8 @@
 // The host sets `doc` (the open document) and `docVersion` (it changes with every edit). Some hosts set
 // `editCount` in place of `docVersion`, and some set `docName`. Nothing else is needed.
 // A host can change the content of the document and keep the same object. So the screen reads the document
-// again whenever the version changes. What it shows of the document (the counts, the lists of the picker) is
-// read once for each version. The signal check is made once for each version and each set of addresses.
+// again whenever the version changes, and reads it once for each version. The lists of the picker, the signal
+// check and the plan all work from that one read.
 // The plugin never changes the document and sends no edit. The test plan is a download.
 // The logic is in ../engine, the part with no screen in ./model.js. No file leaves the computer.
 import * as Engine from "../engine/index.js";

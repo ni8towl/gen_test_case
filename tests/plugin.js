@@ -82,6 +82,14 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("check: no document, form only", !noDoc.ok && noDoc.device === null && noDoc.results.every((r) => r.ok));
   check("check: not an SCL file, form only", !Model.checkState(withCommand, logic(), notScl).ok && Model.checkState(withCommand, logic(), notScl).results.every((r) => r.ok));
 
+  // one read serves every check: the document is not touched again, and the answers are those of the engine's own check
+  const poison = new Proxy({}, { get() { throw new Error("the document was read again"); } });
+  const again = Model.checkState(withCommand, poison, first);
+  check("check: works from the one read of the document", JSON.stringify(again) === JSON.stringify(good) && Model.generate(withCommand, poison, first).steps === 65);
+  const list = [["Input1", "AA1D1Q05Q1CBSW/XSWI2.Poss.stVal"], ["Input2", "AA1D1Q05Q1CBSW/XSWI1.Pos.stVal"], ["Input3", "AA1D1Q05Q1CBSW/XSWI1.Pos.stVal"], ["Output1", "X/Y1.Pos"], ["Send1", ""], ["Input4", "bad"]];
+  check("engine: checkSignalsIn gives the answers of checkSignals", JSON.stringify(Engine.checkSignalsIn(Engine.readSignalModel(scd), list)) === JSON.stringify(Engine.checkSignals(scd, list))
+    && JSON.stringify(Engine.checkSignalsIn(null, list)) === JSON.stringify(Engine.checkSignals(null, list)) && Engine.checkSignals(scd, list).some((r) => !r.ok));
+
   // ------------------------------------------------------------------ the plan and the file
   const named = (state, name) => Model.setName(state, name), smart = (state) => Model.setMethod(state, "smart reduction");
   const every = Model.generate(named(withCommand, "example_from_file"), scd, first);
