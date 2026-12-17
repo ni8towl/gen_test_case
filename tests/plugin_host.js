@@ -354,6 +354,30 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await full.evaluate((t) => window.host.swap(t), implemented); await pause();
     check("2.1: no error on either screen", shortPage.errors.length === 0 && full.errors.length === 0, shortPage.errors.concat(full.errors).join(" | "));
 
+    // the website: the SCD file can be imported on the first step, before the logic, and says what it describes
+    const first = await browser.newPage();
+    await watch(first);
+    await first.goto(base + "/index.html");
+    await first.waitForFunction(() => window.logicTestStarted);
+    const scdFirst = path.join(work, "station_behavior.scd"); fs.writeFileSync(scdFirst, implemented);
+    check("SCD on the first step: the button is there", await first.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display !== "none" && document.getElementById("scdLine").hidden));
+    await (await first.$("#scdFile0")).uploadFile(scdFirst);
+    await first.waitForFunction(() => !document.getElementById("scdLine").hidden);
+    const lineText = await first.evaluate(() => document.getElementById("scdLine").textContent);
+    check("SCD on the first step: it names the BehaviorDescription and its variables", lineText.startsWith("SCD file: station_behavior.scd. It describes 2 BehaviorDescriptions: BayInterlock (S1/V1/B1/Interlocking: inputs QB1_Pos, QB2_Pos, Spare; output EnaCls); PendingInterlock (S1/V1/B2/Pending: inputs QB1_Pos, QB2_Pos; output EnaCls).")
+      && lineText.includes("Import the logic file to draw the gates and take its signals.") && await first.evaluate(() => document.getElementById("scdName").textContent === "station_behavior.scd"), lineText);
+    await (await first.$("#plcFile")).uploadFile(logicFile);
+    await first.waitForFunction(() => document.getElementById("formula").value === "(Input1 and Input2)");
+    check("SCD on the first step, then the logic: the addresses fill the tiles", (await first.evaluate(() => document.getElementById("scdLine").textContent)) === "SCD file: station_behavior.scd. Signals from the BehaviorDescription BayInterlock (S1/V1/B1/Interlocking)."
+      && await first.evaluate(() => Array.from(document.querySelectorAll("#draw text")).filter((t) => / · SCD file$/.test(t.textContent)).length === 3)
+      && (await first.evaluate(() => document.getElementById("m0").textContent)).includes("Its signals come from the BehaviorDescription BayInterlock"));
+    await first.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
+    check("SCD on the first step: the second step has it, and every signal is found", (await first.evaluate(() => document.getElementById("chkText").textContent)) === "All 3 signals are in the SCD file.");
+    await first.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
+    await first.evaluate(() => document.getElementById("clear").click());
+    check("SCD on the first step: the drawing cleared, the line describes the file again", (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("It describes 2 BehaviorDescriptions") && first.errors.length === 0, first.errors.join(" | "));
+    check("full screen in an editor: no Import SCD file button", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display === "none" && !document.getElementById("scdLine").hidden));
+
     // the website outside a frame is as before: no note about an editor
     check("website alone: no editor note", await sitePage.evaluate(() => document.getElementById("hostNote").hidden && !document.documentElement.dataset.embed));
 

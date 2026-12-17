@@ -139,7 +139,7 @@ function setN(n) {
   changed();
   if (E.typed) $("formula").value = Array.from({ length: n }, (_, i) => "Input" + (i + 1)).join(" or ");
 }
-function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; dropLogicLink(); if (!E.typed) $("formula").value = ""; draw(); }
+function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; dropLogicLink(); scdLine(); if (!E.typed) $("formula").value = ""; draw(); }
 function logicOk() {
   if (!E.typed && !E.valid && !validate()) return false;
   const problem = Engine.checkFormula($("formula").value, S.n);
@@ -353,6 +353,30 @@ function goSignal(sig) {
 async function loadScd(file) {
   const text = await xmlText(file), r = call(() => Engine.parse(text));
   S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
+  if (S.step === 0) { draw(); say(); }
+}
+// The line under the first toolbar: what the SCD file says about the logic, so the user sees it while drawing or
+// importing, whichever file comes first. The SCD file of a function modelling tool holds the functions, their
+// BehaviorDescription and the bindings of its variables, but not the gates: those come from the logic file.
+const BEHAVIORS = new WeakMap();
+function behaviorsOf(doc) {
+  if (!BEHAVIORS.has(doc)) { const r = call(() => Engine.readBehaviors(doc)); BEHAVIORS.set(doc, r.ok || []); }
+  return BEHAVIORS.get(doc);
+}
+function scdLine() {
+  const el = $("scdLine");
+  if (!S.hasScd) { el.hidden = true; return; }
+  const name = esc(HOST.on && HOST.inUse ? "the SCD file open in the editor" : $("scdName").textContent || "the SCD file"), describe = (b) =>
+    `<b>${esc(b.name)}</b> (${esc(b.path)}: input${b.inputs.length !== 1 ? "s" : ""} ${b.inputs.map((v) => esc(v.varName)).join(", ") || "none"}; output ${b.outputs.map((v) => esc(v.varName)).join(", ") || "none"})`;
+  el.hidden = false; el.className = "hint scdline";
+  if (!S.scd) { el.className += " bad"; el.textContent = "The SCD file could not be read."; return; }
+  if (S.bd) { el.innerHTML = `SCD file: ${name}. Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> (${esc(S.bd.path)}).`; return; }
+  if (S.logic && S.bdChoices.length > 1) { el.innerHTML = `SCD file: ${name}. ${S.bdChoices.length} BehaviorDescriptions fit this logic: choose one in the next step.`; return; }
+  const all = behaviorsOf(S.scd);
+  if (S.logic) { el.innerHTML = `SCD file: ${name}.` + (S.logic.format === "IEC 61131-10" ? " It has no BehaviorDescription that fits this logic, so type the addresses in the tiles." : ""); return; }
+  el.innerHTML = `SCD file: ${name}. ` + (!all.length ? "It has no BehaviorDescription. Draw the logic and type the addresses, or import the logic file."
+    : all.length === 1 ? `It describes ${describe(all[0])}. Import its logic file to draw the gates and take these signals.`
+    : `It describes ${all.length} BehaviorDescriptions: ${all.slice(0, 3).map(describe).join("; ")}${all.length > 3 ? `; and ${all.length - 3} more` : ""}. Import the logic file to draw the gates and take its signals.`);
 }
 
 // Inside an editor. The OpenSCD plugin shows this page in a frame and sends the SCL file that is open in the
@@ -474,7 +498,8 @@ function dropLogicLink() {
   // the addresses stay, and they are the user's now
   S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") S.src.out = "manual";
   S.logic = null; S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = []; S.bdPick = null; }
-function applyScl() {
+function applyScl() { applyScl0(); scdLine(); }
+function applyScl0() {
   const before = S.bd;
   S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = [];
   if (S.origin === "scl file reference") S.origin = "plcopen file";
@@ -520,7 +545,7 @@ function checkSignals() {
   const head = S.bd ? `<div class="ck src">Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> of the SCD file (${esc(S.bd.path)}).${choose}</div>`
     : S.bdChoices.length > 1 ? `<div class="ck src">${S.bdChoices.length} BehaviorDescriptions of the SCD file fit this logic. Choose the one to test:${choose}</div>`
     // a logic from a function modelling tool, but the SCD file says nothing about it: say so, so nobody wonders why the addresses stay empty
-    : S.hasScd && S.scd && S.logic && S.logic.format === "IEC 61131-10" ? `<div class="ck src">This SCD file has no BehaviorDescription that fits the logic <b>${esc(S.logic.program || "of the file")}</b>, so it gives no addresses. Load the SCD file saved from the same project in the function modelling tool, or type the addresses.</div>` : "";
+    : S.hasScd && S.scd && S.logic && S.logic.format === "IEC 61131-10" ? `<div class="ck src">This SCD file has no BehaviorDescription that fits ${S.logic.program ? `the logic <b>${esc(S.logic.program)}</b>` : "this logic"}, so it gives no addresses. Load the SCD file saved from the same project in the function modelling tool, or type the addresses.</div>` : "";
   $("chk").innerHTML = head + r.ok.map((x) => { const sig = sigOf(x.name), why = !x.address && noteOf(sig) ? noteOf(sig) : x.problem, alt = altOf(sig);
     return `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
 <span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(why)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sig}">Go to the signal</button>`}</div>`
@@ -641,8 +666,9 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wn")
 $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
 $("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
 $("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
+$("scdFile0").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
 { const b = $("hostUse"); if (b) b.onclick = useHostFile; }      // a page saved before this button existed has none
-$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; dropLogicLink(); if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
+$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; dropLogicLink(); scdLine(); if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
 $("formula").oninput = () => { S.plan = null; };
 $("nSel").onchange = (e) => setN(+e.target.value);
 $("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; $("gen").onclick = generate;

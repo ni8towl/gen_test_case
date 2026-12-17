@@ -30,12 +30,14 @@
       <div class="card grow" id="edCard">
         <div class="tools">
           <label class="btn sm">Import FBD file<input type="file" id="plcFile" accept=".xml" hidden></label>
+          <label class="btn sm" id="scdBtn0">Import SCD file<input type="file" id="scdFile0" accept=".scd,.xml" hidden></label>
           <button class="btn sm" id="ex">Load the example</button>
           <span class="st" id="plcSt"></span>
           <span class="sp"></span>
           <span class="tl">Signal type</span>
           <div class="seg" id="seg"><button data-t="2" class="a">Switchgear position</button><button data-t="1">Single point</button></div>
         </div>
+        <div class="hint scdline" id="scdLine" hidden></div>
         <div class="tools">
           <span class="tl">Inputs</span><select id="nSel"></select>
           <span class="tl" id="chipLab">Drag a gate</span>
