@@ -76,7 +76,7 @@
         <ConnectivityNode name="L1" pathName="AA1/D1/Q01/L1"/>
         <ConnectivityNode name="L11" pathName="AA1/D1/Q01/L11"/>
         <ConnectivityNode name="L12" pathName="AA1/D1/Q01/L12"/>
-        <Function desc="Interlocking of disconnector QB1" name="Interlocking" uuid="1495c8e4-0a3f-5460-9db6-40f609214beb">
+        <Function desc="Interlocking of disconnector QB1" name="Interlocking">
           <Private type="eIEC61850-6-100">
             <eIEC61850-6-100:BehaviorDescription desc="Close enable of QB1. Logic: interlocking_FBD_61131-3.xml" fileReference="interlocking_FBD_61131-3.xml" format="IEC 61131" isSimulation="false" isSpecification="true" name="QB1Interlocking" uuid="81d9513f-5090-5390-9c3e-360d7331f3d3">
               <eIEC61850-6-100:InputVar doName="Pos" lnodeUuid="bdc37a90-ed1c-54ca-a54b-89aa2431fda5" varName="Input1" dataName="CSWI1.Pos"/>
