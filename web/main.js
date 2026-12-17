@@ -130,6 +130,7 @@ function setTyped(on) {
   $("formula").readOnly = !on;
   $("manual").textContent = on ? "Use the diagram" : "Type the formula";
   for (const id of ["chips", "chipLab", "del", "clear", "val"]) $(id).style.visibility = on ? "hidden" : "";
+  scdLine(); // the line names "the drawing" or "the formula"
 }
 function setN(n) {
   S.n = n; S.plan = null;
@@ -580,8 +581,8 @@ function checkSignals() {
   const altOf = (sig) => (sig === "out" ? S.alt.out : sig.startsWith("in") ? S.alt.in[+sig.slice(2)] : "") || "";
   const choose = S.bdChoices.length > (S.bindNeed ? 0 : 1) ? ` <select data-bd aria-label="BehaviorDescription">${(S.bd ? "" : '<option value="">Choose one</option>') + S.bdChoices.map((k) => `<option value="${esc(k)}"${S.bd && S.bd.key === k ? " selected" : ""}>${esc(optionText(k))}</option>`).join("")}</select>` : "";
   const head = S.bd ? `<div class="ck src">Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> of the SCD file (${esc(S.bd.path)}).${choose}</div>`
-    : S.bindNeed ? `<div class="ck src">${waitText(E.typed ? "the formula" : "the drawing")}${S.bdChoices.length ? ` Or use one that fits:${choose}` : ""}</div>`
-    : S.bdChoices.length > 1 ? `<div class="ck src">${S.bdChoices.length} BehaviorDescriptions of the SCD file fit ${S.logic ? "this logic" : "the drawing"}. Choose the one to test:${choose}</div>`
+    : S.bindNeed ? `<div class="ck src">${waitText(E.typed ? "the formula" : "the drawing")}${S.bdChoices.length ? ` Or use one that fits ${E.typed ? "the formula" : "the drawing"}:${choose}` : ""}</div>`
+    : S.bdChoices.length > 1 ? `<div class="ck src">${S.bdChoices.length} BehaviorDescriptions of the SCD file fit ${S.logic ? "this logic" : E.typed ? "the formula" : "the drawing"}. Choose the one to test:${choose}</div>`
     // a logic from a function modelling tool, but the SCD file says nothing about it: say so, so nobody wonders why the addresses stay empty
     : S.hasScd && S.scd && S.logic && S.logic.format === "IEC 61131-10" ? `<div class="ck src">This SCD file has no BehaviorDescription that fits ${S.logic.program ? `the logic <b>${esc(S.logic.program)}</b>` : "this logic"}, so it gives no addresses. Load the SCD file saved from the same project in the function modelling tool, or type the addresses.</div>` : "";
   $("chk").innerHTML = head + r.ok.map((x) => { const sig = sigOf(x.name), why = !x.address && noteOf(sig) ? noteOf(sig) : x.problem, alt = altOf(sig);

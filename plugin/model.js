@@ -101,7 +101,7 @@ export function applyScl(state, read) {
   if (logic) { fits = Engine.fittingBehaviors(read.behaviors, logic); m = Engine.matchBehavior(read.behaviors, logic, state.pick); bind = m ? Engine.bindingOf(m) : null; }
   else if (!state.logic && read.scl) {
     // no logic file: once bound, the variable names decide; a different number of inputs waits
-    if (bind) { const r = Engine.rebindBehavior(read.behaviors, bind, n); if (r.gone) { bind = null; base.pick = null; } else { m = r.m; base.need = r.need; fits = Engine.shapedBehaviors(read.behaviors, n); } }
+    if (bind) { const r = Engine.rebindBehavior(read.behaviors, bind, n); if (r.gone) { bind = null; base.pick = null; } else { m = r.m; base.need = r.need; base.needName = r.name; fits = Engine.shapedBehaviors(read.behaviors, n); } }
     // first binding: a BehaviorDescription with one output and as many inputs as the formula, in the order of the file
     if (!bind) { fits = Engine.shapedBehaviors(read.behaviors, n); m = Engine.bindBehavior(read.behaviors, n, base.pick); if (m) bind = Engine.bindingOf(m); }
   }
