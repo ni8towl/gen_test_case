@@ -230,13 +230,24 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     check("full screen, content swapped: the signals are checked again", (await inFrame(() => document.getElementById("chkText").textContent)).startsWith("0 of 7 signals are correct."), await inFrame(() => document.getElementById("chkText").textContent));
     await full.evaluate((text) => window.host.swap(text), fullBefore); await pause();
     check("full screen, content back: found again", (await inFrame(() => document.getElementById("chkText").textContent)).startsWith("All 7 signals"));
-    // the example brings its own SCD file; one button goes back to the file of the editor
+    // inside an editor the example brings its logic and signals only: the SCD file stays the one in the editor,
+    // and the check follows that file while it is built (top down: a new project first, the station later)
+    await full.evaluate(() => window.host.open('<?xml version="1.0" encoding="UTF-8"?><SCL xmlns="http://www.iec.ch/61850/2003/SCL" version="2007" revision="B"><Header id="new"/></SCL>')); await pause();
     await step(0);
     await inFrame(() => document.getElementById("ex").click());
-    await frame.waitForFunction(() => document.getElementById("m0").textContent.startsWith("Example loaded"));
-    check("full screen, example: its own file is in use, and the page says so", await inFrame(() => document.getElementById("scdName").textContent === "20240610_NUCBX1.scd" && document.getElementById("hostText").textContent === "This is not the file open in the editor." && getComputedStyle(document.getElementById("hostUse")).display !== "none"));
+    await frame.waitForFunction(() => document.getElementById("m0").textContent.startsWith("Example logic and signals loaded."));
+    await inFrame(() => document.querySelector('#seg button[data-t="2"]').click());
+    await step(1);
+    check("full screen, example in a new project: the file of the editor stays in use", await inFrame(() => document.getElementById("scdName").textContent.includes("(open in the editor)") && document.getElementById("chkText").textContent.startsWith("0 of 8 signals are correct.")
+      && Array.from(document.querySelectorAll("#chk .m")).every((m) => /^Logical node \w+ is not in the SCD file\.$/.test(m.textContent))), await inFrame(() => document.getElementById("chkText").textContent));
+    await full.evaluate((text) => window.host.swap(text), fullBefore); await pause();
+    check("full screen, example: the check passes once the station is built in the editor", (await inFrame(() => document.getElementById("chkText").textContent)) === "All 8 signals are in the SCD file.");
+    // a file chosen with Browse; one button goes back to the file of the editor
+    await (await frame.$("#scdFile")).uploadFile(path.join(ROOT, "examples", "20240610_NUCBX1.scd"));
+    await frame.waitForFunction(() => document.getElementById("scdName").textContent === "20240610_NUCBX1.scd");
+    check("full screen, Browse: its own file is in use, and the page says so", await inFrame(() => document.getElementById("hostText").textContent === "This is not the file open in the editor." && getComputedStyle(document.getElementById("hostUse")).display !== "none"));
     await full.evaluate(() => window.host.bump()); await pause();
-    check("full screen, example: an edit in the editor does not replace it", await inFrame(() => document.getElementById("scdName").textContent === "20240610_NUCBX1.scd"));
+    check("full screen, Browse: an edit in the editor does not replace it", await inFrame(() => document.getElementById("scdName").textContent === "20240610_NUCBX1.scd"));
     await inFrame(() => document.getElementById("hostUse").click());
     check("full screen: back to the file of the editor", await inFrame(() => document.getElementById("scdName").textContent.includes("(open in the editor)") && getComputedStyle(document.getElementById("hostUse")).display === "none"));
     await full.evaluate(() => window.host.close()); await pause();

@@ -42,7 +42,8 @@ The whole tool also runs inside an OpenSCD editor, as a plugin. Add a plugin by 
 The plugin shows the same screens as the website, in a tab of the editor: the Logic test with the gate editor, and the Signal test.
 
 - The Logic test uses the SCL file that is open in the editor as its SCD file, so there is no SCD file to load. It follows every change you make in the editor.
-- You can still load another SCD file, or the example. One button then goes back to the file of the editor.
+- "Load the example" brings the example logic and its signals only. The SCD file stays the one in the editor, so you can build the station there, top down, and watch each signal pass as you map it. To try the example SCD file, download it and open it in the editor.
+- You can still choose Browse to use another SCD file. One button then goes back to the file of the editor.
 - If you look at another tab of the editor and come back, the work of the Logic test is still there.
 - The JSON test plan is the same file the website makes for the same inputs.
 

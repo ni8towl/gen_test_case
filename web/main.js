@@ -503,6 +503,9 @@ async function example() {
   const get = async (p, n) => new File([await (await fetch(p)).blob()], n);
   S.cmd = "AA1D1Q01Q1QB1/CSWI1.Pos"; S.src.cmd = "manual";
   await loadPlc(await get("examples/interlocking_FBD_61131-3.xml", "interlocking_FBD_61131-3.xml"));
+  // Inside an editor the SCD file is the one the user builds there: the example brings its logic and its
+  // signals only, and the check follows the file in the editor as it grows.
+  if (HOST.on) return say("Example logic and signals loaded. The SCD file stays the one in use. To try the example SCD file, download it in the next step and open it in the editor.", "ok");
   await loadScd(await get("examples/20240610_NUCBX1.scd", "20240610_NUCBX1.scd"));
   say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
 }
