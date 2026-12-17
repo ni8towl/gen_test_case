@@ -88,6 +88,30 @@ export function fittingBehaviors(behaviors, logic) {
  * @param {string|null} [path]  the id of the BehaviorDescription the user chose, when several fit
  * @returns {{behavior: Behavior, inputs: BoundVar[], output: BoundVar} | null}  inputs in the order of the logic
  */
+/**
+ * The BehaviorDescriptions that a logic drawn or typed by the user (with no logic file) can use: those with one output
+ * and the given number of inputs. With n = 0, every BehaviorDescription with one output. The inputs are taken in their order in the SCL file.
+ * @param {Behavior[]} behaviors
+ * @param {number} n
+ * @returns {Behavior[]}
+ */
+export function shapedBehaviors(behaviors, n) {
+  return behaviors.filter((b) => b.outputs.length === 1 && b.inputs.length > 0 && b.inputs.length <= 10 && (!n || b.inputs.length === n));
+}
+/**
+ * Binds a logic with no logic file to a BehaviorDescription: the chosen one, else the only one of its shape (see
+ * shapedBehaviors). Input i of the logic is the i-th InputVar. Returns null when several fit and none is chosen,
+ * and when the chosen one does not fit: then no other is guessed in its place.
+ * @param {Behavior[]} behaviors
+ * @param {number} n  the number of inputs, or 0 when the logic is not drawn yet
+ * @param {string|null} [path]  the id of the chosen one
+ * @returns {{behavior: Behavior, inputs: BoundVar[], output: BoundVar}|null}
+ */
+export function bindBehavior(behaviors, n, path = null) {
+  const fits = shapedBehaviors(behaviors, n), chosen = path ? fits.filter((b) => b.id === path) : [];
+  const behavior = path ? (chosen.length === 1 ? chosen[0] : null) : fits.length === 1 ? fits[0] : null;
+  return behavior ? { behavior, inputs: behavior.inputs.slice(), output: behavior.outputs[0] } : null;
+}
 export function matchBehavior(behaviors, logic, path = null) {
   const fits = fittingBehaviors(behaviors, logic);
   const chosen = path ? fits.filter((b) => b.id === path) : [];

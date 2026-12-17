@@ -63,7 +63,9 @@ export function setFormula(state, formula) {
   // the addresses stay, and they are the user's now: an address read from the document is "manual" from here on
   const next = withInputs(state, n), clear = (s) => ({ ...(s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address, source: "manual" }) : s), candidate: null });
   return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: clear(next.command),
-    formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {}, choices: [], pick: null };
+    formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {}, choices: [],
+    // the formula goes on with the same function: its BehaviorDescription stays the chosen one, never another one
+    pick: state.bd ? state.bd.key : state.pick };
 }
 /**
  * The state after a PLCopen XML logic file was opened. An address written in the file gets the source "codesys".
@@ -94,10 +96,13 @@ export function applyScl(state, read) {
     control: state.control.map((s) => ({ ...s, candidate: null })), assess: { ...state.assess, candidate: null } };
   const logic = state.logic && read.scl && state.logic.inputs.length === state.control.length
     ? { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output } } : null;
-  const fits = logic ? Engine.fittingBehaviors(read.behaviors, logic) : [], m = logic ? Engine.matchBehavior(read.behaviors, logic, state.pick) : null;
+  // no logic file: a BehaviorDescription with one output and as many inputs as the formula gives the addresses
+  const free = !state.logic && read.scl;
+  const fits = logic ? Engine.fittingBehaviors(read.behaviors, logic) : free ? Engine.shapedBehaviors(read.behaviors, state.control.length) : [];
+  const m = logic ? Engine.matchBehavior(read.behaviors, logic, state.pick) : free ? Engine.bindBehavior(read.behaviors, state.control.length, state.pick) : null;
   if (fits.length > 1) base.choices = fits.map((b) => b.id);
   const take = (s, v) => {
-    if (!s.address.trim() || s.source === "scl") return Engine.makeSignal({ role: s.role, variable: s.variable, address: v.address, source: "scl" });
+    if (!s.address.trim() || s.source === "scl" || (v.address && s.address.trim() === v.address)) return Engine.makeSignal({ role: s.role, variable: s.variable, address: v.address, source: "scl" });
     return v.address && v.address !== s.address.trim() ? Engine.withCandidate(s, v.address, "scl") : s;
   };
   if (!m) {

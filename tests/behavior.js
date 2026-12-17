@@ -144,6 +144,16 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const plan = E.makeTestPlan({ name: "t", formula: logic.formula, signals, testType: "switchgear", method: "every combination", origin: "scl file reference", reference: m.behavior.path + "/" + m.behavior.name }, scd);
   check("plan: made from the SCL addresses", plan.device === "DEMO1" && plan.logic.origin === "scl file reference" && plan.signals.control.every((s) => s.source === "scl") && E.exportStationScout(plan).problems.length === 0);
 
+  // no logic file: bind by shape (one output, as many inputs), never guess between several or switch from the chosen one
+  {
+    const bs = E.readBehaviors(parse(fixture("synthetic_behavior.scd")));
+    check("shape: every BehaviorDescription with one output when nothing is drawn", E.shapedBehaviors(bs, 0).map((b) => b.name).join() === "BayInterlock,PendingInterlock");
+    check("shape: two inputs, the one with two inputs", E.shapedBehaviors(bs, 2).map((b) => b.name).join() === "PendingInterlock" && E.bindBehavior(bs, 2).behavior.name === "PendingInterlock");
+    check("shape: several fit, none is guessed", E.bindBehavior(bs, 0) === null);
+    const b1 = bs.find((b) => b.name === "BayInterlock"), m = E.bindBehavior(bs, 0, b1.id);
+    check("shape: the chosen one, inputs in the order of the file", m.behavior === b1 && m.inputs.map((v) => v.varName).join() === "QB1_Pos,QB2_Pos,Spare" && m.output.varName === "EnaCls" && m.inputs[0].address === "DEMO1CTRL/XSWI1.Pos.stVal");
+    check("shape: a chosen one that does not fit gives nothing, never another", E.bindBehavior(bs, 2, b1.id) === null);
+  }
   // only a node that is specified but not placed in an IED is marked "specified"
   {
     const bs = E.readBehaviors(parse(fixture("synthetic_behavior.scd"))), pend = bs.find((b) => b.name === "PendingInterlock"), impl = bs.find((b) => b.name === "BayInterlock");

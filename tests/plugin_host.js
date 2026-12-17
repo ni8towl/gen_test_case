@@ -368,8 +368,15 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await (await first.$("#scdFile0")).uploadFile(scdFirst);
     await first.waitForFunction(() => !document.getElementById("scdLine").hidden);
     const lineText = await first.evaluate(() => document.getElementById("scdLine").textContent);
-    check("SCD on the first step: it names the BehaviorDescription and its variables", lineText.startsWith("SCD file: station_behavior.scd. It describes 2 BehaviorDescriptions: BayInterlock (S1/V1/B1/Interlocking: inputs QB1_Pos, QB2_Pos, Spare; output EnaCls); PendingInterlock (S1/V1/B2/Pending: inputs QB1_Pos, QB2_Pos; output EnaCls).")
-      && lineText.includes("Import the logic file to draw the gates and take its signals.") && await first.evaluate(() => document.getElementById("scdName").textContent === "station_behavior.scd"), lineText);
+    check("SCD on the first step: it names the BehaviorDescription and its variables", lineText.startsWith("SCD file: station_behavior.scd. 2 BehaviorDescriptions fit the drawing. Choose the one to test:") && await first.evaluate(() => document.getElementById("scdName").textContent === "station_behavior.scd"), lineText);
+    // no logic file yet: two BehaviorDescriptions fit an empty drawing, so the page asks which one; the chosen one fills the tiles
+    check("SCD first, nothing drawn: two fit, the page asks", await first.evaluate(() => document.querySelectorAll("#scdLine select[data-bd] option").length === 3) && lineText.includes("2 BehaviorDescriptions fit the drawing"), lineText);
+    await first.evaluate(() => { const sel = document.querySelector("#scdLine select[data-bd]"); sel.value = "S1/V1/B1/Interlocking/BayInterlock"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    check("SCD first, one chosen: the tiles take its signals, three inputs", await first.evaluate(() => document.getElementById("nSel").value === "3" && document.querySelectorAll("#draw input.ti")[1].value === "DEMO1CTRL/XSWI1.Pos.stVal"
+      && Array.from(document.querySelectorAll("#draw text")).filter((t) => / · SCD file$/.test(t.textContent)).length === 4) && (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("Import its logic file to draw the gates, or draw them."));
+    await first.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
+    check("SCD first, one chosen: every signal is in the SCD file", (await first.evaluate(() => document.getElementById("chkText").textContent)) === "All 4 signals are in the SCD file.");
+    await first.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
     await (await first.$("#plcFile")).uploadFile(logicFile);
     await first.waitForFunction(() => document.getElementById("formula").value === "(Input1 and Input2)");
     check("SCD on the first step, then the logic: the addresses fill the tiles", (await first.evaluate(() => document.getElementById("scdLine").textContent)) === "SCD file: station_behavior.scd. Signals from the BehaviorDescription BayInterlock (S1/V1/B1/Interlocking)."
@@ -379,7 +386,7 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     check("SCD on the first step: the second step has it, and every signal is found", (await first.evaluate(() => document.getElementById("chkText").textContent)) === "All 3 signals are in the SCD file.");
     await first.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
     await first.evaluate(() => document.getElementById("clear").click());
-    check("SCD on the first step: the drawing cleared, the line describes the file again", (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("It describes 2 BehaviorDescriptions") && first.errors.length === 0, first.errors.join(" | "));
+    check("SCD on the first step: the drawing cleared, the chosen BehaviorDescription stays", (await first.evaluate(() => document.getElementById("scdLine").textContent)).startsWith("SCD file: station_behavior.scd. Signals from the BehaviorDescription BayInterlock") && first.errors.length === 0, first.errors.join(" | "));
     check("full screen in an editor: no Import SCD file button", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display === "none" && !document.getElementById("scdLine").hidden));
 
     // the website outside a frame is as before: no note about an editor

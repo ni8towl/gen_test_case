@@ -153,6 +153,11 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("scl: the chosen one gives the addresses", chosen.bd.path === "S1/V1/B3/Interlocking" && chosen.control[0].address === "DEMO1CTRL/XSWI2.Pos.stVal" && chosen.assess.address === "DEMO1CTRL/CILO1.EnaOpn.stVal" && chosen.choices.length === 2);
   const switched = Model.chooseBehavior(chosen, "S1/V1/B1/Interlocking/BayInterlock", tread);
   check("scl: another choice replaces the addresses from the document", switched.control[0].address === "DEMO1CTRL/XSWI1.Pos.stVal" && switched.assess.address === "DEMO1CTRL/CILO1.EnaCls.stVal");
+  {
+    // no logic file: a typed formula of three inputs takes the only BehaviorDescription with three inputs and one output
+    const typed = Model.applyScl(Model.setFormula(Model.newState(), "(Input1 and Input2) or Input3"), bread);
+    check("scl, no logic file: the formula's shape takes the BehaviorDescription", typed.bd && typed.bd.name === "BayInterlock" && typed.control[0].address === "DEMO1CTRL/XSWI1.Pos.stVal" && typed.control[0].source === "scl" && typed.assess.address === "DEMO1CTRL/CILO1.EnaCls.stVal");
+  }
   check("scl: a typed formula ends the link to the file", !Model.setFormula(fromScl, "Input1 or Input2").logic && !Model.applyScl(Model.setFormula(fromScl, "Input1 or Input2"), bread).bd);
 
   // ------------------------------------------------------------------ the document is only read

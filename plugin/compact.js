@@ -151,7 +151,7 @@ export class CompactScreen {
   #wire() {
     const $ = (id) => this.#el(id);
     $("file").addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) await this.#openLogic(f); });
-    $("formula").addEventListener("input", (e) => { this.#set(Model.setFormula(this.#state, e.target.value)); this.#el("fileSt").textContent = ""; });
+    $("formula").addEventListener("input", (e) => { this.#set(Model.applyScl(Model.setFormula(this.#state, e.target.value), this.#read())); this.#el("fileSt").textContent = ""; });
     $("rows").addEventListener("input", (e) => { const k = e.target.dataset.key; if (k) this.#set(Model.setAddress(this.#state, k, e.target.value), true); });
     $("rows").addEventListener("change", (e) => { if (e.target.dataset.key) { clearTimeout(this.#timer); this.#refresh(); } });
     $("rows").addEventListener("click", (e) => {
