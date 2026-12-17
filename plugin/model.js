@@ -109,7 +109,7 @@ export function planSignals(state) {
 /**
  * What the screen needs from the open document.
  * @param {XMLDocument|null|undefined} doc
- * @returns {{open: boolean, scl: boolean, ieds: string[], nodes: string[], lnTypes: Map<string, string>, kinds: Map<string, Map<string, string>>}}
+ * @returns {{open: boolean, scl: boolean, ieds: string[], nodes: string[], lnTypes: Map<string, string>, kinds: Map<string, Map<string, string>>, model: object|null}}
  *   open     a document was given
  *   scl      its root element is SCL
  *   ieds     the IED names
@@ -163,7 +163,7 @@ export function checkState(state, doc, read) {
   // the document itself is not read here: the check works on what was read of it before
   const results = Engine.checkSignalsIn(read.model, list).map((r, i) => ({ key: keys[i], ...r }));
   const device = read.scl ? Engine.findDevice(read.ieds, g.assess.address) : null;
-  return { results, device, ok: read.scl && results.every((r) => r.ok) && !!device };
+  return { results, device, ok: read.scl && !!read.model && results.every((r) => r.ok) && !!device };
 }
 /**
  * Makes the neutral test plan and the StationScout file. Throws a PlanError with a message for the user.
