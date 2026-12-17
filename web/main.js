@@ -366,11 +366,14 @@ function behaviorsOf(doc) {
   if (!BEHAVIORS.has(doc)) { const r = call(() => Engine.readBehaviors(doc)); BEHAVIORS.set(doc, r.ok || []); }
   return BEHAVIORS.get(doc);
 }
+// a binding waits: its BehaviorDescription has another number of inputs than the logic
+const waitText = (what) => { const b = behaviorsOf(S.scd).find((x) => x.id === S.bind.key);
+  return `The BehaviorDescription <b>${esc(b ? b.name : S.bind.key)}</b> has ${S.bindNeed} input${S.bindNeed !== 1 ? "s" : ""}, and ${what} has ${S.n}. Set Inputs to ${S.bindNeed} to use its signals.`; };
 // an entry of the choice list: the BehaviorDescription and its variables, in the order they take the tiles
 const optionText = (id) => { const b = S.scd && behaviorsOf(S.scd).find((x) => x.id === id);
   return b ? `${b.name} (${b.path}): ${b.inputs.map((v) => v.varName).join(", ")}; output ${b.outputs.map((v) => v.varName).join(", ")}` : id; };
 function scdLine() {
-  const el = $("scdLine"), choose = () => (S.bdChoices.length > 1 ? ` <select data-bd aria-label="BehaviorDescription">${(S.bd ? "" : '<option value="">Choose one</option>')
+  const el = $("scdLine"), what = E.typed ? "the formula" : "the drawing", choose = () => (S.bdChoices.length > (S.bindNeed ? 0 : 1) ? ` <select data-bd aria-label="BehaviorDescription">${(S.bd ? "" : '<option value="">Choose one</option>')
     + S.bdChoices.map((k) => `<option value="${esc(k)}"${S.bd && S.bd.key === k ? " selected" : ""}>${esc(optionText(k))}</option>`).join("")}</select>` : "");
   if (!S.hasScd) { el.hidden = true; return; }
   const name = esc(HOST.on && HOST.inUse ? "the file open in the editor" : $("scdName").textContent || "the SCD file"), describe = (b) =>
@@ -379,9 +382,9 @@ function scdLine() {
   if (!S.scd) { el.className += " bad"; el.textContent = "The SCD file could not be read."; return; }
   if (S.bd) { el.innerHTML = `SCD file: ${name}. Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> (${esc(S.bd.path)}): `
     + `${S.bd.ins.map((v, i) => `Input${i + 1} is ${esc(v)}`).join(", ")}, Output1 is ${esc(S.bd.out)}.${choose()}`
-    + (S.logic || Object.keys(E.gates).length ? "" : " Import its logic file to draw the gates, or draw them."); return; }
-  if (S.bindNeed) { el.innerHTML = `SCD file: ${name}. The BehaviorDescription <b>${esc(behaviorsOf(S.scd).find((b) => b.id === S.bind.key).name)}</b> has ${S.bindNeed} input${S.bindNeed !== 1 ? "s" : ""}, and the drawing has ${S.n}. Set Inputs to ${S.bindNeed} to use its signals.`; return; }
-  if (S.bdChoices.length > 1) { el.innerHTML = `SCD file: ${name}. ${S.bdChoices.length} BehaviorDescriptions fit ${S.logic ? "this logic" : "the drawing"}. Choose the one to test:${choose()}`; return; }
+    + (S.logic || E.typed || Object.keys(E.gates).length ? "" : " Import its logic file to draw the gates, or draw them."); return; }
+  if (S.bindNeed) { el.innerHTML = `SCD file: ${name}. ${waitText(what)}` + (S.bdChoices.length ? ` Or use one that fits ${what}:${choose()}` : ""); return; }
+  if (S.bdChoices.length > 1) { el.innerHTML = `SCD file: ${name}. ${S.bdChoices.length} BehaviorDescriptions fit ${S.logic ? "this logic" : what}. Choose the one to test:${choose()}`; return; }
   const all = behaviorsOf(S.scd);
   if (S.logic) { el.innerHTML = `SCD file: ${name}.` + (S.logic.format === "IEC 61131-10" ? " It has no BehaviorDescription that fits this logic, so type the addresses in the tiles." : ""); return; }
   el.innerHTML = `SCD file: ${name}. ` + (!all.length ? "It has no BehaviorDescription. Draw the logic and type the addresses, or import the logic file."
@@ -525,7 +528,7 @@ function applyScl0() {
     const all = behaviorsOf(S.scd);
     // Already bound (a logic file was edited, or a BehaviorDescription was taken before): the variable names decide,
     // so Input1 keeps its variable whatever the order in the SCD file. A different number of inputs waits.
-    if (S.bind) { const r = Engine.rebindBehavior(all, S.bind, S.n); if (r.gone) S.bind = null; else { m = r.m; S.bindNeed = r.need; fits = Engine.shapedBehaviors(all, S.n); } }
+    if (S.bind) { const r = Engine.rebindBehavior(all, S.bind, S.n); if (r.gone) { S.bind = null; S.bdPick = null; } else { m = r.m; S.bindNeed = r.need; fits = Engine.shapedBehaviors(all, S.n); } }
     // First binding: a BehaviorDescription with one output and as many inputs as the drawing, input by input in the
     // order of the SCD file. Before any gate is drawn, the number of inputs follows the BehaviorDescription, once.
     if (!S.bind) {
@@ -540,7 +543,8 @@ function applyScl0() {
       }
     }
   }
-  if (fits.length > 1) S.bdChoices = fits.map((b) => b.id);
+  // while a binding waits for its number of inputs, the ones that fit the drawing now are offered, even a single one
+  if (fits.length > 1 || (S.bindNeed && fits.length)) S.bdChoices = fits.map((b) => b.id);
   if (!m) {
     // addresses that came from a BehaviorDescription no longer have one behind them
     // and once the logic is no longer the file's, an address that came from an earlier SCD file is the user's now
@@ -574,8 +578,9 @@ function checkSignals() {
   const sigOf = (n) => (n === "Output1" ? "out" : n === "Send1" ? "cmd" : "in" + (+n.slice(5) - 1));
   const noteOf = (sig) => (sig === "out" ? S.note.out : sig.startsWith("in") ? S.note.in[+sig.slice(2)] : "") || "";
   const altOf = (sig) => (sig === "out" ? S.alt.out : sig.startsWith("in") ? S.alt.in[+sig.slice(2)] : "") || "";
-  const choose = S.bdChoices.length > 1 ? ` <select data-bd aria-label="BehaviorDescription">${(S.bd ? "" : '<option value="">Choose one</option>') + S.bdChoices.map((k) => `<option value="${esc(k)}"${S.bd && S.bd.key === k ? " selected" : ""}>${esc(optionText(k))}</option>`).join("")}</select>` : "";
+  const choose = S.bdChoices.length > (S.bindNeed ? 0 : 1) ? ` <select data-bd aria-label="BehaviorDescription">${(S.bd ? "" : '<option value="">Choose one</option>') + S.bdChoices.map((k) => `<option value="${esc(k)}"${S.bd && S.bd.key === k ? " selected" : ""}>${esc(optionText(k))}</option>`).join("")}</select>` : "";
   const head = S.bd ? `<div class="ck src">Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> of the SCD file (${esc(S.bd.path)}).${choose}</div>`
+    : S.bindNeed ? `<div class="ck src">${waitText(E.typed ? "the formula" : "the drawing")}${S.bdChoices.length ? ` Or use one that fits:${choose}` : ""}</div>`
     : S.bdChoices.length > 1 ? `<div class="ck src">${S.bdChoices.length} BehaviorDescriptions of the SCD file fit ${S.logic ? "this logic" : "the drawing"}. Choose the one to test:${choose}</div>`
     // a logic from a function modelling tool, but the SCD file says nothing about it: say so, so nobody wonders why the addresses stay empty
     : S.hasScd && S.scd && S.logic && S.logic.format === "IEC 61131-10" ? `<div class="ck src">This SCD file has no BehaviorDescription that fits ${S.logic.program ? `the logic <b>${esc(S.logic.program)}</b>` : "this logic"}, so it gives no addresses. Load the SCD file saved from the same project in the function modelling tool, or type the addresses.</div>` : "";

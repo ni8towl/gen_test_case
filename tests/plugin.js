@@ -165,6 +165,11 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
       && typed2.control.map((s) => s.address).join() === fromScl.control.map((s) => s.address).join() && typed2.control.every((s) => s.source === "scl"));
     const three = Model.applyScl(Model.setFormula(fromScl, "Input1 or Input2 or Input3"), bread);
     check("scl: another number of inputs waits, it never takes another function", !three.bd && three.need === 2);
+    // while it waits, the ones that fit the formula now are offered, even a single one, and choosing one takes it
+    const b3 = Model.applyScl(Model.setFormula(Model.newState(), "(Input1 and Input2) or Input3"), bread), two = Model.applyScl(Model.setFormula(b3, "Input1 and Input2"), bread);
+    check("scl: while it waits, the one that fits is offered", !two.bd && two.need === 3 && two.choices.join() === "S1/V1/B2/Pending/PendingInterlock");
+    const taken = Model.chooseBehavior(two, "S1/V1/B2/Pending/PendingInterlock", bread);
+    check("scl: choosing it takes it, the wait ends", taken.bd && taken.bd.name === "PendingInterlock" && taken.need === 0);
   }
 
   // ------------------------------------------------------------------ the document is only read

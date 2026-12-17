@@ -285,10 +285,13 @@ export class CompactScreen {
 
     if ($("formula").value !== s.formula) $("formula").value = s.formula;
     // several BehaviorDescriptions fit the logic (the same interlocking in several bays): the user chooses
-    $("bdRow").hidden = s.choices.length < 2;
-    if (s.choices.length > 1) {
-      $("bdText").textContent = s.bd ? "Other BehaviorDescriptions fit this logic too:" : `${s.choices.length} BehaviorDescriptions of the open document fit this logic. Choose the one to test:`;
-      const opts = (s.bd ? "" : '<option value="">Choose one</option>') + s.choices.map((k) => `<option value="${esc(k)}"${s.bd && s.bd.key === k ? " selected" : ""}>${esc(k)}</option>`).join("");
+    // or, while the BehaviorDescription in use waits for its number of inputs, the ones that fit the formula now
+    const offer = s.choices.length > (s.need ? 0 : 1), what = s.logic ? "this logic" : "the formula";
+    $("bdRow").hidden = !offer;
+    if (offer) {
+      $("bdText").textContent = s.need ? `Or use one that fits ${what}:` : s.bd ? `Other BehaviorDescriptions fit ${what} too:` : `${s.choices.length} BehaviorDescriptions of the open document fit ${what}. Choose the one to test:`;
+      const label = (k) => { const b = read.behaviors.find((x) => x.id === k); return b ? `${b.name} (${b.path}): ${b.inputs.map((v) => v.varName).join(", ")}; output ${b.outputs.map((v) => v.varName).join(", ")}` : k; };
+      const opts = (s.bd ? "" : '<option value="">Choose one</option>') + s.choices.map((k) => `<option value="${esc(k)}"${s.bd && s.bd.key === k ? " selected" : ""}>${esc(label(k))}</option>`).join("");
       if ($("bdSel").dataset.opts !== opts) { $("bdSel").dataset.opts = opts; $("bdSel").innerHTML = opts; }
     }
     const problem = s.formula.trim() ? Engine.checkFormula(s.formula, s.control.length) : null;

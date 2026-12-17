@@ -382,6 +382,10 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await setInputs(4);
     check("SCD first: the user's number of inputs stays, and the line says why no signal is taken", await first.evaluate(() => document.getElementById("nSel").value === "4")
       && (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("has 3 inputs, and the drawing has 4. Set Inputs to 3 to use its signals."));
+    check("SCD first: while it waits, the one that fits four inputs is offered (none here), the line says so", !(await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("Or use one"));
+    await setInputs(2);
+    check("SCD first: two inputs, the one with two inputs is offered while BayInterlock waits", (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("Or use one that fits the drawing:")
+      && await first.evaluate(() => Array.from(document.querySelectorAll("#scdLine select[data-bd] option")).map((o) => o.value).join() === ",S1/V1/B2/Pending/PendingInterlock"));
     await setInputs(3);
     check("SCD first: back to three inputs, its signals again", (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("Input1 is QB1_Pos"));
     await (await first.$("#plcFile")).uploadFile(logicFile);

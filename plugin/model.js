@@ -101,12 +101,13 @@ export function applyScl(state, read) {
   if (logic) { fits = Engine.fittingBehaviors(read.behaviors, logic); m = Engine.matchBehavior(read.behaviors, logic, state.pick); bind = m ? Engine.bindingOf(m) : null; }
   else if (!state.logic && read.scl) {
     // no logic file: once bound, the variable names decide; a different number of inputs waits
-    if (bind) { const r = Engine.rebindBehavior(read.behaviors, bind, n); if (r.gone) bind = null; else { m = r.m; base.need = r.need; fits = Engine.shapedBehaviors(read.behaviors, n); } }
+    if (bind) { const r = Engine.rebindBehavior(read.behaviors, bind, n); if (r.gone) { bind = null; base.pick = null; } else { m = r.m; base.need = r.need; fits = Engine.shapedBehaviors(read.behaviors, n); } }
     // first binding: a BehaviorDescription with one output and as many inputs as the formula, in the order of the file
-    if (!bind) { fits = Engine.shapedBehaviors(read.behaviors, n); m = Engine.bindBehavior(read.behaviors, n, state.pick); if (m) bind = Engine.bindingOf(m); }
+    if (!bind) { fits = Engine.shapedBehaviors(read.behaviors, n); m = Engine.bindBehavior(read.behaviors, n, base.pick); if (m) bind = Engine.bindingOf(m); }
   }
   base.bind = bind;
-  if (fits.length > 1) base.choices = fits.map((b) => b.id);
+  // while a binding waits for its number of inputs, the ones that fit the formula now are offered, even a single one
+  if (fits.length > 1 || (base.need && fits.length)) base.choices = fits.map((b) => b.id);
   const take = (s, v) => {
     if (!s.address.trim() || s.source === "scl" || (v.address && s.address.trim() === v.address)) return Engine.makeSignal({ role: s.role, variable: s.variable, address: v.address, source: "scl" });
     return v.address && v.address !== s.address.trim() ? Engine.withCandidate(s, v.address, "scl") : s;
