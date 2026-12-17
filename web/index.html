@@ -11,7 +11,7 @@
 <div class="app">
   <aside>
     <h1>Substation<br>Test Toolkit</h1>
-    <p class="ver">version 2.0 <a href="#" id="wnBtn">What's new</a></p>
+    <p class="ver">version 2.1 <a href="#" id="wnBtn">What's new</a></p>
     <div class="modes"><div class="seg" id="modes"><button data-m="plan" class="a">Logic test</button><button data-m="verify">Signal test</button></div></div>
     <nav id="nav"></nav>
     <nav id="vnav" hidden></nav>
@@ -26,7 +26,7 @@
   <main id="pmain">
     <section id="p0">
       <h2>Logic and signals</h2>
-      <p class="sub">Import a function block diagram or draw the logic. Type the IEC 61850 address in each signal tile. Your files stay on your computer.</p>
+      <p class="sub">Import a function block diagram (from CODESYS, or from a function modelling tool such as S.E.T.) or draw the logic. Type the IEC 61850 address in each signal tile, or let the SCD file give it. Your files stay on your computer.</p>
       <div class="card grow" id="edCard">
         <div class="tools">
           <label class="btn sm">Import FBD file<input type="file" id="plcFile" accept=".xml" hidden></label>
@@ -142,7 +142,12 @@
 </div></div>
 <div class="scrim" id="wn" hidden><div class="dlg" role="dialog" aria-labelledby="wnT"><button class="x" id="wnX" aria-label="Close">&times;</button>
   <h2 id="wnT">What's new</h2><p class="sub">Changes to the Substation Test Toolkit, newest first.</p>
-  <div class="rel cur"><h4>Version 2.0</h4><ul>
+  <div class="rel cur"><h4>Version 2.1</h4><ul>
+    <li><b>Logic and signals from a function modelling tool.</b> Import the logic file that S.E.T. exports (the XML format of IEC 61131-10) with "Import FBD file". The SCD file then gives each signal its address: the tool reads the BehaviorDescription of the function, its InputVar and OutputVar, and the logical node each one is bound to.</li>
+    <li>Each signal tile shows where its address came from: the SCD file, the logic file, or typed by you. An address you typed is never replaced. When the SCD file gives another one, the check of the signals shows both and you choose.</li>
+    <li>Top down engineering: a logical node that is specified for the function but not implemented in an IED yet is named in the check of the signals. Once it is implemented, the address follows.</li>
+    <li><b>An OpenSCD plugin.</b> The whole tool runs in a tab of an OpenSCD editor, at the address ni8towl.github.io/gen_test_case/plugin/index.js. It uses the SCL file open in the editor and follows every change you make there. It never changes that file.</li></ul></div>
+  <div class="rel"><h4>Version 2.0</h4><ul>
     <li><b>Signal verification.</b> A second function, next to the Logic test. Load the test record of the test set and the event list of the HMI. The tool compares them and reports every signal and every value: found, text different, or missing.</li>
     <li>Nobody has to watch the HMI during the signal test. The check becomes a comparison of two files.</li>
     <li>The tool works out the layout of the HMI file, the difference between the two clocks and the HMI variable of each signal by itself. It shows how it read the file, and you can correct it.</li>

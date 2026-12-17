@@ -1,5 +1,13 @@
 # What's new
 
+## Version 2.1
+
+- **Logic and signals from a function modelling tool.** "Import FBD file" now also reads the logic file in the XML format of IEC 61131-10, the format S.E.T. exports. The tool then looks in the SCD file for the BehaviorDescription the logic belongs to, in the IEC 61850-6-100 namespace, and pairs them by the names of the variables. Each InputVar and OutputVar is bound to a logical node of the function; once that logical node is implemented in an IED, the tool has the IEC 61850 address of the signal.
+- **Where each address came from.** Every signal records its source: typed by the user, read from the CODESYS file, or read from the SCD file. The signal tiles show it, and the test plan keeps it. An address the user typed is never replaced: when the SCD file gives another one, the check of the signals shows both and the user chooses.
+- **Top down engineering.** A logical node that is specified for the function but not implemented in an IED yet is named in the check of the signals, with the reason. Inside an editor, the check follows the file as the station is built.
+- **OpenSCD plugin.** The whole tool runs in a tab of an OpenSCD editor: the Logic test with the gate editor, and the Signal test. It uses the SCL file open in the editor as its SCD file and follows every change made there. It never changes the file. "Load the example" in the editor brings the example logic and signals only.
+- The logic origin "SCL file reference" is now produced: a logic file that fits a BehaviorDescription of the SCD file is recorded with it.
+
 ## Version 2.0, update of 16 December 2026
 
 - **Changed: the first step now follows the logic.** Every test plan starts with one step that puts the inputs in a known state: all switches open, or all inputs off. Until now the expected result of this step was fixed: released for a switchgear plan, off for a single point plan. It is now worked out from the logic, like every other step. Most plans stay the same. A plan changes when the logic blocks with all switches open, or is on with all inputs off: its first step now expects that result. In such a switchgear plan the blocked command moves to the first step, and the command that goes through moves to the first step that is released. One more effect for switchgear logic that blocks with all switches open: smart reduction could refuse it with the message "The output is true for every combination", and now makes the plan.

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up logic for the tests, written by hand in the XML exchange format of IEC 61131-10.
+     Out := (A OR NOT B) XOR C, with the NOT as a block and the OR result passed through a connector and a continuation. -->
+<Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" schemaVersion="1.0">
+  <Types><GlobalNamespace>
+    <FunctionBlock name="Mixed">
+      <Parameters>
+        <InputVars><Variable name="A"/><Variable name="B"/><Variable name="C"/></InputVars>
+        <OutputVars><Variable name="Out"/></OutputVars>
+      </Parameters>
+      <MainBody><BodyContent xsi:type="FBD"><Network>
+        <FbdObject identifier="A" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="a"/></FbdObject>
+        <FbdObject identifier="B" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="b"/></FbdObject>
+        <FbdObject identifier="C" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="c"/></FbdObject>
+        <FbdObject typeName="NOT" xsi:type="Block">
+          <InputVariables><InputVariable parameterName="IN"><ConnectionPointIn><Connection refConnectionPointOutId="b"/></ConnectionPointIn></InputVariable></InputVariables>
+          <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="nb"/></OutputVariable></OutputVariables>
+        </FbdObject>
+        <FbdObject typeName="OR" xsi:type="Block">
+          <InputVariables>
+            <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="a"/></ConnectionPointIn></InputVariable>
+            <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="nb"/></ConnectionPointIn></InputVariable>
+          </InputVariables>
+          <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="or"/></OutputVariable></OutputVariables>
+        </FbdObject>
+        <FbdObject name="link" xsi:type="Connector"><ConnectionPointIn><Connection refConnectionPointOutId="or"/></ConnectionPointIn></FbdObject>
+        <FbdObject name="link" xsi:type="Continuation"><ConnectionPointOut connectionPointOutId="cont"/></FbdObject>
+        <FbdObject typeName="XOR" xsi:type="Block">
+          <InputVariables>
+            <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="cont"/></ConnectionPointIn></InputVariable>
+            <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="c"/></ConnectionPointIn></InputVariable>
+          </InputVariables>
+          <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="x"/></OutputVariable></OutputVariables>
+        </FbdObject>
+        <FbdObject identifier="Out" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="x"/></ConnectionPointIn></FbdObject>
+      </Network></BodyContent></MainBody>
+    </FunctionBlock>
+  </GlobalNamespace></Types>
+</Project>

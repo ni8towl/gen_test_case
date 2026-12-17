@@ -292,6 +292,48 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
         && !document.getElementById("planted") && document.querySelectorAll("#draw .gate").length === 0 && sessionStorage.getItem("stt-embed-work") === null));
     }
 
+    // ================================================================ version 2.1: the logic and the BehaviorDescription of a function modelling tool
+    // the editor holds a station whose function is specified but not yet implemented; the logic comes from a file
+    // in the IEC 61131-10 format; then the station is implemented in the editor, and the addresses follow it
+    const FIX = (n) => fs.readFileSync(path.join(ROOT, "tests", "fixtures", n), "utf8");
+    const implemented = FIX("synthetic_behavior.scd");
+    const specified = implemented.replace(/(uuid="u-(xswi1|xswi2|cilo1)") iedName="DEMO1" ldInst="CTRL"/g, '$1 iedName="None"');
+    const logicFile = path.join(work, "BayInterlock.xml"); fs.writeFileSync(logicFile, FIX("synthetic_logic_61131_10.xml"));
+    const bdFrame = await (await full.evaluateHandle(() => window.host.element.shadowRoot.querySelector("iframe"))).contentFrame();
+    await bdFrame.waitForFunction(() => window.logicTestStarted);
+    await full.evaluate((t) => window.host.open(t), specified); await pause();
+    await bdFrame.evaluate(() => document.querySelector('#modes button[data-m="plan"]').click());
+    await bdFrame.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
+    await (await bdFrame.$("#plcFile")).uploadFile(logicFile);
+    await bdFrame.waitForFunction(() => document.getElementById("formula").value === "(Input1 and Input2)");
+    check("2.1: the IEC 61131-10 file is read in the full screen", (await bdFrame.evaluate(() => document.getElementById("m0").textContent)).includes("Its signals come from the BehaviorDescription BayInterlock of the SCD file."));
+    await bdFrame.evaluate(() => { document.querySelector('#seg button[data-t="2"]').click(); document.querySelector('#nav .step[data-k="1"]').click(); });
+    const specText = await bdFrame.evaluate(() => document.getElementById("chk").innerText.replace(/\s+/g, " "));
+    check("2.1: specified only, the check says why", specText.includes("Signals from the BehaviorDescription BayInterlock of the SCD file (S1/V1/B1/Interlocking).")
+      && specText.includes("Logical node XSWI1 is specified for the function, but not implemented in an IED yet.") && specText.includes("Logical node CILO1 is specified for the function"), specText.slice(0, 160));
+    await full.evaluate((t) => window.host.swap(t), implemented); await pause();
+    check("2.1: implemented in the editor, the addresses follow", (await bdFrame.evaluate(() => document.getElementById("chkText").textContent)) === "All 3 signals are in the SCD file."
+      && (await bdFrame.evaluate(() => document.getElementById("dut").textContent)).includes("DEMO1"));
+    await bdFrame.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
+    check("2.1: the tiles say where each address came from", await bdFrame.evaluate(() => Array.from(document.querySelectorAll("#draw text")).filter((t) => / · SCD file$/.test(t.textContent)).length === 3));
+    await bdFrame.evaluate(() => { document.querySelector('#nav .step[data-k="2"]').click(); document.getElementById("gen").click(); });
+    await bdFrame.waitForFunction(() => !document.getElementById("res").hidden);
+    check("2.1: plan made, and the log names the BehaviorDescription", (await bdFrame.evaluate(() => document.getElementById("log").textContent)).includes("Signals from the BehaviorDescription BayInterlock of the SCD file (S1/V1/B1/Interlocking)"));
+    await saved("Interlocking_test.json");
+    // the short screen takes them too
+    const shortPage = await browser.newPage();
+    await watch(shortPage);
+    await shortPage.goto(base + "/host/index.html?plugin=" + encodeURIComponent("../plugin/index.js?screen=compact"));
+    await shortPage.waitForFunction(() => window.hostReady);
+    await shortPage.evaluate((t) => window.host.open(t), implemented);
+    await (await shortPage.evaluateHandle(() => window.host.element.shadowRoot.getElementById("file"))).uploadFile(logicFile);
+    await shortPage.waitForFunction(() => window.host.element.shadowRoot.getElementById("fileSt").textContent.startsWith("✓"));
+    await new Promise((r) => setTimeout(r, 300));
+    check("2.1: the short screen fills the addresses from the document", await shortPage.evaluate(() => { const r = window.host.element.shadowRoot;
+      return r.querySelector('input[data-key="in0"]').value === "DEMO1CTRL/XSWI1.Pos.stVal" && r.querySelector('[data-src="in0"]').textContent === "SCL file"
+        && r.getElementById("formulaSt").textContent.includes("Signals from the BehaviorDescription BayInterlock") && r.getElementById("sum").textContent.startsWith("All 3 signals"); }));
+    check("2.1: no error on either screen", shortPage.errors.length === 0 && full.errors.length === 0, shortPage.errors.concat(full.errors).join(" | "));
+
     // the website outside a frame is as before: no note about an editor
     check("website alone: no editor note", await sitePage.evaluate(() => document.getElementById("hostNote").hidden && !document.documentElement.dataset.embed));
 

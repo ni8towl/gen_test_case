@@ -18,8 +18,12 @@ const BUILD = "dev";
 const $ = (id) => document.getElementById(id);
 const STEPS = ["Logic and signals", "Substation file", "Generate"];
 const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", type: 2, step: 0, scdOk: false, hasScd: false, parent: null, plan: null,
-  // where each address came from ("manual" or "codesys"), and where the logic came from ("drawn" or "plcopen file")
-  src: { in: ["manual", "manual"], out: "manual", cmd: "manual" }, origin: "drawn", logicFile: null };
+  // where each address came from ("manual", "codesys" or "scl"), and where the logic came from ("drawn", "plcopen file" or "scl file reference")
+  src: { in: ["manual", "manual"], out: "manual", cmd: "manual" }, origin: "drawn", logicFile: null,
+  // the variable names of the logic file last loaded, while the logic is still that file's: {program, inputs, output, format}
+  logic: null,
+  // the BehaviorDescription of the SCD file that the logic belongs to, and what it says about each signal
+  bd: null, alt: { in: [], out: "" }, note: { in: [], out: "" } };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
@@ -74,7 +78,7 @@ async function loadPlc(file) {
   const plc = r.ok;
   if (plc.unsupported.length) {
     status("plcSt", "✕ block not supported", true);
-    return say("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR and XOR.");
+    return say("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
   }
   setTyped(false);
   S.n = plc.inputs.length; $("nSel").value = S.n;
@@ -83,7 +87,10 @@ async function loadPlc(file) {
   status("plcSt", `✓ ${file.name}`);
   fromGraph(plc);
   $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
-  say("Logic read from the file. You can change it in the diagram, then choose Validate.", "ok"); fit();
+  S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, format: plc.format || "PLCopen XML" };
+  applyScl();
+  say("Logic read from the file. " + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
+    + "You can change the logic in the diagram, then choose Validate.", "ok"); fit();
 }
 // turns the graph read from the file into editor gates and wires, with a first layout
 function fromGraph(plc) {
@@ -129,7 +136,7 @@ function setN(n) {
   changed();
   if (E.typed) $("formula").value = Array.from({ length: n }, (_, i) => "Input" + (i + 1)).join(" or ");
 }
-function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; if (!E.typed) $("formula").value = ""; draw(); }
+function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; S.logic = null; S.bd = null; if (!E.typed) $("formula").value = ""; draw(); }
 function logicOk() {
   if (!E.typed && !E.valid && !validate()) return false;
   const problem = Engine.checkFormula($("formula").value, S.n);
@@ -184,6 +191,8 @@ function pos(id) {                      // where a wire leaves this node
   if (id.startsWith("in")) return { x: TX + TW, y: inY(+id.slice(2)) };
   const g = E.gates[id]; return { x: g.x + g.w, y: g.y };
 }
+// where an address came from, beside the role of its tile
+const FROM = (address, src) => (!address || !address.trim() ? "" : src === "scl" ? " · SCD file" : src === "codesys" ? " · logic file" : "");
 function tile(sig, x, y, name, role, col, value, off) {
   const gate = css("--gate"), strong = css("--strong"), text = css("--text"), line = css("--line");
   return `<g${sig === "out" ? ' data-node="out" class="outtile"' : ""}><rect x="${x}" y="${y - TH / 2}" width="${TW}" height="${TH}" rx="8" fill="${gate}" stroke="${line}"/>
@@ -201,7 +210,7 @@ function draw() {
   // command lane
   s += `<rect x="8" y="10" width="${wd.w - 16}" height="64" rx="10" fill="${css("--side")}"/><text x="24" y="38" font-size="12" font-weight="700" fill="${strong}">Command signal (optional)</text>
 <text x="24" y="56" font-size="11.5" fill="${text}">${S.type === 2 ? "Type the address in the Send1 tile. Leave it empty for no command." : "Not used for the single point signal type."}</text>`;
-  s += tile("cmd", wd.w - TW - 16, 42, "Send1", "Command", css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
+  s += tile("cmd", wd.w - TW - 16, 42, "Send1", "Command" + FROM(S.cmd, S.src.cmd), css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
   s += `<circle cx="${TX + 6}" cy="92" r="5" fill="${css("--in")}"/><text x="${TX + 18}" y="96" font-size="12" font-weight="700" fill="${strong}">Control signals</text><text x="${TX + 118}" y="96" font-size="11.5" fill="${text}">the tool changes these</text>`;
   s += `<circle cx="${X + 6}" cy="${Y - 44}" r="5" fill="#10B981"/><text x="${X + 18}" y="${Y - 40}" font-size="12" font-weight="700" fill="${strong}">Assess signal</text><text x="${X + 106}" y="${Y - 40}" font-size="11.5" fill="${text}">the tool checks this</text>`;
   if (!E.typed) E.wires.forEach((w, i) => {
@@ -214,8 +223,8 @@ function draw() {
     s += `<path d="${d}" fill="none" stroke="${on ? sel : line}" stroke-width="${on ? 3 : 2}" stroke-linejoin="round" marker-end="url(#${on ? "ahs" : "ah"})"/><path class="hit" data-wire="${i}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`;
   });
   const port = (id, x, y) => E.typed ? "" : `<circle class="port" data-port="${id}" cx="${x}" cy="${y}" r="6.5" fill="${field}" stroke="${line}" stroke-width="2"/>`;
-  for (let i = 0; i < S.n; i++) s += tile(inId(i), TX, inY(i), "Input" + (i + 1), "Control", css("--in"), S.addr[i] || "") + port(inId(i), TX + TW, inY(i));
-  s += tile("out", X, Y, "Output1", "Assess", "#10B981", S.out);
+  for (let i = 0; i < S.n; i++) s += tile(inId(i), TX, inY(i), "Input" + (i + 1), "Control" + FROM(S.addr[i], S.src.in[i]), css("--in"), S.addr[i] || "") + port(inId(i), TX + TW, inY(i));
+  s += tile("out", X, Y, "Output1", "Assess" + FROM(S.out, S.src.out), "#10B981", S.out);
   if (E.typed) s += `<text x="${(TX + TW + X) / 2}" y="${Y}" text-anchor="middle" font-size="13" fill="${text}">The formula is typed by hand. To draw it, choose "Use the diagram".</text>`;
   else for (const [id, g] of Object.entries(E.gates)) {
     const h = gateH(id), base = g.type.replace(/^N(?=AND|OR)/, "").replace("XNOR", "XOR");
@@ -340,7 +349,7 @@ function goSignal(sig) {
 // ---------------------------------------------------------------- 2 substation file: every signal is checked
 async function loadScd(file) {
   const text = await xmlText(file), r = call(() => Engine.parse(text));
-  S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); checkSignals();
+  S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
 }
 
 // Inside an editor. The OpenSCD plugin shows this page in a frame and sends the SCL file that is open in the
@@ -363,7 +372,8 @@ function useHostFile() {
   HOST.inUse = true; S.plan = null;
   if (HOST.text === null) { S.scd = null; S.hasScd = false; $("scdName").textContent = ""; }
   else { const r = call(() => Engine.parse(HOST.text)); S.scd = r.ok || null; S.hasScd = true; $("scdName").textContent = (HOST.name || "SCL file") + " (open in the editor)"; }
-  hostNote();
+  hostNote(); applyScl();
+  if (S.step === 0) draw();
   if (S.step === 1) checkSignals();
   $("res").hidden = true;
   if (S.step === 2 && had) say("The file in the editor changed. Generate the plan again.");
@@ -376,7 +386,7 @@ const KEEP = "stt-embed-work";
 function keepWork() {
   try {
     sessionStorage.setItem(KEEP, JSON.stringify({ v: 1,
-      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile },
+      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: S.logic },
       E: { gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted },
       formula: $("formula").value, name: $("name").value, plc: $("plcSt").textContent }));
   } catch (e) { /* no session storage: the work is not kept */ }
@@ -384,14 +394,16 @@ function keepWork() {
 // The kept work as a checked copy, or null. Nothing from the storage reaches the page unchecked: a record
 // that an older or newer build wrote, or a damaged one, is left alone, and the page starts empty.
 function checkedWork(w) {
-  const str = (x) => typeof x === "string", num = (x) => typeof x === "number" && Number.isFinite(x), src = (x) => x === "manual" || x === "codesys";
+  const str = (x) => typeof x === "string", num = (x) => typeof x === "number" && Number.isFinite(x), src = (x) => x === "manual" || x === "codesys" || x === "scl";
   if (!w || w.v !== 1 || !w.S || !w.E) return null;
   const s = w.S, e = w.E, n = s.n;
   if (!Number.isInteger(n) || n < 1 || n > 10) return null;
   if (!Array.isArray(s.addr) || s.addr.length !== n || !s.addr.every(str) || !str(s.out) || !str(s.cmd)) return null;
   if (!s.src || !Array.isArray(s.src.in) || s.src.in.length !== n || !s.src.in.every(src) || !src(s.src.out) || !src(s.src.cmd)) return null;
   if ((s.type !== 1 && s.type !== 2) || ![0, 1, 2].includes(s.step) || typeof s.smart !== "boolean") return null;
-  if ((s.origin !== "drawn" && s.origin !== "plcopen file") || !(s.logicFile === null || str(s.logicFile))) return null;
+  if (!["drawn", "plcopen file", "scl file reference"].includes(s.origin) || !(s.logicFile === null || str(s.logicFile))) return null;
+  const lg = s.logic;
+  if (!(lg === null || lg === undefined || (lg && str(lg.program) && str(lg.output) && str(lg.format) && Array.isArray(lg.inputs) && lg.inputs.length === n && lg.inputs.every(str)))) return null;
   if (!e.gates || typeof e.gates !== "object" || Array.isArray(e.gates) || !Array.isArray(e.wires)) return null;
   const gates = {};
   for (const [id, g] of Object.entries(e.gates)) {
@@ -403,7 +415,7 @@ function checkedWork(w) {
   if (!(e.out === null || (e.out && num(e.out.x) && num(e.out.y)))) return null;
   if (!e.v || !num(e.v.x) || !num(e.v.y) || !num(e.v.k) || e.v.k < 0.05 || e.v.k > 20 || !Number.isInteger(e.seq) || e.seq < 0) return null;
   return {
-    S: { smart: s.smart, n, addr: s.addr.slice(), out: s.out, cmd: s.cmd, type: s.type, step: s.step, src: { in: s.src.in.slice(), out: s.src.out, cmd: s.src.cmd }, origin: s.origin, logicFile: s.logicFile },
+    S: { smart: s.smart, n, addr: s.addr.slice(), out: s.out, cmd: s.cmd, type: s.type, step: s.step, src: { in: s.src.in.slice(), out: s.src.out, cmd: s.src.cmd }, origin: s.origin, logicFile: s.logicFile, logic: lg ? { program: lg.program, inputs: lg.inputs.slice(), output: lg.output, format: lg.format } : null },
     E: { gates, wires: e.wires.map((x) => ({ from: x.from, to: x.to })), out: e.out ? { x: e.out.x, y: e.out.y } : null, seq: e.seq, typed: e.typed === true, valid: e.valid === true, v: { x: e.v.x, y: e.v.y, k: e.v.k }, fitted: e.fitted === true },
     formula: str(w.formula) ? w.formula : "", name: str(w.name) ? w.name : "", plc: str(w.plc) ? w.plc : "",
   };
@@ -422,7 +434,7 @@ function restoreWork() {
 // Starts the page inside an editor with the kept work. If the work cannot be drawn after all, it is dropped
 // and the page starts empty, so a bad record never stops the page.
 function startInEditor() {
-  const fresh = { S: JSON.parse(JSON.stringify({ smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: 0, src: S.src, origin: S.origin, logicFile: S.logicFile })),
+  const fresh = { S: JSON.parse(JSON.stringify({ smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: 0, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: null })),
     E: JSON.parse(JSON.stringify({ gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted })) };
   try { show(restoreWork()); }
   catch (e) {
@@ -448,6 +460,39 @@ if (HOST.on) {
     useHostFile();
   });
 }
+// ---------------------------------------------------------------- the BehaviorDescription of the SCD file
+// A logic file from a function modelling tool (S.E.T., for example) carries no IEC 61850 address. The SCD file
+// does: its BehaviorDescription binds each variable of the logic to the data of a logical node. Each address
+// read there gets the source "scl". An address the user typed, or one from a CODESYS file, is never replaced:
+// when the SCD file says something else, the check of the signals shows both and the user chooses.
+function applyScl() {
+  const before = S.bd;
+  S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" };
+  if (S.origin === "scl file reference") S.origin = "plcopen file";
+  const fit = S.logic && S.scd && S.logic.inputs.length === S.n ? call(() => Engine.matchBehavior(Engine.readBehaviors(S.scd), { program: S.logic.program,
+    inputs: S.logic.inputs.map((name) => ({ name })), output: { name: S.logic.output } })) : {};
+  const m = fit.ok;
+  if (!m) {
+    // addresses that came from a BehaviorDescription no longer have one behind them
+    if (before) { S.addr = S.addr.map((a, i) => (S.src.in[i] === "scl" ? "" : a)); S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") { S.out = ""; S.src.out = "manual"; } }
+    return;
+  }
+  S.bd = { name: m.behavior.name, path: m.behavior.path };
+  if (S.origin === "plcopen file") S.origin = "scl file reference";
+  const take = (cur, src, v) => {
+    if (!cur.trim() || src === "scl") return { address: v.address, src: v.address ? "scl" : "manual", alt: "" };
+    return { address: cur, src, alt: v.address && v.address !== cur.trim() ? v.address : "" };
+  };
+  m.inputs.forEach((v, i) => { const t = take(S.addr[i] || "", S.src.in[i], v); S.addr[i] = t.address; S.src.in[i] = t.src; S.alt.in[i] = t.alt; S.note.in[i] = v.problem; });
+  const t = take(S.out, S.src.out, m.output); S.out = t.address; S.src.out = t.src; S.alt.out = t.alt; S.note.out = m.output.problem;
+  S.plan = null;
+}
+function useScl(sig) {
+  if (sig === "out") { S.out = S.alt.out; S.src.out = "scl"; S.alt.out = ""; }
+  else { const i = +sig.slice(2); S.addr[i] = S.alt.in[i]; S.src.in[i] = "scl"; S.alt.in[i] = ""; }
+  S.plan = null; draw(); checkSignals();
+}
+
 function checkSignals() {
   const g = signals(), list = g.inputs.map((a, i) => ["Input" + (i + 1), a]).concat([["Output1", g.assess]], g.command ? [["Send1", g.command]] : []);
   S.scdOk = false; S.parent = null;
@@ -456,8 +501,13 @@ function checkSignals() {
   if (S.hasScd) S.parent = Engine.findDevice(Engine.readScd(S.scd).ieds, g.assess);
   const bad = r.ok.filter((x) => !x.ok).length, col = (n) => (n === "Output1" ? "#10B981" : n === "Send1" ? css("--cmd") : css("--in"));
   const sigOf = (n) => (n === "Output1" ? "out" : n === "Send1" ? "cmd" : "in" + (+n.slice(5) - 1));
-  $("chk").innerHTML = r.ok.map((x) => `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
-<span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(x.problem)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sigOf(x.name)}">Go to the signal</button>`}</div>`).join("");
+  const noteOf = (sig) => (sig === "out" ? S.note.out : sig.startsWith("in") ? S.note.in[+sig.slice(2)] : "") || "";
+  const altOf = (sig) => (sig === "out" ? S.alt.out : sig.startsWith("in") ? S.alt.in[+sig.slice(2)] : "") || "";
+  const head = S.bd ? `<div class="ck src">Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> of the SCD file (${esc(S.bd.path)}).</div>` : "";
+  $("chk").innerHTML = head + r.ok.map((x) => { const sig = sigOf(x.name), why = !x.address && noteOf(sig) ? noteOf(sig) : x.problem, alt = altOf(sig);
+    return `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
+<span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(why)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sig}">Go to the signal</button>`}</div>`
+      + (alt ? `<div class="ck alt"><span class="m">The SCD file gives ${esc(alt)} for ${x.name}.</span><button class="btn sm" data-alt="${sig}">Use the SCD file's address</button></div>` : ""); }).join("");
   $("chkCnt").textContent = bad ? `${bad} problem${bad !== 1 ? "s" : ""}` : (S.hasScd ? "No problems" : "");
   $("chkCnt").className = "cnt" + (bad ? " bad" : "");
   $("chkText").textContent = !S.hasScd ? "Load the SCD file. Until then, only the form of the addresses is checked."
@@ -491,8 +541,8 @@ function generate() {
   $("s0").textContent = steps; $("s1").textContent = S.n; $("s2").textContent = valid ? "✓" : "✕";
   $("s2").style.color = valid ? css("--good") : css("--warn");
   $("resName").textContent = S.plan.name;
-  $("log").textContent = [`Read ${g.inputs.length + 1 + (g.command ? 1 : 0)} signal addresses`, `Device under test: ${S.parent}`, "All signal addresses found in the SCD file",
-    S.smart ? `Smart reduction (MC/DC): ${steps - 1} combinations that show each input changes the answer, and 1 starting step` : `Built ${2 ** S.n} input combinations and 1 starting step`, `Made ${S.plan.name}` + (valid ? " and checked its format" : "")].join("\n");
+  $("log").textContent = [`Read ${g.inputs.length + 1 + (g.command ? 1 : 0)} signal addresses`].concat(S.bd ? [`Signals from the BehaviorDescription ${S.bd.name} of the SCD file (${S.bd.path})`] : []).concat([ `Device under test: ${S.parent}`, "All signal addresses found in the SCD file",
+    S.smart ? `Smart reduction (MC/DC): ${steps - 1} combinations that show each input changes the answer, and 1 starting step` : `Built ${2 ** S.n} input combinations and 1 starting step`, `Made ${S.plan.name}` + (valid ? " and checked its format" : "")]).join("\n");
   $("res").hidden = false; say("Test plan ready. The download has started.", "ok"); download();
 }
 function download() {
@@ -582,7 +632,7 @@ $("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; 
 $("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
 $("dl").onclick = download; $("ex").onclick = example;
 $("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
-$("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); };
+$("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); else if (e.target.dataset.alt) useScl(e.target.dataset.alt); };
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));
 $("mode").onchange = (e) => setMode(e.target.checked);
 let saved = "dark"; try { saved = localStorage.getItem("itg-mode") || "dark"; } catch (e) { /* default */ }

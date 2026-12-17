@@ -51,6 +51,16 @@ The plugin only reads the open file. It never changes it. Everything runs inside
 
 Where an editor cannot show the full screen, the plugin shows a short screen of the Logic test in its place: the logic as a file or a formula, the addresses, the signal check and the download. The address `https://ni8towl.github.io/gen_test_case/plugin/index.js?screen=compact` shows the short screen at once.
 
+## Logic and signals from a function modelling tool
+
+A function modelling tool such as S.E.T. describes each function of the station in the SCL file: its logical nodes, and a BehaviorDescription that binds each variable of the logic (InputVar, OutputVar) to the data of one of those logical nodes. The logic itself is a separate file in the XML format of IEC 61131-10.
+
+1. Import that logic file with "Import FBD file".
+2. Load the SCD file, or open it in the editor when you use the plugin.
+3. The tool finds the BehaviorDescription the logic belongs to, by the names of its variables, and gives every signal its IEC 61850 address. The tiles show "SCD file" as the source.
+
+A logical node that is specified but not implemented in an IED yet has no address. The check of the signals says so, and the address follows once the node is implemented. An address you typed is never replaced: when the SCD file gives another one, the check shows both and you choose.
+
 ## Signal verification
 
 When every signal of a substation is tested against the HMI, someone normally watches the HMI and ticks each signal by eye. With this function the check is a comparison of two files, done after the test.
@@ -98,7 +108,9 @@ The repository has three parts. `engine` holds the logic of the Logic test. `web
   - `reduction.js`: smart reduction (MC/DC).
   - `xml.js`: reads XML text. `parse()` takes the DOMParser to use, or uses the global one of the browser.
   - `scl.js`: reads the SCD file and checks each signal address against it.
-  - `plcopen.js`: reads the logic file (PLCopen XML).
+  - `plcopen.js`: reads the logic file (PLCopen XML, as CODESYS exports it). A file in the IEC 61131-10 format is passed on to `iec61131_10.js`.
+  - `iec61131_10.js`: reads the logic file in the XML format of IEC 61131-10 (as S.E.T. exports it).
+  - `behavior.js`: reads the BehaviorDescriptions of an SCL file and the address behind each InputVar and OutputVar, and pairs a logic with its BehaviorDescription.
   - `signals.js`: the signal model. Each signal has a role (control, assess, command), the name of its logic variable, an address and the source of that address (manual, codesys, scl). It can hold a second address from another source beside the first.
   - `logic.js`: where the logic came from (drawn, a PLCopen file, or an SCL file).
   - `plan.js`: the neutral test plan. It describes the test with no words of any test set.
@@ -110,6 +122,7 @@ The repository has three parts. `engine` holds the logic of the Logic test. `web
 - `web/videos.js` is the only place that holds a video address or a chapter time. A link in the page names the video it wants; a link with no address yet is hidden.
 - `python web/build.py <output folder>` collects the site: the files of `web`, a copy of `engine` and of `plugin`, and the `assets` and `examples` folders. Nothing is compiled or bundled. The build adds a version mark, the short commit hash, to the address of every script, style sheet and module import (`main.js?v=...`), so a browser never runs a new page with modules it saved from an older build. The mark is also written into `main.js`: when an older saved page gets a newer `main.js`, the page is loaded again. Add `--preview` for a private try-out build that says so on the page. To run the page on your own computer, collect the site and serve that folder with any web server. The page loads the engine as a module, so it does not open from the `web` folder or by a double click on `index.html`.
 - `node tests/check.js` rebuilds 48 reference test plans and compares them byte for byte, and checks that one more case is refused with the right message. It also checks the neutral test plan, the StationScout export, the signal model and the SCD reader. It needs `@xmldom/xmldom` to read XML outside a browser.
+- `node tests/behavior.js` checks the reader of the IEC 61131-10 logic file and of the BehaviorDescriptions of an SCL file, with hand made test files.
 - `node tests/plugin.js` checks the part of the plugin that has no screen, with the same reference test plans. `node tests/plugin_host.js` checks the plugin in headless Chrome, inside the small test host in `tests/host`: the file made in the plugin must be the same, byte for byte, as the file the website makes. It needs `puppeteer-core` and Chrome. The test host also serves for a try-out by hand: collect the site, copy `tests/host` into it as `host`, serve the folder and open `host/index.html`.
 - `node tests/verify.js` checks the signal verification with the example files and with the made-up files in `tests/fixtures`.
 - `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 48 plans and the same refused case. It is a second, separate form of the plan builder, so the two can be checked against each other. It does not have the corrections of the SCD reader.

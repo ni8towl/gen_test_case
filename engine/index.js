@@ -7,6 +7,8 @@
 //   xml.js                 reading XML text
 //   scl.js                 the SCD file and the check of each signal address
 //   plcopen.js             the logic file (PLCopen XML)
+//   iec61131_10.js         the logic file in the XML format of IEC 61131-10 (S.E.T. exports it)
+//   behavior.js            the BehaviorDescriptions of the SCL file: each logic variable and its address
 //   signals.js             the signal model: role, logic variable, address and where the address came from
 //   logic.js               where the logic came from
 //   plan.js                the neutral test plan
@@ -23,6 +25,8 @@ export { smartRows } from "./reduction.js";
 export { parse } from "./xml.js";
 export { readScd, findDevice, missingSignals, checkSignals, readSignalModel, checkSignalsIn } from "./scl.js";
 export { readPlc, SUPPORTED_BLOCKS } from "./plcopen.js";
+export { NS_61131_10, is61131_10, read61131_10 } from "./iec61131_10.js";
+export { readBehaviors, matchBehavior } from "./behavior.js";
 export { ROLES, SOURCES, makeSignal, withAddress, withCandidate, disagrees, signalsFromAddresses } from "./signals.js";
 export { LOGIC_ORIGINS, makeLogic } from "./logic.js";
 export { TEST_TYPES, METHODS, buildTestPlan } from "./plan.js";

@@ -20,6 +20,9 @@ const NAME_RULE = /[\\/:*?"<>|]/;
 //   method     "every combination" or "smart reduction"
 //   name       the name of the test plan
 //   spare      the signals of inputs the typed formula no longer names, kept in case it names them again
+//   logic      the variable names of the logic file, while the logic is still that file's: {program, inputs, output}
+//   bd         the BehaviorDescription of the open document that the logic belongs to: {name, path}, or null
+//   notes      why the open document gives no address for a signal, by key ("in0".., "out")
 
 const controlSignal = (i, address = "", source = "manual") => Engine.makeSignal({ role: "control", variable: "Input" + (i + 1), address, source });
 
@@ -30,7 +33,7 @@ export function newState(n = 2) {
     control: Array.from({ length: n }, (_, i) => controlSignal(i)),
     assess: Engine.makeSignal({ role: "assess", variable: "Output1" }),
     command: Engine.makeSignal({ role: "command", variable: "Send1" }),
-    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [],
+    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {},
   };
 }
 /** The number of inputs a typed formula names: the highest Input number in it, 0 when there is none or too many. */
@@ -55,22 +58,61 @@ export function setFormula(state, formula) {
   const text = String(formula);
   if (text === state.formula) return state;
   const n = inputCount(text) || state.control.length;
-  return { ...withInputs(state, n), formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "" };
+  return { ...withInputs(state, n), formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {} };
 }
 /**
  * The state after a PLCopen XML logic file was opened. An address written in the file gets the source "codesys".
  * Throws a PlanError with a message for the user when the file cannot be used.
  * @param {object} state @param {XMLDocument} plcDoc @param {string} fileName
  */
-export function loadLogic(state, plcDoc, fileName) {
+export function loadLogic(state, plcDoc, fileName, read = null) {
   const plc = Engine.readPlc(plcDoc);
   if (plc.unsupported.length) {
-    throw new Engine.PlanError("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR and XOR.");
+    throw new Engine.PlanError("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
   }
   const own = ({ role, variable, address, source }) => Engine.makeSignal({ role, variable, address, source: source || "manual" });
-  return { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
+  const next = { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
     names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
-    control: plc.inputs.map(own), assess: own(plc.output), spare: [] };
+    control: plc.inputs.map(own), assess: own(plc.output), spare: [],
+    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "" }, bd: null, notes: {} };
+  return read ? applyScl(next, read) : next;
+}
+/**
+ * Takes the addresses of the BehaviorDescription of the open document that the logic belongs to.
+ * An empty address, or one that came from the document before, gets the document's address (source "scl").
+ * Any other address stays; when the document gives another one, it is kept beside it as a candidate
+ * for the user to accept. Nothing is overwritten.
+ * @param {object} state @param {ReturnType<typeof readDocument>} read
+ */
+export function applyScl(state, read) {
+  const base = { ...state, bd: null, notes: {}, origin: state.origin === "scl file reference" ? "plcopen file" : state.origin,
+    control: state.control.map((s) => ({ ...s, candidate: null })), assess: { ...state.assess, candidate: null } };
+  const m = state.logic && read.scl && state.logic.inputs.length === state.control.length
+    ? Engine.matchBehavior(read.behaviors, { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output } }) : null;
+  const take = (s, v) => {
+    if (!s.address.trim() || s.source === "scl") return Engine.makeSignal({ role: s.role, variable: s.variable, address: v.address, source: "scl" });
+    return v.address && v.address !== s.address.trim() ? Engine.withCandidate(s, v.address, "scl") : s;
+  };
+  if (!m) {
+    if (!state.bd) return base;
+    // addresses that came from a BehaviorDescription no longer have one behind them
+    const drop = (s) => (s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable }) : s);
+    return { ...base, control: base.control.map(drop), assess: drop(base.assess) };
+  }
+  const notes = {};
+  m.inputs.forEach((v, i) => { if (v.problem) notes["in" + i] = v.problem; });
+  if (m.output.problem) notes.out = m.output.problem;
+  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
+    control: base.control.map((s, i) => take(s, m.inputs[i])), assess: take(base.assess, m.output) };
+}
+/** The state after the user took the document's address for a signal. */
+export function useCandidate(state, key) {
+  const s = signalAt(state, key);
+  if (!s.candidate) return state;
+  const next = Engine.makeSignal({ role: s.role, variable: s.variable, address: s.candidate.address, source: s.candidate.source });
+  if (key === "out") return { ...state, assess: next };
+  if (key === "cmd") return { ...state, command: next };
+  return { ...state, control: state.control.map((x, i) => (i === Number(key.slice(2)) ? next : x)) };
 }
 /** The signal behind a key of the screen: "in0".."in9", "out" or "cmd". */
 export function signalAt(state, key) {
@@ -117,13 +159,14 @@ export function planSignals(state) {
  *   lnTypes  the type of each logical node of each IED
  *   kinds    the members of each type in the template section: name to type
  *   model    the same read as the engine's signal check takes it, or null
+ *   behaviors  the BehaviorDescriptions of the document, with the address behind each variable
  */
 export function readDocument(doc) {
-  const none = { open: !!doc, scl: false, ieds: [], nodes: [], lnTypes: new Map(), kinds: new Map(), model: null };
+  const none = { open: !!doc, scl: false, ieds: [], nodes: [], lnTypes: new Map(), kinds: new Map(), model: null, behaviors: [] };
   const root = doc && doc.documentElement;
   if (!root || root.localName !== "SCL") return none;
   const model = Engine.readSignalModel(doc), { ieds, nodes, lnTypes, kinds } = model;
-  return { open: true, scl: true, ieds, nodes: Array.from(nodes).sort(), lnTypes, kinds, model };
+  return { open: true, scl: true, ieds, nodes: Array.from(nodes).sort(), lnTypes, kinds, model, behaviors: Engine.readBehaviors(doc) };
 }
 /**
  * A reader that reads the document once for each version. A host can change the content of the document and

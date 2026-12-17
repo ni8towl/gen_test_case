@@ -121,6 +121,32 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("refused: no device", refused(() => Model.generate(withCommand, other, Model.readDocument(other))) !== null);
   check("refused: unused input", (refused(() => Model.generate(Model.setFormula(withCommand, "Input1 or Input3"), scd, first)) || "").includes("does not use Input2"));
 
+  // ------------------------------------------------------------------ the BehaviorDescription of the open document
+  const bscd = parse(read("tests", "fixtures", "synthetic_behavior.scd")), bread = Model.readDocument(bscd);
+  const setLogic = () => parse(read("tests", "fixtures", "synthetic_logic_61131_10.xml"));
+  check("document: BehaviorDescriptions read with the document", bread.behaviors.length === 2 && Model.readDocument(null).behaviors.length === 0);
+  const fromScl = Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", bread);
+  check("scl: addresses from the open document, source scl", fromScl.bd && fromScl.bd.name === "BayInterlock" && fromScl.origin === "scl file reference"
+    && fromScl.control.map((x) => x.address + ":" + x.source).join() === "DEMO1CTRL/XSWI1.Pos.stVal:scl,DEMO1CTRL/XSWI2.Pos.stVal:scl" && fromScl.assess.source === "scl");
+  const sclPlan = Model.generate(fromScl, bscd, bread);
+  check("scl: plan made, sources and origin kept", sclPlan.plan.device === "DEMO1" && sclPlan.plan.logic.origin === "scl file reference" && sclPlan.plan.signals.control.every((x) => x.source === "scl") && sclPlan.steps === 5);
+  const without = Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", Model.readDocument(null));
+  check("scl: no document, no address yet", !without.bd && without.control.every((x) => x.address === "") && without.origin === "plcopen file");
+  check("scl: the document arrives later", Model.applyScl(without, bread).control[1].address === "DEMO1CTRL/XSWI2.Pos.stVal");
+  const typedFirst = Model.setAddress(without, "in1", "DEMO1CTRL/XSWI1.Loc.stVal");
+  const both = Model.applyScl(typedFirst, bread);
+  check("scl: a typed address stays, the other is offered", both.control[1].address === "DEMO1CTRL/XSWI1.Loc.stVal" && both.control[1].source === "manual"
+    && both.control[1].candidate && both.control[1].candidate.address === "DEMO1CTRL/XSWI2.Pos.stVal" && Engine.disagrees(both.control[1]));
+  const taken = Model.useCandidate(both, "in1");
+  check("scl: the offered address can be taken", taken.control[1].address === "DEMO1CTRL/XSWI2.Pos.stVal" && taken.control[1].source === "scl" && !taken.control[1].candidate);
+  const pending = parse(read("tests", "fixtures", "synthetic_logic_61131_10.xml").replace(/BayInterlock/g, "PendingInterlock"));
+  const spec = Model.loadLogic(Model.newState(), pending, "PendingInterlock.xml", bread);
+  check("scl: not implemented yet, the reason is kept", spec.bd && spec.bd.name === "PendingInterlock" && spec.control[0].address === ""
+    && spec.notes.in0 === "Logical node XSWI1 is specified for the function, but not implemented in an IED yet." && spec.notes.out.startsWith("Logical node CILO1"));
+  const gone = Model.applyScl(fromScl, Model.readDocument(parse(read("tests", "fixtures", "synthetic_unmapped_lnode.scd"))));
+  check("scl: the description is gone, its addresses go too", !gone.bd && gone.control.every((x) => x.address === "") && gone.origin === "plcopen file");
+  check("scl: a typed formula ends the link to the file", !Model.setFormula(fromScl, "Input1 or Input2").logic && !Model.applyScl(Model.setFormula(fromScl, "Input1 or Input2"), bread).bd);
+
   // ------------------------------------------------------------------ the document is only read
   check("document: not changed by any of this", xml(scd) === before);
 

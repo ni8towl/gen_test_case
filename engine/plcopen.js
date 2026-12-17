@@ -5,6 +5,7 @@ import { PlanError } from "./errors.js";
 import { MAX_INPUTS } from "./formula.js";
 import { makeSignal, OUTPUT_NAME } from "./signals.js";
 import { all, kids, attr, has } from "./xml.js";
+import { is61131_10, read61131_10 } from "./iec61131_10.js";
 
 export const SUPPORTED_BLOCKS = Object.freeze(["AND", "OR", "XOR"]);
 
@@ -64,11 +65,12 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
  */
 
 /**
- * Reads a PLCopen XML document. An address found in the documentation field of a variable gets the source "codesys".
+ * Reads a logic file: PLCopen XML, or the XML format of IEC 61131-10 (see iec61131_10.js). An address found in the documentation field of a variable gets the source "codesys".
  * @param {XMLDocument} doc
  * @returns {PlcLogic}
  */
 export function readPlc(doc) {
+  if (is61131_10(doc)) return read61131_10(doc);       // the other logic format: same result
   const pou = all(doc, "pou").find((p) => all(p, "outVariable").length);
   if (!pou) throw new PlanError("No program with an output was found in this file.");
   const { inVars, outVars, blocks, blockInputs, outConnections } = parsePou(pou);

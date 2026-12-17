@@ -2,7 +2,7 @@
 //
 //   "drawn"               made in the tool itself, in the diagram or as a typed formula
 //   "plcopen file"        a PLCopen XML file the user loaded
-//   "scl file reference"  an outside logic file that the SCL file names (not produced yet)
+//   "scl file reference"  a logic file that fits a BehaviorDescription of the SCL file, which names it
 //   "scl inline"          logic text carried inside the SCL file itself (not produced yet)
 //
 // The last two exist because an SCL file can describe the behaviour of a function in two ways: it can point to

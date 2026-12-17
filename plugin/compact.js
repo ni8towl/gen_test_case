@@ -44,6 +44,7 @@ h2{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;c
 .var{width:150px;flex:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.var b{color:var(--strong)}.var small{color:var(--hint);margin-left:6px}
 .src{width:76px;flex:none;font-size:12px;color:var(--hint)}
 .res{width:106px;flex:none;font-size:13px;font-weight:700;color:var(--good)}.res.bad{color:var(--bad)}
+.why.alt{background:var(--field);border-left:3px solid var(--accent)}.why .btn{margin-left:8px}
 .why{font-size:13px;color:var(--strong);background:var(--badbg);border-radius:6px;padding:5px 10px;margin:0 0 4px 16px}
 .picker{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--field);border-radius:8px;padding:8px 10px;margin:2px 0 6px 16px}
 .picker .inp{flex:0 1 170px}
@@ -59,7 +60,7 @@ select{background:var(--btn);color:var(--strong);border:0;border-radius:7px;padd
 
 const HTML = `
 <div class="wrap">
-  <header><h1>Logic test</h1><span class="ver">Substation Test Toolkit, version 2.0</span></header>
+  <header><h1>Logic test</h1><span class="ver">Substation Test Toolkit, version 2.1</span></header>
   <p class="doc" id="doc"></p>
   <section>
     <h2>1 Logic</h2>
@@ -109,7 +110,7 @@ export class CompactScreen {
   #root; #doc = null; #docVersion; #editCount; #docName = "";
   #state = Model.newState(); #reader = Model.makeReader();
   #check = { key: null, value: null }; #rowsKey = null; #picking = null; #plan = null; #url = null;
-  #queued = false; #timer = 0; #note = null; #planVersion = null; #planDoc = null; #picker; #pickerFor = { doc: null, version: null };
+  #queued = false; #timer = 0; #note = null; #applied = null; #planVersion = null; #planDoc = null; #picker; #pickerFor = { doc: null, version: null };
 
   /** @param {HTMLElement} root  an empty container, owned by the plugin */
   constructor(root) {
@@ -152,7 +153,10 @@ export class CompactScreen {
     $("formula").addEventListener("input", (e) => { this.#set(Model.setFormula(this.#state, e.target.value)); this.#el("fileSt").textContent = ""; });
     $("rows").addEventListener("input", (e) => { const k = e.target.dataset.key; if (k) this.#set(Model.setAddress(this.#state, k, e.target.value), true); });
     $("rows").addEventListener("change", (e) => { if (e.target.dataset.key) { clearTimeout(this.#timer); this.#refresh(); } });
-    $("rows").addEventListener("click", (e) => { const k = e.target.dataset.pick; if (k) this.#openPicker(this.#picking === k ? null : k); });
+    $("rows").addEventListener("click", (e) => {
+      const k = e.target.dataset.pick; if (k) return this.#openPicker(this.#picking === k ? null : k);
+      if (e.target.dataset.use) this.#set(Model.useCandidate(this.#state, e.target.dataset.use));
+    });
     $("pf").addEventListener("input", () => this.#fillPicker("node"));
     $("pn").addEventListener("change", () => this.#fillPicker("object"));
     $("po").addEventListener("change", () => this.#fillPicker("attribute"));
@@ -174,7 +178,7 @@ export class CompactScreen {
   async #openLogic(file) {
     try {
       const text = await xmlText(file);                          // the state is taken after the wait, so nothing typed meanwhile is lost
-      this.#state = Model.loadLogic(this.#state, Engine.parse(text), file.name);
+      this.#state = Model.loadLogic(this.#state, Engine.parse(text), file.name, this.#read()); this.#applied = this.#read();
       this.#dropPlan(); this.#note = null; this.#status(`✓ ${file.name}`);
     } catch (e) {
       this.#status("✕ not readable", true);
@@ -258,7 +262,10 @@ export class CompactScreen {
   // ------------------------------------------------------------ drawing
   #refresh() {
     if (!this.#root.isConnected) return;
-    const $ = (id) => this.#el(id), s = this.#state, read = this.#read(), version = this.#version();
+    const read = this.#read(), version = this.#version();
+    // a new version of the document: the addresses of its BehaviorDescription are taken again
+    if (read !== this.#applied) { this.#applied = read; this.#state = Model.applyScl(this.#state, read); }
+    const $ = (id) => this.#el(id), s = this.#state;
     // the document changed under a finished plan: the plan may no longer fit it
     if (this.#plan && (this.#planVersion !== version || this.#planDoc !== this.#doc)) {
       this.#dropPlan(); this.#note = { text: "The document changed. Generate the plan again.", kind: "bad" };
@@ -277,7 +284,7 @@ export class CompactScreen {
     if ($("formula").value !== s.formula) $("formula").value = s.formula;
     const problem = s.formula.trim() ? Engine.checkFormula(s.formula, s.control.length) : null;
     $("formulaSt").className = "hint" + (problem ? " bad" : "");
-    $("formulaSt").textContent = problem || (s.formula.trim() ? `${s.control.length} input${s.control.length !== 1 ? "s" : ""}. ${s.origin === "plcopen file" ? "Logic read from " + s.reference + "." : "Logic typed here."}`
+    $("formulaSt").textContent = problem || (s.formula.trim() ? `${s.control.length} input${s.control.length !== 1 ? "s" : ""}. ${s.origin !== "drawn" ? "Logic read from " + s.reference + "." : "Logic typed here."}${s.bd ? ` Signals from the BehaviorDescription ${s.bd.name} of the open document (${s.bd.path}).` : ""}`
       : "Use Input1 to Input10 with and, or, not, ^ and brackets.");
 
     // the signal check, made once for each version of the document and each set of addresses
@@ -296,7 +303,7 @@ export class CompactScreen {
       const active = this.#root.getRootNode().activeElement, keep = active && active.dataset.key ? { key: active.dataset.key, a: active.selectionStart, b: active.selectionEnd } : null;
       const row = (k, cls, variable, name, off) => `<div class="sig"><span class="bar ${cls}"></span><span class="var"><b>${variable}</b><small>${name === variable ? "" : esc(name)}</small></span>
 <input class="inp mono" data-key="${k}" spellcheck="false" aria-label="Address of ${variable}" value="${esc(Model.signalAt(s, k).address)}" placeholder="${off ? "not used for a single point test" : k === "cmd" ? "optional: type the IEC 61850 address, or pick it" : "type the IEC 61850 address, or pick it"}"${off ? " disabled" : ""}>
-<button class="btn sm" data-pick="${k}">${this.#picking === k ? "Close" : "Pick"}</button><span class="src" data-src="${k}"></span><span class="res" data-res="${k}"></span></div><div class="why" data-why="${k}" hidden></div><span data-slot="${k}"></span>`;
+<button class="btn sm" data-pick="${k}">${this.#picking === k ? "Close" : "Pick"}</button><span class="src" data-src="${k}"></span><span class="res" data-res="${k}"></span></div><div class="why" data-why="${k}" hidden></div><div class="why alt" data-alt="${k}" hidden></div><span data-slot="${k}"></span>`;
       $("rows").innerHTML = s.control.map((c, i) => row("in" + i, "in", c.variable, s.names[i] || "control")).join("")
         + row("out", "out", "Output1", s.outName || "assess") + row("cmd", "cmd", "Send1", "command", !switchgear);
       if (keep) { const el = $("rows").querySelector(`input[data-key="${keep.key}"]`); if (el && !el.disabled) { el.focus(); try { el.setSelectionRange(keep.a, keep.b); } catch (e) { /* not a text field */ } } }
@@ -316,7 +323,11 @@ export class CompactScreen {
       q("src").textContent = sig.source && sig.address.trim() ? SOURCE_WORDS[sig.source] : "";
       q("res").className = "res" + (r && !r.ok ? " bad" : "");
       q("res").textContent = !used || !r ? "" : r.ok ? (read.scl ? "✓ found" : "✓ form correct") : "✕ problem";
-      q("why").hidden = !(r && !r.ok); q("why").textContent = r && !r.ok ? r.problem : "";
+      const note = s.notes[k] && !sig.address.trim() ? s.notes[k] : "";
+      q("why").hidden = !(r && !r.ok); q("why").textContent = r && !r.ok ? note || r.problem : "";
+      const alt = Engine.disagrees(sig) ? sig.candidate.address : "";
+      q("alt").hidden = !alt;
+      if (alt && q("alt").dataset.shown !== alt) { q("alt").dataset.shown = alt; q("alt").innerHTML = `The open document gives ${esc(alt)}. <button class="btn sm" data-use="${k}">Use it</button>`; }
       q("pick").disabled = !read.scl || !read.nodes.length || (k === "cmd" && !switchgear);
     }
     const bad = check.results.filter((r) => !r.ok).length, n = check.results.length;

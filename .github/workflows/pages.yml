@@ -31,6 +31,7 @@ jobs:
           node tests/check.js
           node tests/verify.js
           node tests/plugin.js
+          node tests/behavior.js
           python tests/check.py
       - name: Collect the site
         run: python web/build.py _site

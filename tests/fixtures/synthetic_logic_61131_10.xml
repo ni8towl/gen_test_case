@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A made-up logic for the tests, written by hand in the XML exchange format of IEC 61131-10.
+     EnaCls := QB1_Pos AND QB2_Pos -->
+<Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" schemaVersion="1.0">
+  <FileHeader companyName="test" productName="hand made" productVersion="1"/>
+  <ContentHeader name="BayInterlock"/>
+  <Types><GlobalNamespace>
+    <FunctionBlock name="BayInterlock">
+      <Parameters>
+        <InputVars>
+          <Variable name="QB1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+          <Variable name="QB2_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+        </InputVars>
+        <OutputVars>
+          <Variable name="EnaCls"><Type><TypeName>BOOL</TypeName></Type></Variable>
+        </OutputVars>
+      </Parameters>
+      <MainBody><BodyContent xsi:type="FBD"><Network evaluationOrder="0">
+        <FbdObject instanceName="AND" typeName="AND" xsi:type="Block">
+          <InputVariables>
+            <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="1"/></ConnectionPointIn></InputVariable>
+            <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="2"/></ConnectionPointIn></InputVariable>
+          </InputVariables>
+          <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="3"/></OutputVariable></OutputVariables>
+        </FbdObject>
+        <FbdObject identifier="QB1_Pos" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="1"/></FbdObject>
+        <FbdObject identifier="QB2_Pos" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="2"/></FbdObject>
+        <FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject>
+      </Network></BodyContent></MainBody>
+    </FunctionBlock>
+  </GlobalNamespace></Types>
+  <Instances/>
+</Project>

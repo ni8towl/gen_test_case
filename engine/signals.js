@@ -9,7 +9,7 @@
 //   source     where the address came from:
 //              "manual"   typed or changed by the user
 //              "codesys"  read from the documentation field of the variable in the logic file
-//              "scl"      read from the SCL file (not produced yet; the model holds it for later)
+//              "scl"      read from the SCL file: the InputVar or OutputVar of a BehaviorDescription
 //              null       there is no address yet
 //   candidate  null, or a second address for the same variable from another source: {address, source}.
 //              It is kept beside the address so the user can accept it, keep the first, or edit. Nothing is overwritten silently.
