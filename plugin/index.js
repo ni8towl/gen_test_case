@@ -27,6 +27,7 @@ const CSS = `
 :host{display:block}
 iframe{display:block;width:100%;border:0;background:#0A0E1A}
 .note{margin:0;padding:8px 14px;background:#0A0E1A;color:#FBBF24;font:13px/1.4 "Segoe UI",system-ui,sans-serif}
+.note button{margin-left:10px;background:#24304F;color:#FFFFFF;border:0;border-radius:6px;padding:5px 10px;font:inherit;font-weight:600;cursor:pointer}
 [hidden]{display:none!important}
 `;
 
@@ -34,13 +35,14 @@ export default class SubstationTestToolkitPlugin extends HTMLElement {
   #root; #box; #doc = null; #docVersion; #editCount; #docName = "";
   #frame = null; #ready = false; #timer = 0; #queued = false; #compact = null;
   #text = { doc: undefined, version: undefined, value: null }; #sent = null;
-  #onMessage = (e) => this.#message(e); #onResize = () => this.#size();
+  #onMessage = (e) => this.#message(e); #onResize = () => this.#size(); #watch = null; #sendTimer = 0;
 
   constructor() {
     super();
     this.#root = this.attachShadow({ mode: "open" });
-    this.#root.innerHTML = `<style>${CSS}</style><p class="note" id="note" hidden></p><div id="box"></div>`;
+    this.#root.innerHTML = `<style>${CSS}</style><p class="note" id="note" hidden><span id="noteText"></span><button id="again">Try the full screen again</button></p><div id="box"></div>`;
     this.#box = this.#root.getElementById("box");
+    this.#root.getElementById("again").addEventListener("click", () => this.#showFrame());
   }
   connectedCallback() {
     // an editor can set a property before it defines the element: such a value sits on the object itself
@@ -49,6 +51,11 @@ export default class SubstationTestToolkitPlugin extends HTMLElement {
     }
     if (this.#compact) return this.#compact.start();
     if (COMPACT) return this.#showCompact();
+    this.#showFrame();
+  }
+  #showFrame() {
+    if (this.#compact) { this.#compact.stop(); this.#compact = null; this.#box.className = ""; this.#box.innerHTML = ""; }
+    this.#root.getElementById("note").hidden = true;
     window.addEventListener("message", this.#onMessage);
     window.addEventListener("resize", this.#onResize);
     // a frame that is put back into the page loads again: it then says "ready" again and gets the document again
@@ -60,11 +67,15 @@ export default class SubstationTestToolkitPlugin extends HTMLElement {
     }
     this.#size();
     requestAnimationFrame(() => this.#size());
+    // the room for the frame changes when the editor lays out its own parts, or shows the tab later
+    if (!this.#watch && typeof ResizeObserver === "function") this.#watch = new ResizeObserver(() => this.#size());
+    if (this.#watch) { this.#watch.disconnect(); this.#watch.observe(this); this.#watch.observe(document.documentElement); }
     clearTimeout(this.#timer);
     this.#timer = setTimeout(() => { if (!this.#ready) this.#showCompact("The full screen did not load here. This is the short screen of the Logic test."); }, WAIT);
   }
   disconnectedCallback() {
-    clearTimeout(this.#timer);
+    clearTimeout(this.#timer); clearTimeout(this.#sendTimer);
+    if (this.#watch) this.#watch.disconnect();
     window.removeEventListener("message", this.#onMessage);
     window.removeEventListener("resize", this.#onResize);
     if (this.#compact) this.#compact.stop();
@@ -85,7 +96,8 @@ export default class SubstationTestToolkitPlugin extends HTMLElement {
     if (this.#compact) { for (const name of PROPS) this.#compact[name] = this[name]; return; }
     if (this.#queued) return;
     this.#queued = true;
-    queueMicrotask(() => { this.#queued = false; this.#send(); });
+    // a short wait: a run of edits in the editor makes one text of the document, not one for each edit
+    this.#sendTimer = setTimeout(() => { this.#queued = false; this.#send(); }, 200);
   }
   // One text for the version of the document. Editors that count edits in editCount are covered too.
   #version() { return String(this.#docVersion) + "|" + String(this.#editCount); }
@@ -94,7 +106,7 @@ export default class SubstationTestToolkitPlugin extends HTMLElement {
   #message(e) {
     if (!this.#frame || e.source !== this.#frame.contentWindow || e.origin !== PAGE.origin || !e.data || e.data.type !== "stt-ready") return;
     this.#ready = true; this.#sent = null;
-    clearTimeout(this.#timer);
+    clearTimeout(this.#timer); clearTimeout(this.#sendTimer); this.#queued = false;
     this.#send();
   }
   // Gives the page the open document as text. The text is made once for each version, and sent once.
@@ -103,12 +115,12 @@ export default class SubstationTestToolkitPlugin extends HTMLElement {
     const version = this.#version(), doc = this.#doc;
     if (this.#sent && this.#sent.doc === doc && this.#sent.version === version && this.#sent.name === this.#docName) return;
     if (this.#text.doc !== doc || this.#text.version !== version) {
-      let value = null;
-      try { value = doc && doc.documentElement ? new XMLSerializer().serializeToString(doc) : null; } catch (e) { value = null; }
-      this.#text = { doc, version, value };
+      let value = null, error = false;
+      try { value = doc && doc.documentElement ? new XMLSerializer().serializeToString(doc) : null; } catch (e) { value = null; error = true; }
+      this.#text = { doc, version, value, error };
     }
     this.#sent = { doc, version, name: this.#docName };
-    this.#frame.contentWindow.postMessage({ type: "stt-doc", text: this.#text.value, name: this.#docName }, PAGE.origin);
+    this.#frame.contentWindow.postMessage({ type: "stt-doc", text: this.#text.value, name: this.#docName, error: this.#text.error === true }, PAGE.origin);
   }
   // The frame takes the room from its top edge to the bottom of the window.
   #size() {
@@ -120,12 +132,13 @@ export default class SubstationTestToolkitPlugin extends HTMLElement {
   // ------------------------------------------------------------ the short screen
   #showCompact(note) {
     if (this.#compact) return;
-    clearTimeout(this.#timer);
+    clearTimeout(this.#timer); clearTimeout(this.#sendTimer); this.#queued = false;
+    if (this.#watch) this.#watch.disconnect();
     window.removeEventListener("message", this.#onMessage);
     window.removeEventListener("resize", this.#onResize);
     if (this.#frame) { this.#frame.remove(); this.#frame = null; }
-    const n = this.#root.getElementById("note");
-    n.hidden = !note; n.textContent = note || "";
+    this.#root.getElementById("note").hidden = !note;
+    this.#root.getElementById("noteText").textContent = note || "";
     this.#compact = new CompactScreen(this.#box);
     for (const name of PROPS) this.#compact[name] = this[name];
     this.#compact.start();

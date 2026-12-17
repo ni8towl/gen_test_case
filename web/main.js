@@ -220,7 +220,7 @@ function draw() {
   else for (const [id, g] of Object.entries(E.gates)) {
     const h = gateH(id), base = g.type.replace(/^N(?=AND|OR)/, "").replace("XNOR", "XOR");
     const col = E.sel === id ? sel : css({ AND: "--and", OR: "--or", XOR: "--xor", NOT: "--strong" }[base] || "--strong");
-    s += `<g class="gate" data-node="${id}"><rect x="${g.x}" y="${g.y - h / 2}" width="${g.w}" height="${h}" rx="8" fill="${gate}" stroke="${col}" stroke-width="${E.sel === id ? 3 : 2}"/><text x="${g.x + g.w / 2}" y="${g.y + 4}" text-anchor="middle" font-size="${g.type === "NOT" ? 11 : 13}" font-weight="700" fill="${strong}">${g.name}</text></g>` + port(id, g.x + g.w, g.y);
+    s += `<g class="gate" data-node="${esc(id)}"><rect x="${g.x}" y="${g.y - h / 2}" width="${g.w}" height="${h}" rx="8" fill="${gate}" stroke="${col}" stroke-width="${E.sel === id ? 3 : 2}"/><text x="${g.x + g.w / 2}" y="${g.y + 4}" text-anchor="middle" font-size="${g.type === "NOT" ? 11 : 13}" font-weight="700" fill="${strong}">${esc(g.name)}</text></g>` + port(id, g.x + g.w, g.y);
   }
   if (E.drag && E.drag.wire) s += `<path d="M${E.drag.x0},${E.drag.y0} L${E.drag.x},${E.drag.y}" stroke="${sel}" stroke-width="2" fill="none" pointer-events="none"/>`;
   box.innerHTML = `<svg id="svg" class="${E.drag && E.drag.pan ? "panning" : ""}" viewBox="${v.x} ${v.y} ${cw / v.k} ${ch / v.k}" font-family="Inter, Segoe UI, sans-serif">${s}</svg>`;
@@ -347,23 +347,25 @@ async function loadScd(file) {
 // editor, as text, each time that file changes. The page uses it as its SCD file, so there is nothing to browse
 // for. The user can still load another file or the example; one button then goes back to the editor's file.
 // The page only ever gets a copy of the text: it cannot change the file in the editor.
-const HOST = { on: new URLSearchParams(location.search).has("embed") && window.parent !== window, text: null, name: "", inUse: true };
+const HOST = { on: new URLSearchParams(location.search).has("embed") && window.parent !== window, text: null, name: "", inUse: true, error: false, got: false };
 function hostNote() {
   if (!HOST.on) return;
   $("hostNote").hidden = false;
   $("hostUse").hidden = HOST.inUse || HOST.text === null;
   $("hostText").textContent = !HOST.inUse ? "This is not the file open in the editor."
+    : HOST.error ? "The file open in the editor could not be read. Choose Browse to load an SCD file."
     : HOST.text === null ? "No file is open in the editor. Open the SCL file there, or choose Browse."
     : "This is the file open in the editor. It follows every change you make there.";
 }
 function useHostFile() {
+  const had = !!S.plan;
   HOST.inUse = true; S.plan = null;
   if (HOST.text === null) { S.scd = null; S.hasScd = false; $("scdName").textContent = ""; }
   else { const r = call(() => Engine.parse(HOST.text)); S.scd = r.ok || null; S.hasScd = true; $("scdName").textContent = (HOST.name || "SCL file") + " (open in the editor)"; }
   hostNote();
   if (S.step === 1) checkSignals();
   $("res").hidden = true;
-  if (S.step === 2) say("The file in the editor changed. Generate the plan again.");
+  if (S.step === 2 && had) say("The file in the editor changed. Generate the plan again.");
 }
 // Some editors take a plugin out of the page when the user looks at another tab, and put a new one in later.
 // The frame then loads this page again. So inside an editor the page keeps the work of the Logic test in the
@@ -378,16 +380,56 @@ function keepWork() {
       formula: $("formula").value, name: $("name").value, plc: $("plcSt").textContent }));
   } catch (e) { /* no session storage: the work is not kept */ }
 }
+// The kept work as a checked copy, or null. Nothing from the storage reaches the page unchecked: a record
+// that an older or newer build wrote, or a damaged one, is left alone, and the page starts empty.
+function checkedWork(w) {
+  const str = (x) => typeof x === "string", num = (x) => typeof x === "number" && Number.isFinite(x), src = (x) => x === "manual" || x === "codesys";
+  if (!w || w.v !== 1 || !w.S || !w.E) return null;
+  const s = w.S, e = w.E, n = s.n;
+  if (!Number.isInteger(n) || n < 1 || n > 10) return null;
+  if (!Array.isArray(s.addr) || s.addr.length !== n || !s.addr.every(str) || !str(s.out) || !str(s.cmd)) return null;
+  if (!s.src || !Array.isArray(s.src.in) || s.src.in.length !== n || !s.src.in.every(src) || !src(s.src.out) || !src(s.src.cmd)) return null;
+  if ((s.type !== 1 && s.type !== 2) || ![0, 1, 2].includes(s.step) || typeof s.smart !== "boolean") return null;
+  if ((s.origin !== "drawn" && s.origin !== "plcopen file") || !(s.logicFile === null || str(s.logicFile))) return null;
+  if (!e.gates || typeof e.gates !== "object" || Array.isArray(e.gates) || !Array.isArray(e.wires)) return null;
+  const gates = {};
+  for (const [id, g] of Object.entries(e.gates)) {
+    if (!/^g\d+$/.test(id) || !g || !(g.type in GATES) || !num(g.x) || !num(g.y) || !num(g.w) || !str(g.name) || !/^[A-Z]+\d+$/.test(g.name)) return null;
+    gates[id] = { type: g.type, x: g.x, y: g.y, name: g.name, w: g.w };
+  }
+  const end = (id, to) => str(id) && (id in gates || (to ? id === "out" : /^in\d+$/.test(id) && +id.slice(2) < n));
+  if (!e.wires.every((x) => x && end(x.from, false) && end(x.to, true))) return null;
+  if (!(e.out === null || (e.out && num(e.out.x) && num(e.out.y)))) return null;
+  if (!e.v || !num(e.v.x) || !num(e.v.y) || !num(e.v.k) || e.v.k < 0.05 || e.v.k > 20 || !Number.isInteger(e.seq) || e.seq < 0) return null;
+  return {
+    S: { smart: s.smart, n, addr: s.addr.slice(), out: s.out, cmd: s.cmd, type: s.type, step: s.step, src: { in: s.src.in.slice(), out: s.src.out, cmd: s.src.cmd }, origin: s.origin, logicFile: s.logicFile },
+    E: { gates, wires: e.wires.map((x) => ({ from: x.from, to: x.to })), out: e.out ? { x: e.out.x, y: e.out.y } : null, seq: e.seq, typed: e.typed === true, valid: e.valid === true, v: { x: e.v.x, y: e.v.y, k: e.v.k }, fitted: e.fitted === true },
+    formula: str(w.formula) ? w.formula : "", name: str(w.name) ? w.name : "", plc: str(w.plc) ? w.plc : "",
+  };
+}
 /** Takes up the kept work. Returns the step the user was at, or 0. */
 function restoreWork() {
   let w = null;
-  try { w = JSON.parse(sessionStorage.getItem(KEEP) || "null"); } catch (e) { /* nothing kept */ }
-  if (!w || w.v !== 1 || !w.S || !w.E) return 0;
+  try { w = checkedWork(JSON.parse(sessionStorage.getItem(KEEP) || "null")); } catch (e) { w = null; }
+  if (!w) { try { sessionStorage.removeItem(KEEP); } catch (e) { /* nothing kept */ } return 0; }
   Object.assign(S, w.S, { plan: null }); Object.assign(E, w.E, { sel: null, drag: null });
-  $("nSel").value = S.n; setTyped(E.typed); $("formula").value = w.formula || ""; if (w.name) $("name").value = w.name;
+  $("nSel").value = S.n; setTyped(E.typed); $("formula").value = w.formula; if (w.name) $("name").value = w.name;
   if (w.plc) status("plcSt", w.plc, w.plc.startsWith("✕"));
   document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("a", +b.dataset.t === S.type));
-  return S.step === 1 || S.step === 2 ? S.step : 0;
+  return S.step;
+}
+// Starts the page inside an editor with the kept work. If the work cannot be drawn after all, it is dropped
+// and the page starts empty, so a bad record never stops the page.
+function startInEditor() {
+  const fresh = { S: JSON.parse(JSON.stringify({ smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: 0, src: S.src, origin: S.origin, logicFile: S.logicFile })),
+    E: JSON.parse(JSON.stringify({ gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted })) };
+  try { show(restoreWork()); }
+  catch (e) {
+    try { sessionStorage.removeItem(KEEP); } catch (x) { /* nothing kept */ }
+    Object.assign(S, fresh.S, { plan: null }); Object.assign(E, fresh.E, { sel: null, drag: null });
+    $("nSel").value = S.n; setTyped(false); $("formula").value = "";
+    show(0);
+  }
 }
 if (HOST.on) {
   let timer = 0;
@@ -397,8 +439,12 @@ if (HOST.on) {
   window.addEventListener("message", (e) => {
     const d = e.data;
     if (e.source !== window.parent || !d || d.type !== "stt-doc") return;
-    HOST.text = typeof d.text === "string" ? d.text : null; HOST.name = typeof d.name === "string" ? d.name : "";
-    if (HOST.inUse) useHostFile(); else hostNote();
+    const text = typeof d.text === "string" ? d.text : null, first = !HOST.got, same = text === HOST.text;
+    HOST.got = true; HOST.text = text; HOST.name = typeof d.name === "string" ? d.name : ""; HOST.error = text === null && d.error === true;
+    if (!HOST.inUse) return hostNote();
+    // the same content again (only the name of the file changed): the plan and the check stay as they are
+    if (same && !first) { if (text !== null) $("scdName").textContent = (HOST.name || "SCL file") + " (open in the editor)"; return hostNote(); }
+    useHostFile();
   });
 }
 function checkSignals() {
@@ -519,7 +565,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wn")
 $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
 $("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
 $("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
-$("hostUse").onclick = useHostFile;
+{ const b = $("hostUse"); if (b) b.onclick = useHostFile; }      // a page saved before this button existed has none
 $("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
 $("formula").oninput = () => { S.plan = null; };
 $("nSel").onchange = (e) => setN(+e.target.value);
@@ -531,7 +577,7 @@ $("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.g
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));
 $("mode").onchange = (e) => setMode(e.target.checked);
 let saved = "dark"; try { saved = localStorage.getItem("itg-mode") || "dark"; } catch (e) { /* default */ }
-$("mode").checked = saved !== "light"; wireEditor(); show(HOST.on ? restoreWork() : 0); setMode(saved !== "light");
+$("mode").checked = saved !== "light"; wireEditor(); if (HOST.on) startInEditor(); else show(0); setMode(saved !== "light");
 window.draw = draw;            // the Signal test page redraws the diagram when its tab is left
 // The Logic test has started. index.html, app.js and engine.js look for this mark and show a message without it.
 window.logicTestStarted = true;

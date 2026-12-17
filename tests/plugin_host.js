@@ -196,10 +196,10 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await frame.waitForFunction(() => window.logicTestStarted && document.documentElement.dataset.embed === "1");
     const inFrame = (fn, ...args) => frame.evaluate(fn, ...args);
     const step = (k) => inFrame((k) => document.querySelector(`#nav .step[data-k="${k}"]`).click(), k);
-    const pause = () => new Promise((r) => setTimeout(r, 150));
+    const pause = () => new Promise((r) => setTimeout(r, 500));      // the plugin waits a moment before it sends a changed document
     check("full screen: the website runs in a frame of the plugin", await full.evaluate(() => { const f = window.host.element.shadowRoot.querySelector("iframe"); return f.src.includes("index.html?embed=1") && f.getBoundingClientRect().height >= 560 && window.host.defined.length === 1; }));
     await step(1);
-    check("full screen, no document: the page says so", (await inFrame(() => document.getElementById("hostText").textContent)).startsWith("No file is open in the editor.") && await inFrame(() => document.getElementById("hostUse").hidden));
+    check("full screen, no document: the page says so", (await inFrame(() => document.getElementById("hostText").textContent)).startsWith("No file is open in the editor.") && await inFrame(() => getComputedStyle(document.getElementById("hostUse")).display === "none" && document.getElementById("hostText").offsetParent !== null));
     await full.evaluate(() => window.host.openAddress("../examples/20240610_NUCBX1.scd"));
     await frame.waitForFunction(() => document.getElementById("scdName").textContent.includes("(open in the editor)"));
     const fullBefore = await full.evaluate(() => window.host.text());
@@ -220,6 +220,8 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
       const made = await inFrame(() => window.madeFiles[window.madeFiles.length - 1]), onDisk = await saved("Interlocking_test.json"), want = siteFiles[typeName + ", " + method];
       check(`full screen, same file as the website: ${typeName}, ${method}`, Buffer.from(made).equals(Buffer.from(want)) && onDisk !== null && Buffer.from(onDisk).equals(Buffer.from(want)));
     }
+    await full.evaluate(() => { window.host.element.docName = "station.scd"; }); await pause();
+    check("full screen, only the file name changed: the finished plan stays", await inFrame(() => !document.getElementById("res").hidden && document.getElementById("scdName").textContent === "station.scd (open in the editor)"));
     check("full screen: the gate editor and the step preview are there", await inFrame(() => document.querySelectorAll("#draw [data-id], #draw .gate, #draw g").length > 0 && !document.getElementById("res").hidden));
     // the document changes in the editor
     await full.evaluate(() => window.host.swapAddress("../fixtures/synthetic_unmapped_lnode.scd")); await pause();
@@ -232,11 +234,11 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await step(0);
     await inFrame(() => document.getElementById("ex").click());
     await frame.waitForFunction(() => document.getElementById("m0").textContent.startsWith("Example loaded"));
-    check("full screen, example: its own file is in use, and the page says so", await inFrame(() => document.getElementById("scdName").textContent === "20240610_NUCBX1.scd" && document.getElementById("hostText").textContent === "This is not the file open in the editor." && !document.getElementById("hostUse").hidden));
+    check("full screen, example: its own file is in use, and the page says so", await inFrame(() => document.getElementById("scdName").textContent === "20240610_NUCBX1.scd" && document.getElementById("hostText").textContent === "This is not the file open in the editor." && getComputedStyle(document.getElementById("hostUse")).display !== "none"));
     await full.evaluate(() => window.host.bump()); await pause();
     check("full screen, example: an edit in the editor does not replace it", await inFrame(() => document.getElementById("scdName").textContent === "20240610_NUCBX1.scd"));
     await inFrame(() => document.getElementById("hostUse").click());
-    check("full screen: back to the file of the editor", await inFrame(() => document.getElementById("scdName").textContent.includes("(open in the editor)") && document.getElementById("hostUse").hidden));
+    check("full screen: back to the file of the editor", await inFrame(() => document.getElementById("scdName").textContent.includes("(open in the editor)") && getComputedStyle(document.getElementById("hostUse")).display === "none"));
     await full.evaluate(() => window.host.close()); await pause();
     check("full screen, document closed: the page says so", (await inFrame(() => document.getElementById("hostText").textContent)).startsWith("No file is open in the editor.") && await inFrame(() => document.getElementById("scdName").textContent === ""));
     await inFrame(() => document.querySelector('#modes button[data-m="verify"]').click());
@@ -258,6 +260,21 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await frame2.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
     check("full screen, plugin put back: the diagram and the addresses are there", await frame2.evaluate(() => document.querySelectorAll('#draw [data-sig^="in"]').length === 6 && document.querySelector('#draw [data-sig="in0"]').value !== ""));
 
+    check("full screen, plugin put back: no false message about a changed file", await frame2.evaluate(() => { document.querySelector('#nav .step[data-k="2"]').click(); return !document.getElementById("m2").className.includes("bad"); }));
+    // a damaged or hostile record of kept work: the page starts empty, and nothing from the record reaches the page
+    for (const [what, record] of [["damaged", { v: 1, S: { n: 2, addr: null }, E: { gates: null } }],
+      ["hostile", { v: 1, S: { smart: false, n: 1, addr: [""], out: "", cmd: "", type: 2, step: 0, src: { in: ["manual"], out: "manual", cmd: "manual" }, origin: "drawn", logicFile: null },
+        E: { gates: { g1: { type: "AND", x: 400, y: 200, w: 86, name: '</text></g></svg><img id="planted" src="x">' } }, wires: [], out: null, seq: 1, typed: false, valid: false, v: { x: 0, y: 0, k: 1 }, fitted: true }, formula: "", name: "", plc: "" }]]) {
+      const old = await (await full.evaluateHandle(() => window.host.element.shadowRoot.querySelector("iframe"))).contentFrame();
+      await old.evaluate((text) => window.addEventListener("pagehide", () => sessionStorage.setItem("stt-embed-work", text)), JSON.stringify(record));
+      await full.evaluate(() => window.host.remount());
+      await full.waitForFunction(() => window.host.element.shadowRoot.querySelector("iframe"));
+      const next = await (await full.evaluateHandle(() => window.host.element.shadowRoot.querySelector("iframe"))).contentFrame();
+      await next.waitForFunction(() => window.logicTestStarted && document.getElementById("scdName").textContent.includes("(open in the editor)"), { timeout: 8000 }).catch(() => {});
+      check(`full screen, ${what} record of kept work: the page starts empty`, await next.evaluate(() => window.logicTestStarted === true && !document.getElementById("p0").hidden && document.querySelectorAll('#draw [data-sig^="in"]').length === 2
+        && !document.getElementById("planted") && document.querySelectorAll("#draw .gate").length === 0 && sessionStorage.getItem("stt-embed-work") === null));
+    }
+
     // the website outside a frame is as before: no note about an editor
     check("website alone: no editor note", await sitePage.evaluate(() => document.getElementById("hostNote").hidden && !document.documentElement.dataset.embed));
 
@@ -271,6 +288,13 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await blocked.evaluate(() => window.host.openAddress("../examples/20240610_NUCBX1.scd"));
     await blocked.waitForFunction(() => { const r = window.host.element.shadowRoot; return r.getElementById("formula") && !r.querySelector("iframe"); }, { timeout: 20000 });
     check("frame cannot start: the short screen is shown, with the document", await blocked.evaluate(() => { const r = window.host.element.shadowRoot; return !r.getElementById("note").hidden && r.getElementById("doc").textContent.includes("16 IEDs"); }));
+    // the user asks for the full screen again, and this time the frame can start
+    blocked.removeAllListeners("request"); blocked.on("request", (r) => r.continue());
+    await blocked.evaluate(() => window.host.element.shadowRoot.getElementById("again").click());
+    await blocked.waitForFunction(() => { const r = window.host.element.shadowRoot; return r.querySelector("iframe") && !r.getElementById("formula") && r.getElementById("note").hidden; });
+    const late = await (await blocked.evaluateHandle(() => window.host.element.shadowRoot.querySelector("iframe"))).contentFrame();
+    await late.waitForFunction(() => window.logicTestStarted && document.getElementById("scdName").textContent.includes("(open in the editor)"));
+    check("frame cannot start: the full screen can be tried again", true);
   } finally {
     await browser.close(); server.close(); fs.rmSync(work, { recursive: true, force: true });
   }
