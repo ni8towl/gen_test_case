@@ -288,7 +288,9 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
       await full.waitForFunction(() => window.host.element.shadowRoot.querySelector("iframe"));
       const next = await (await full.evaluateHandle(() => window.host.element.shadowRoot.querySelector("iframe"))).contentFrame();
       await next.waitForFunction(() => window.logicTestStarted && document.getElementById("scdName").textContent.includes("(open in the editor)"), { timeout: 8000 }).catch(() => {});
-      check(`full screen, ${what} record of kept work: the page starts empty`, await next.evaluate(() => window.logicTestStarted === true && !document.getElementById("p0").hidden && document.querySelectorAll('#draw [data-sig^="in"]').length === 2
+      check(`full screen, ${what} record of kept work: the page starts empty`, await next.evaluate(() => window.logicTestStarted === true && !document.getElementById("p0").hidden
+        // nothing drawn: the editor's example SCD file has one BehaviorDescription, so its six inputs fill the tiles
+        && document.querySelectorAll('#draw [data-sig^="in"]').length === 6 && document.querySelector('#draw [data-sig="in0"]').value === "AA1D1Q01Q1QA1/CSWI1.Pos"
         && !document.getElementById("planted") && document.querySelectorAll("#draw .gate").length === 0 && sessionStorage.getItem("stt-embed-work") === null));
     }
 

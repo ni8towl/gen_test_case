@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sxy="http://www.iec.ch/61850/2003/SCLcoordinates" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.iec.ch/61850/2003/SCL SCL.xsd" version="2007" revision="B">
+<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sxy="http://www.iec.ch/61850/2003/SCLcoordinates" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:eIEC61850-6-100="http://www.iec.ch/61850/2019/SCL/6-100" eIEC61850-6-100:version="2019" eIEC61850-6-100:revision="C" eIEC61850-6-100:release="1" xsi:schemaLocation="http://www.iec.ch/61850/2003/SCL SCL.xsd" version="2007" revision="B">
   <Header id="NUCBX1 SCD" nameStructure="IEDName" revision="R0.0" toolID="emacs" version="25.2.2">
   </Header>
   <Substation desc="Munich" name="AA1" sxy:x="1" sxy:y="5">
@@ -76,6 +76,26 @@
         <ConnectivityNode name="L1" pathName="AA1/D1/Q01/L1"/>
         <ConnectivityNode name="L11" pathName="AA1/D1/Q01/L11"/>
         <ConnectivityNode name="L12" pathName="AA1/D1/Q01/L12"/>
+        <Function desc="Interlocking of disconnector QB1" name="Interlocking" uuid="1495c8e4-0a3f-5460-9db6-40f609214beb">
+          <Private type="eIEC61850-6-100">
+            <eIEC61850-6-100:BehaviorDescription desc="Close enable of QB1. Logic: interlocking_FBD_61131-3.xml" fileReference="interlocking_FBD_61131-3.xml" format="IEC 61131" isSimulation="false" isSpecification="true" name="QB1Interlocking" uuid="81d9513f-5090-5390-9c3e-360d7331f3d3">
+              <eIEC61850-6-100:InputVar doName="Pos" lnodeUuid="bdc37a90-ed1c-54ca-a54b-89aa2431fda5" varName="Input1" dataName="CSWI1.Pos"/>
+              <eIEC61850-6-100:InputVar doName="Pos" lnodeUuid="0c5db19f-83b3-550a-93a2-43cde2ccbf32" varName="Input2" dataName="CSWI1.Pos"/>
+              <eIEC61850-6-100:InputVar daName="stVal" doName="Pos" lnodeUuid="0eb27492-7cd3-5913-8652-b0c2bda5d474" varName="Input3" dataName="XCBR1.Pos.stVal"/>
+              <eIEC61850-6-100:InputVar daName="stVal" doName="Pos" lnodeUuid="09ec190e-5ed5-5b5d-9c6e-f6ce85d62367" varName="Input4" dataName="XSWI1.Pos.stVal"/>
+              <eIEC61850-6-100:InputVar daName="stVal" doName="Pos" lnodeUuid="f93359ae-fc0a-53b7-96ce-5ced7188ca6f" varName="Input5" dataName="XSWI2.Pos.stVal"/>
+              <eIEC61850-6-100:InputVar daName="stVal" doName="Pos" lnodeUuid="f3c1653b-199c-523e-a135-b3b89e448eab" varName="Input6" dataName="XSWI3.Pos.stVal"/>
+              <eIEC61850-6-100:OutputVar doName="EnaCls" lnodeUuid="638c5e6b-741f-53d6-9f3e-ffb994d5e33c" varName="Output1" dataName="CILO1.EnaCls"/>
+            </eIEC61850-6-100:BehaviorDescription>
+          </Private>
+          <LNode iedName="AA1D1Q01Q1" ldInst="QA1" prefix="" lnClass="CSWI" lnInst="1" uuid="bdc37a90-ed1c-54ca-a54b-89aa2431fda5"/>
+          <LNode iedName="AA1D1Q01Q1" ldInst="QB2" prefix="" lnClass="CSWI" lnInst="1" uuid="0c5db19f-83b3-550a-93a2-43cde2ccbf32"/>
+          <LNode iedName="AA1D1Q05Q1" ldInst="CBSW" prefix="" lnClass="XCBR" lnInst="1" uuid="0eb27492-7cd3-5913-8652-b0c2bda5d474"/>
+          <LNode iedName="AA1D1Q05Q1" ldInst="CBSW" prefix="" lnClass="XSWI" lnInst="1" uuid="09ec190e-5ed5-5b5d-9c6e-f6ce85d62367"/>
+          <LNode iedName="AA1D1Q05Q1" ldInst="CBSW" prefix="" lnClass="XSWI" lnInst="2" uuid="f93359ae-fc0a-53b7-96ce-5ced7188ca6f"/>
+          <LNode iedName="AA1D1Q05Q1" ldInst="CBSW" prefix="" lnClass="XSWI" lnInst="3" uuid="f3c1653b-199c-523e-a135-b3b89e448eab"/>
+          <LNode iedName="AA1D1Q01Q1" ldInst="QB1" prefix="" lnClass="CILO" lnInst="1" uuid="638c5e6b-741f-53d6-9f3e-ffb994d5e33c"/>
+        </Function>
       </Bay>
       <Bay desc="Line Starnberg" name="Q02" sxy:x="5" sxy:y="2">
         <LNode iedName="AA1D1Q02Q1" ldInst="MEASUREMENT" lnClass="MMXU" lnInst="1"/>
