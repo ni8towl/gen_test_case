@@ -49,18 +49,18 @@
           <div class="zoom"><button id="zo" title="Zoom out">−</button><span id="zl">100%</span><button id="zi" title="Zoom in">+</button><button id="zf">Fit view</button><button id="zp">Pan</button></div>
         </div>
         <div class="hint tip">Connect: drag from a dot to a gate or to Output1. Move: drag a gate or the Output1 tile. Zoom: mouse wheel. Pan: drag the background.</div>
-        <div class="hint tip">No FBD file at hand? <a href="examples/interlocking_FBD_61131-3.xml" download id="exFbd">Download the example FBD file</a></div></div>
+        <div class="hint tip">No files at hand? <a href="examples/interlocking_FBD_61131-3.xml" download id="exFbd">Download the example FBD file</a><span class="noembed"> and <a href="examples/20240610_NUCBX1.scd" download id="exScd">the example SCD file</a></span>.</div></div>
       <div class="card"><div class="row"><span class="lab nomar">Logic formula</span><input class="inp mono" id="formula" spellcheck="false" readonly></div></div>
       <div class="foot"><span class="msg" id="m0" data-hint='Import a file or build the logic in the diagram. Then choose "Validate".'></span>
         <span><button class="btn" id="manual">Type the formula</button><button class="btn p" id="n0">Next</button></span></div>
     </section>
     <section id="p1" hidden>
       <h2>Substation file</h2>
-      <p class="sub">Load the SCD file. The tool checks every signal against it. The file is read in your browser and is not uploaded.</p>
+      <p class="sub">The tool checks every signal against the SCD file<span class="noembed">, loaded on the first step with Import SCD file</span>. The file is read in your browser and is not uploaded.</p>
       <div class="card"><div class="lab">SCD file</div>
-        <div class="row"><div class="inp" id="scdName"></div><label class="btn">Browse<input type="file" id="scdFile" accept=".scd,.xml" hidden></label><span class="st" id="scdSt"></span></div>
+        <div class="row"><div class="inp" id="scdName"></div><label class="btn" id="scdBrowse">Browse<input type="file" id="scdFile" accept=".scd,.xml" hidden></label><span class="st" id="scdSt"></span></div>
         <div class="hint tip" id="hostNote" hidden><span id="hostText"></span> <button class="btn sm" id="hostUse" hidden>Use the file open in the editor</button></div>
-        <div class="hint tip">No SCD file at hand? <a href="examples/20240610_NUCBX1.scd" download id="exScd">Download the example SCD file</a></div></div>
+      </div>
       <div class="card"><div class="lab">Check of the signals</div>
         <div class="sum"><span class="cnt" id="chkCnt"></span><span id="chkText"></span></div><div id="chk"></div></div>
       <div class="card"><div class="lab">Device under test</div><div class="dut" id="dut">Shown after you load the SCD file</div></div>

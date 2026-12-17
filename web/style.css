@@ -72,7 +72,10 @@ select{background:var(--btn);color:var(--strong);border:0;border-radius:7px;padd
 .tools .seg{padding:3px}.tools .seg button{padding:6px 12px}
 .tools .st{width:auto}
 .scdline{margin:-2px 0 10px;line-height:1.6;color:var(--text)}.scdline.bad{color:var(--warn)}
-html[data-embed] #scdBtn0{display:none}
+html[data-embed] #scdBtn0,html[data-embed] .noembed{display:none}
+/* outside an editor the SCD file is loaded on the first step; inside one, Browse picks a file other than the editor's */
+html:not([data-embed]) #scdBrowse{display:none}
+.ck .a .spec{color:var(--hint)}
 .sum{display:flex;gap:22px;align-items:center;margin:2px 0 12px;font-size:14px;color:var(--strong)}
 .cnt{font-weight:800;font-size:20px;color:var(--good)}.cnt.bad{color:var(--bad)}
 .ck{display:flex;align-items:center;gap:14px;padding:8px 12px;border-radius:8px;margin-bottom:4px;font-size:13px;color:var(--strong)}

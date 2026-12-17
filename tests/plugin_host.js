@@ -311,6 +311,8 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     const specText = await bdFrame.evaluate(() => document.getElementById("chk").innerText.replace(/\s+/g, " "));
     check("2.1: specified only, the check says why", specText.includes("Signals from the BehaviorDescription BayInterlock of the SCD file (S1/V1/B1/Interlocking).")
       && specText.includes("Logical node XSWI1 is specified for the function, but not implemented in an IED yet.") && specText.includes("Logical node CILO1 is specified for the function"), specText.slice(0, 160));
+    check("2.1: specified only, the data reference shows in grey on step 2 and in the tiles", await bdFrame.evaluate(() => document.querySelectorAll("#chk .ck .a .spec").length === 3)
+      && (await bdFrame.evaluate(() => { document.querySelector('#nav .step[data-k="0"]').click(); const p = Array.from(document.querySelectorAll("#draw input.ti")).map((i) => i.placeholder); document.querySelector('#nav .step[data-k="1"]').click(); return p; })).filter((p) => / · not in an IED yet$/.test(p)).length === 3);
     await full.evaluate((t) => window.host.swap(t), implemented); await pause();
     check("2.1: implemented in the editor, the addresses follow", (await bdFrame.evaluate(() => document.getElementById("chkText").textContent)) === "All 3 signals are in the SCD file."
       && (await bdFrame.evaluate(() => document.getElementById("dut").textContent)).includes("DEMO1"));
@@ -360,6 +362,8 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await first.goto(base + "/index.html");
     await first.waitForFunction(() => window.logicTestStarted);
     const scdFirst = path.join(work, "station_behavior.scd"); fs.writeFileSync(scdFirst, implemented);
+    check("website alone: no Browse on step 2, the example SCD file is offered on step 1", await first.evaluate(() => getComputedStyle(document.getElementById("scdBrowse")).display === "none" && document.getElementById("exScd").offsetParent !== null && document.getElementById("exScd").closest("#p0") !== null));
+    check("in an editor: Browse on step 2 stays, no example SCD file", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBrowse")).display !== "none" && getComputedStyle(document.getElementById("exScd").parentElement).display === "none"));
     check("SCD on the first step: the button is there", await first.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display !== "none" && document.getElementById("scdLine").hidden));
     await (await first.$("#scdFile0")).uploadFile(scdFirst);
     await first.waitForFunction(() => !document.getElementById("scdLine").hidden);

@@ -23,7 +23,7 @@ const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", typ
   // the variable names of the logic file last loaded, while the logic is still that file's: {program, inputs, output, format}
   logic: null,
   // the BehaviorDescription of the SCD file that the logic belongs to, and what it says about each signal
-  bd: null, alt: { in: [], out: "" }, note: { in: [], out: "" },
+  bd: null, alt: { in: [], out: "" }, note: { in: [], out: "" }, spec: { in: [], out: "" },
   // when several BehaviorDescriptions fit the logic (the same interlocking in several bays): their paths, and the one the user chose
   bdChoices: [], bdPick: null };
 
@@ -194,6 +194,9 @@ function pos(id) {                      // where a wire leaves this node
   if (id.startsWith("in")) return { x: TX + TW, y: inY(+id.slice(2)) };
   const g = E.gates[id]; return { x: g.x + g.w, y: g.y };
 }
+// a signal of the BehaviorDescription whose logical node is specified for the function but not placed in an IED yet:
+// it has no IEC 61850 address yet, only its data reference (XSWI11.Pos.stVal), which the tile shows in grey
+const specOf = (sig) => (sig === "out" ? S.spec.out : String(sig).startsWith("in") ? S.spec.in[+String(sig).slice(2)] : "") || "";
 // where an address came from, beside the role of its tile
 const FROM = (address, src) => (!address || !address.trim() ? "" : src === "scl" ? " · SCD file" : src === "codesys" ? " · logic file" : "");
 function tile(sig, x, y, name, role, col, value, off) {
@@ -201,7 +204,7 @@ function tile(sig, x, y, name, role, col, value, off) {
   return `<g${sig === "out" ? ' data-node="out" class="outtile"' : ""}><rect x="${x}" y="${y - TH / 2}" width="${TW}" height="${TH}" rx="8" fill="${gate}" stroke="${line}"/>
 <rect x="${x}" y="${y - TH / 2}" width="6" height="${TH}" rx="3" fill="${col}"/>
 <text x="${x + 16}" y="${y - 11}" font-size="12" font-weight="700" fill="${strong}">${name}</text><text x="${x + TW - 10}" y="${y - 11}" text-anchor="end" font-size="11" fill="${text}">${role}</text>
-<foreignObject x="${x + 14}" y="${y - 5}" width="${TW - 24}" height="26"><input xmlns="http://www.w3.org/1999/xhtml" class="ti" data-sig="${sig}" value="${esc(value)}" spellcheck="false" placeholder="${off ? "not used" : "type the IEC 61850 address"}"${off ? " disabled" : ""}></foreignObject></g>`;
+<foreignObject x="${x + 14}" y="${y - 5}" width="${TW - 24}" height="26"><input xmlns="http://www.w3.org/1999/xhtml" class="ti" data-sig="${sig}" value="${esc(value)}" spellcheck="false" placeholder="${off ? "not used" : specOf(sig) ? esc(specOf(sig)) + " · not in an IED yet" : "type the IEC 61850 address"}"${off ? " disabled" : ""}></foreignObject></g>`;
 }
 function draw() {
   const box = $("draw"); if (!box || !box.clientWidth) return;
@@ -497,11 +500,11 @@ if (HOST.on) {
 function dropLogicLink() {
   // the addresses stay, and they are the user's now
   S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") S.src.out = "manual";
-  S.logic = null; S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = []; S.bdPick = null; }
+  S.logic = null; S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.spec = { in: [], out: "" }; S.bdChoices = []; S.bdPick = null; }
 function applyScl() { applyScl0(); scdLine(); }
 function applyScl0() {
   const before = S.bd;
-  S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = [];
+  S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.spec = { in: [], out: "" }; S.bdChoices = [];
   if (S.origin === "scl file reference") S.origin = "plcopen file";
   const logic = S.logic && { program: S.logic.program, inputs: S.logic.inputs.map((name) => ({ name })), output: { name: S.logic.output } };
   const fit = logic && S.scd && S.logic.inputs.length === S.n ? call(() => { const all = Engine.readBehaviors(S.scd), fits = Engine.fittingBehaviors(all, logic);
@@ -521,8 +524,8 @@ function applyScl0() {
     if (!cur.trim() || src === "scl") return { address: v.address, src: v.address ? "scl" : "manual", alt: "" };
     return { address: cur, src, alt: v.address && v.address !== cur.trim() ? v.address : "" };
   };
-  m.inputs.forEach((v, i) => { const t = take(S.addr[i] || "", S.src.in[i], v); S.addr[i] = t.address; S.src.in[i] = t.src; S.alt.in[i] = t.alt; S.note.in[i] = v.problem; });
-  const t = take(S.out, S.src.out, m.output); S.out = t.address; S.src.out = t.src; S.alt.out = t.alt; S.note.out = m.output.problem;
+  m.inputs.forEach((v, i) => { const t = take(S.addr[i] || "", S.src.in[i], v); S.addr[i] = t.address; S.src.in[i] = t.src; S.alt.in[i] = t.alt; S.note.in[i] = v.problem; S.spec.in[i] = !v.address && v.dataName ? v.dataName : ""; });
+  const t = take(S.out, S.src.out, m.output); S.out = t.address; S.src.out = t.src; S.alt.out = t.alt; S.note.out = m.output.problem; S.spec.out = !m.output.address && m.output.dataName ? m.output.dataName : "";
   S.plan = null;
 }
 function useScl(sig) {
@@ -547,12 +550,12 @@ function checkSignals() {
     // a logic from a function modelling tool, but the SCD file says nothing about it: say so, so nobody wonders why the addresses stay empty
     : S.hasScd && S.scd && S.logic && S.logic.format === "IEC 61131-10" ? `<div class="ck src">This SCD file has no BehaviorDescription that fits ${S.logic.program ? `the logic <b>${esc(S.logic.program)}</b>` : "this logic"}, so it gives no addresses. Load the SCD file saved from the same project in the function modelling tool, or type the addresses.</div>` : "";
   $("chk").innerHTML = head + r.ok.map((x) => { const sig = sigOf(x.name), why = !x.address && noteOf(sig) ? noteOf(sig) : x.problem, alt = altOf(sig);
-    return `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
+    return `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || (specOf(sig) ? `<span class="spec">${esc(specOf(sig))}</span>` : "(empty)")}</span>
 <span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(why)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sig}">Go to the signal</button>`}</div>`
       + (alt ? `<div class="ck alt"><span class="m">The SCD file gives ${esc(alt)} for ${x.name}.</span><button class="btn sm" data-alt="${sig}">Use the SCD file's address</button></div>` : ""); }).join("");
   $("chkCnt").textContent = bad ? `${bad} problem${bad !== 1 ? "s" : ""}` : (S.hasScd ? "No problems" : "");
   $("chkCnt").className = "cnt" + (bad ? " bad" : "");
-  $("chkText").textContent = !S.hasScd ? "Load the SCD file. Until then, only the form of the addresses is checked."
+  $("chkText").textContent = !S.hasScd ? (HOST.on ? "Load the SCD file." : "Load the SCD file on the first step, with Import SCD file.") + " Until then, only the form of the addresses is checked."
     : bad ? `${r.ok.length - bad} of ${r.ok.length} signals are correct. Correct the problems before you generate the plan.` : `All ${r.ok.length} signals are in the SCD file.`;
   $("dut").textContent = !S.hasScd ? "Shown after you load the SCD file" : S.parent ? `✓ ${S.parent}, found from the Output1 address` : "✕ No device in the SCD file matches the Output1 address";
   status("scdSt", S.hasScd ? "✓ file read" : "");
@@ -561,7 +564,7 @@ function checkSignals() {
   return S.scdOk;
 }
 function nextScd() {
-  if (!S.hasScd) return say("Load the SCD file first.");
+  if (!S.hasScd) return say(HOST.on ? "Load the SCD file first." : "Load the SCD file first: go back and choose Import SCD file.");
   if (!checkSignals()) return say(S.parent ? "Correct the problems in the list first." : "No device in the SCD file matches the Output1 address.");
   show(2);
 }
@@ -569,7 +572,7 @@ function nextScd() {
 // ---------------------------------------------------------------- 3 generate
 function generate() {
   if (!logicOk()) { const m = $("m2").textContent; show(0); return say(m); }
-  if (!checkSignals()) { show(1); return say(S.hasScd ? "Correct the problems in the list first." : "Load the SCD file first."); }
+  if (!checkSignals()) { show(1); return say(S.hasScd ? "Correct the problems in the list first." : HOST.on ? "Load the SCD file first." : "Load the SCD file first: go back and choose Import SCD file."); }
   const name = $("name").value.trim();
   if (!name || /[\\/:*?"<>|]/.test(name)) return say('Give the test plan a name without these characters: \\ / : * ? " < > |');
   const g = signals();
