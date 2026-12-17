@@ -23,7 +23,9 @@ const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", typ
   // the variable names of the logic file last loaded, while the logic is still that file's: {program, inputs, output, format}
   logic: null,
   // the BehaviorDescription of the SCD file that the logic belongs to, and what it says about each signal
-  bd: null, alt: { in: [], out: "" }, note: { in: [], out: "" } };
+  bd: null, alt: { in: [], out: "" }, note: { in: [], out: "" },
+  // when several BehaviorDescriptions fit the logic (the same interlocking in several bays): their paths, and the one the user chose
+  bdChoices: [], bdPick: null };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
@@ -87,9 +89,10 @@ async function loadPlc(file) {
   status("plcSt", `✓ ${file.name}`);
   fromGraph(plc);
   $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
-  S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, format: plc.format || "PLCopen XML" };
+  S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, format: plc.format || "PLCopen XML" }; S.bdPick = null;
   applyScl();
-  say("Logic read from the file. " + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
+  say("Logic read from the file. " + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. `
+    : S.bdChoices.length > 1 ? `${S.bdChoices.length} BehaviorDescriptions of the SCD file fit it: choose one in the next step. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
     + "You can change the logic in the diagram, then choose Validate.", "ok"); fit();
 }
 // turns the graph read from the file into editor gates and wires, with a first layout
@@ -136,7 +139,7 @@ function setN(n) {
   changed();
   if (E.typed) $("formula").value = Array.from({ length: n }, (_, i) => "Input" + (i + 1)).join(" or ");
 }
-function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; S.logic = null; S.bd = null; if (!E.typed) $("formula").value = ""; draw(); }
+function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; dropLogicLink(); if (!E.typed) $("formula").value = ""; draw(); }
 function logicOk() {
   if (!E.typed && !E.valid && !validate()) return false;
   const problem = Engine.checkFormula($("formula").value, S.n);
@@ -386,7 +389,7 @@ const KEEP = "stt-embed-work";
 function keepWork() {
   try {
     sessionStorage.setItem(KEEP, JSON.stringify({ v: 1,
-      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: S.logic },
+      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: S.logic, bdPick: S.bdPick },
       E: { gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted },
       formula: $("formula").value, name: $("name").value, plc: $("plcSt").textContent }));
   } catch (e) { /* no session storage: the work is not kept */ }
@@ -415,7 +418,7 @@ function checkedWork(w) {
   if (!(e.out === null || (e.out && num(e.out.x) && num(e.out.y)))) return null;
   if (!e.v || !num(e.v.x) || !num(e.v.y) || !num(e.v.k) || e.v.k < 0.05 || e.v.k > 20 || !Number.isInteger(e.seq) || e.seq < 0) return null;
   return {
-    S: { smart: s.smart, n, addr: s.addr.slice(), out: s.out, cmd: s.cmd, type: s.type, step: s.step, src: { in: s.src.in.slice(), out: s.src.out, cmd: s.src.cmd }, origin: s.origin, logicFile: s.logicFile, logic: lg ? { program: lg.program, inputs: lg.inputs.slice(), output: lg.output, format: lg.format } : null },
+    S: { smart: s.smart, n, addr: s.addr.slice(), out: s.out, cmd: s.cmd, type: s.type, step: s.step, src: { in: s.src.in.slice(), out: s.src.out, cmd: s.src.cmd }, origin: s.origin, logicFile: s.logicFile, logic: lg ? { program: lg.program, inputs: lg.inputs.slice(), output: lg.output, format: lg.format } : null, bdPick: str(s.bdPick) ? s.bdPick : null },
     E: { gates, wires: e.wires.map((x) => ({ from: x.from, to: x.to })), out: e.out ? { x: e.out.x, y: e.out.y } : null, seq: e.seq, typed: e.typed === true, valid: e.valid === true, v: { x: e.v.x, y: e.v.y, k: e.v.k }, fitted: e.fitted === true },
     formula: str(w.formula) ? w.formula : "", name: str(w.name) ? w.name : "", plc: str(w.plc) ? w.plc : "",
   };
@@ -434,7 +437,7 @@ function restoreWork() {
 // Starts the page inside an editor with the kept work. If the work cannot be drawn after all, it is dropped
 // and the page starts empty, so a bad record never stops the page.
 function startInEditor() {
-  const fresh = { S: JSON.parse(JSON.stringify({ smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: 0, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: null })),
+  const fresh = { S: JSON.parse(JSON.stringify({ smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: 0, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: null, bdPick: null })),
     E: JSON.parse(JSON.stringify({ gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted })) };
   try { show(restoreWork()); }
   catch (e) {
@@ -465,19 +468,24 @@ if (HOST.on) {
 // does: its BehaviorDescription binds each variable of the logic to the data of a logical node. Each address
 // read there gets the source "scl". An address the user typed, or one from a CODESYS file, is never replaced:
 // when the SCD file says something else, the check of the signals shows both and the user chooses.
+// The logic is no longer the file's (it was drawn or typed): the link to its BehaviorDescription ends.
+// The addresses stay as they are.
+function dropLogicLink() { S.logic = null; S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = []; S.bdPick = null; }
 function applyScl() {
   const before = S.bd;
-  S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" };
+  S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = [];
   if (S.origin === "scl file reference") S.origin = "plcopen file";
-  const fit = S.logic && S.scd && S.logic.inputs.length === S.n ? call(() => Engine.matchBehavior(Engine.readBehaviors(S.scd), { program: S.logic.program,
-    inputs: S.logic.inputs.map((name) => ({ name })), output: { name: S.logic.output } })) : {};
-  const m = fit.ok;
+  const logic = S.logic && { program: S.logic.program, inputs: S.logic.inputs.map((name) => ({ name })), output: { name: S.logic.output } };
+  const fit = logic && S.scd && S.logic.inputs.length === S.n ? call(() => { const all = Engine.readBehaviors(S.scd), fits = Engine.fittingBehaviors(all, logic);
+    return { fits, m: Engine.matchBehavior(all, logic, S.bdPick) }; }) : {};
+  const fits = fit.ok ? fit.ok.fits : [], m = fit.ok ? fit.ok.m : null;
+  if (fits.length > 1) S.bdChoices = fits.map((b) => b.path + "/" + b.name);
   if (!m) {
     // addresses that came from a BehaviorDescription no longer have one behind them
-    if (before) { S.addr = S.addr.map((a, i) => (S.src.in[i] === "scl" ? "" : a)); S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") { S.out = ""; S.src.out = "manual"; } }
+    if (S.logic && (before || S.scd)) { S.addr = S.addr.map((a, i) => (S.src.in[i] === "scl" ? "" : a)); S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") { S.out = ""; S.src.out = "manual"; } }
     return;
   }
-  S.bd = { name: m.behavior.name, path: m.behavior.path };
+  S.bd = { name: m.behavior.name, path: m.behavior.path, key: m.behavior.path + "/" + m.behavior.name };
   if (S.origin === "plcopen file") S.origin = "scl file reference";
   const take = (cur, src, v) => {
     if (!cur.trim() || src === "scl") return { address: v.address, src: v.address ? "scl" : "manual", alt: "" };
@@ -503,7 +511,9 @@ function checkSignals() {
   const sigOf = (n) => (n === "Output1" ? "out" : n === "Send1" ? "cmd" : "in" + (+n.slice(5) - 1));
   const noteOf = (sig) => (sig === "out" ? S.note.out : sig.startsWith("in") ? S.note.in[+sig.slice(2)] : "") || "";
   const altOf = (sig) => (sig === "out" ? S.alt.out : sig.startsWith("in") ? S.alt.in[+sig.slice(2)] : "") || "";
-  const head = S.bd ? `<div class="ck src">Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> of the SCD file (${esc(S.bd.path)}).</div>` : "";
+  const choose = S.bdChoices.length > 1 ? ` <select data-bd aria-label="BehaviorDescription">${(S.bd ? "" : '<option value="">Choose one</option>') + S.bdChoices.map((k) => `<option value="${esc(k)}"${S.bd && S.bd.key === k ? " selected" : ""}>${esc(k)}</option>`).join("")}</select>` : "";
+  const head = S.bd ? `<div class="ck src">Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> of the SCD file (${esc(S.bd.path)}).${choose}</div>`
+    : S.bdChoices.length > 1 ? `<div class="ck src">${S.bdChoices.length} BehaviorDescriptions of the SCD file fit this logic. Choose the one to test:${choose}</div>` : "";
   $("chk").innerHTML = head + r.ok.map((x) => { const sig = sigOf(x.name), why = !x.address && noteOf(sig) ? noteOf(sig) : x.problem, alt = altOf(sig);
     return `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || "(empty)"}</span>
 <span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(why)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sig}">Go to the signal</button>`}</div>`
@@ -625,13 +635,14 @@ $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? "
 $("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
 $("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
 { const b = $("hostUse"); if (b) b.onclick = useHostFile; }      // a page saved before this button existed has none
-$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
+$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; dropLogicLink(); if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
 $("formula").oninput = () => { S.plan = null; };
 $("nSel").onchange = (e) => setN(+e.target.value);
 $("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; $("gen").onclick = generate;
 $("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
 $("dl").onclick = download; $("ex").onclick = example;
 $("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
+$("chk").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; applyScl(); checkSignals(); } };
 $("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); else if (e.target.dataset.alt) useScl(e.target.dataset.alt); };
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));
 $("mode").onchange = (e) => setMode(e.target.checked);

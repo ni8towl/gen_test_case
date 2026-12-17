@@ -67,6 +67,7 @@ const HTML = `
     <div class="line"><label class="btn sm pickfile">Open a PLCopen XML file<input type="file" id="file" class="vh" accept=".xml,text/xml,application/xml"></label><span class="st" id="fileSt"></span></div>
     <div class="line"><input class="inp mono" id="formula" spellcheck="false" aria-label="Formula" placeholder="or type a formula, for example: Input1 and (Input2 or not Input3)"></div>
     <p class="hint" id="formulaSt"></p>
+    <div class="line" id="bdRow" hidden><span class="hint" id="bdText"></span><select id="bdSel" aria-label="BehaviorDescription"></select></div>
   </section>
   <section>
     <h2>2 Signals</h2>
@@ -166,6 +167,7 @@ export class CompactScreen {
     $("method").addEventListener("click", (e) => { const v = e.target.dataset.v; if (v) this.#set(Model.setMethod(this.#state, v)); });
     $("name").addEventListener("input", (e) => this.#set(Model.setName(this.#state, e.target.value), true));
     $("gen").addEventListener("click", () => this.#generate());
+    $("bdSel").addEventListener("change", (e) => { if (e.target.value) this.#set(Model.chooseBehavior(this.#state, e.target.value, this.#read())); });
     $("copy").addEventListener("click", () => this.#copy());
   }
   // A new state: the plan made before no longer fits. `typing` waits a moment before the signals are checked again.
@@ -282,6 +284,13 @@ export class CompactScreen {
         + (read.nodes.length ? "" : " The substation section maps no logical node to an IED, so no address can be found in it.");
 
     if ($("formula").value !== s.formula) $("formula").value = s.formula;
+    // several BehaviorDescriptions fit the logic (the same interlocking in several bays): the user chooses
+    $("bdRow").hidden = s.choices.length < 2;
+    if (s.choices.length > 1) {
+      $("bdText").textContent = s.bd ? "Other BehaviorDescriptions fit this logic too:" : `${s.choices.length} BehaviorDescriptions of the open document fit this logic. Choose the one to test:`;
+      const opts = (s.bd ? "" : '<option value="">Choose one</option>') + s.choices.map((k) => `<option value="${esc(k)}"${s.bd && s.bd.key === k ? " selected" : ""}>${esc(k)}</option>`).join("");
+      if ($("bdSel").dataset.opts !== opts) { $("bdSel").dataset.opts = opts; $("bdSel").innerHTML = opts; }
+    }
     const problem = s.formula.trim() ? Engine.checkFormula(s.formula, s.control.length) : null;
     $("formulaSt").className = "hint" + (problem ? " bad" : "");
     $("formulaSt").textContent = problem || (s.formula.trim() ? `${s.control.length} input${s.control.length !== 1 ? "s" : ""}. ${s.origin !== "drawn" ? "Logic read from " + s.reference + "." : "Logic typed here."}${s.bd ? ` Signals from the BehaviorDescription ${s.bd.name} of the open document (${s.bd.path}).` : ""}`

@@ -6,6 +6,8 @@
 - **Where each address came from.** Every signal records its source: typed by the user, read from the CODESYS file, or read from the SCD file. The signal tiles show it, and the test plan keeps it. An address the user typed is never replaced: when the SCD file gives another one, the check of the signals shows both and the user chooses.
 - **Top down engineering.** A logical node that is specified for the function but not implemented in an IED yet is named in the check of the signals, with the reason. Inside an editor, the check follows the file as the station is built.
 - **OpenSCD plugin.** The whole tool runs in a tab of an OpenSCD editor: the Logic test with the gate editor, and the Signal test. It uses the SCL file open in the editor as its SCD file and follows every change made there. It never changes the file. "Load the example" in the editor brings the example logic and signals only.
+- **Several bays, one logic.** When the same logic fits the BehaviorDescription of several functions, the check of the signals lists them and the user chooses the one to test. The tool never guesses.
+- **Negation everywhere.** A ring on a block output (NAND, NOR, XNOR) or on an output variable is now read, in both logic formats. Before, the PLCopen reader ignored it.
 - The logic origin "SCL file reference" is now produced: a logic file that fits a BehaviorDescription of the SCD file is recorded with it.
 
 ## Version 2.0, update of 16 December 2026

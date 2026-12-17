@@ -23,6 +23,8 @@ const NAME_RULE = /[\\/:*?"<>|]/;
 //   logic      the variable names of the logic file, while the logic is still that file's: {program, inputs, output}
 //   bd         the BehaviorDescription of the open document that the logic belongs to: {name, path}, or null
 //   notes      why the open document gives no address for a signal, by key ("in0".., "out")
+//   choices    the paths of the BehaviorDescriptions that fit the logic, when there are several
+//   pick       the path the user chose among them, or null
 
 const controlSignal = (i, address = "", source = "manual") => Engine.makeSignal({ role: "control", variable: "Input" + (i + 1), address, source });
 
@@ -33,7 +35,7 @@ export function newState(n = 2) {
     control: Array.from({ length: n }, (_, i) => controlSignal(i)),
     assess: Engine.makeSignal({ role: "assess", variable: "Output1" }),
     command: Engine.makeSignal({ role: "command", variable: "Send1" }),
-    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {},
+    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null,
   };
 }
 /** The number of inputs a typed formula names: the highest Input number in it, 0 when there is none or too many. */
@@ -58,7 +60,9 @@ export function setFormula(state, formula) {
   const text = String(formula);
   if (text === state.formula) return state;
   const n = inputCount(text) || state.control.length;
-  return { ...withInputs(state, n), formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {} };
+  const next = withInputs(state, n), clear = (s) => ({ ...s, candidate: null });
+  return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: clear(next.command),
+    formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {}, choices: [], pick: null };
 }
 /**
  * The state after a PLCopen XML logic file was opened. An address written in the file gets the source "codesys".
@@ -74,7 +78,7 @@ export function loadLogic(state, plcDoc, fileName, read = null) {
   const next = { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
     names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
     control: plc.inputs.map(own), assess: own(plc.output), spare: [],
-    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "" }, bd: null, notes: {} };
+    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "" }, bd: null, notes: {}, choices: [], pick: null };
   return read ? applyScl(next, read) : next;
 }
 /**
@@ -85,16 +89,18 @@ export function loadLogic(state, plcDoc, fileName, read = null) {
  * @param {object} state @param {ReturnType<typeof readDocument>} read
  */
 export function applyScl(state, read) {
-  const base = { ...state, bd: null, notes: {}, origin: state.origin === "scl file reference" ? "plcopen file" : state.origin,
+  const base = { ...state, bd: null, notes: {}, choices: [], origin: state.origin === "scl file reference" ? "plcopen file" : state.origin,
     control: state.control.map((s) => ({ ...s, candidate: null })), assess: { ...state.assess, candidate: null } };
-  const m = state.logic && read.scl && state.logic.inputs.length === state.control.length
-    ? Engine.matchBehavior(read.behaviors, { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output } }) : null;
+  const logic = state.logic && read.scl && state.logic.inputs.length === state.control.length
+    ? { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output } } : null;
+  const fits = logic ? Engine.fittingBehaviors(read.behaviors, logic) : [], m = logic ? Engine.matchBehavior(read.behaviors, logic, state.pick) : null;
+  if (fits.length > 1) base.choices = fits.map((b) => b.path + "/" + b.name);
   const take = (s, v) => {
     if (!s.address.trim() || s.source === "scl") return Engine.makeSignal({ role: s.role, variable: s.variable, address: v.address, source: "scl" });
     return v.address && v.address !== s.address.trim() ? Engine.withCandidate(s, v.address, "scl") : s;
   };
   if (!m) {
-    if (!state.bd) return base;
+    if (!state.logic || (!state.bd && !read.scl)) return base;
     // addresses that came from a BehaviorDescription no longer have one behind them
     const drop = (s) => (s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable }) : s);
     return { ...base, control: base.control.map(drop), assess: drop(base.assess) };
@@ -102,9 +108,11 @@ export function applyScl(state, read) {
   const notes = {};
   m.inputs.forEach((v, i) => { if (v.problem) notes["in" + i] = v.problem; });
   if (m.output.problem) notes.out = m.output.problem;
-  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
+  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path, key: m.behavior.path + "/" + m.behavior.name }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
     control: base.control.map((s, i) => take(s, m.inputs[i])), assess: take(base.assess, m.output) };
 }
+/** The state after the user chose one of several BehaviorDescriptions that fit the logic. */
+export const chooseBehavior = (state, path, read) => applyScl({ ...state, pick: path || null }, read);
 /** The state after the user took the document's address for a signal. */
 export function useCandidate(state, key) {
   const s = signalAt(state, key);

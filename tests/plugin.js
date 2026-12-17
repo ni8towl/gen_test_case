@@ -145,6 +145,14 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     && spec.notes.in0 === "Logical node XSWI1 is specified for the function, but not implemented in an IED yet." && spec.notes.out.startsWith("Logical node CILO1"));
   const gone = Model.applyScl(fromScl, Model.readDocument(parse(read("tests", "fixtures", "synthetic_unmapped_lnode.scd"))));
   check("scl: the description is gone, its addresses go too", !gone.bd && gone.control.every((x) => x.address === "") && gone.origin === "plcopen file");
+  check("scl: a typed formula clears the offered address", !Model.setFormula(both, "Input1 or Input2").control[1].candidate);
+  const twoText = read("tests", "fixtures", "synthetic_behavior.scd").replace('<Bay name="B2">', '<Bay name="B3"><Function name="Interlocking"><Private type="eIEC61850-6-100"><e6:BehaviorDescription name="BayInterlock" format="IEC 61131"><e6:InputVar varName="QB1_Pos" lnodeUuid="u-xswi2" doName="Pos" daName="stVal"/><e6:InputVar varName="QB2_Pos" lnodeUuid="u-xswi1" doName="Pos" daName="stVal"/><e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaOpn" daName="stVal"/></e6:BehaviorDescription></Private></Function></Bay><Bay name="B2">');
+  const tread = Model.readDocument(parse(twoText)), open2 = Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", tread);
+  check("scl: two bays fit, none is guessed, both are offered", !open2.bd && open2.choices.join() === "S1/V1/B1/Interlocking/BayInterlock,S1/V1/B3/Interlocking/BayInterlock" && open2.control.every((x) => x.address === ""));
+  const chosen = Model.chooseBehavior(open2, "S1/V1/B3/Interlocking/BayInterlock", tread);
+  check("scl: the chosen one gives the addresses", chosen.bd.path === "S1/V1/B3/Interlocking" && chosen.control[0].address === "DEMO1CTRL/XSWI2.Pos.stVal" && chosen.assess.address === "DEMO1CTRL/CILO1.EnaOpn.stVal" && chosen.choices.length === 2);
+  const switched = Model.chooseBehavior(chosen, "S1/V1/B1/Interlocking/BayInterlock", tread);
+  check("scl: another choice replaces the addresses from the document", switched.control[0].address === "DEMO1CTRL/XSWI1.Pos.stVal" && switched.assess.address === "DEMO1CTRL/CILO1.EnaCls.stVal");
   check("scl: a typed formula ends the link to the file", !Model.setFormula(fromScl, "Input1 or Input2").logic && !Model.applyScl(Model.setFormula(fromScl, "Input1 or Input2"), bread).bd);
 
   // ------------------------------------------------------------------ the document is only read

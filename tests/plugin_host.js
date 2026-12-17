@@ -320,6 +320,17 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await bdFrame.waitForFunction(() => !document.getElementById("res").hidden);
     check("2.1: plan made, and the log names the BehaviorDescription", (await bdFrame.evaluate(() => document.getElementById("log").textContent)).includes("Signals from the BehaviorDescription BayInterlock of the SCD file (S1/V1/B1/Interlocking)"));
     await saved("Interlocking_test.json");
+    // the same interlocking in two bays: the page asks which one, and takes its addresses
+    const twoBays = implemented.replace('<Bay name="B2">', '<Bay name="B3"><Function name="Interlocking"><Private type="eIEC61850-6-100"><e6:BehaviorDescription name="BayInterlock" format="IEC 61131"><e6:InputVar varName="QB1_Pos" lnodeUuid="u-xswi2" doName="Pos" daName="stVal"/><e6:InputVar varName="QB2_Pos" lnodeUuid="u-xswi1" doName="Pos" daName="stVal"/><e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaOpn" daName="stVal"/></e6:BehaviorDescription></Private></Function></Bay><Bay name="B2">');
+    await full.evaluate((t) => window.host.swap(t), twoBays); await pause();
+    await bdFrame.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
+    const askText = await bdFrame.evaluate(() => document.getElementById("chk").innerText.replace(/\s+/g, " "));
+    check("2.1: two bays fit, the page asks which one", askText.startsWith("2 BehaviorDescriptions of the SCD file fit this logic. Choose the one to test:") && await bdFrame.evaluate(() => document.querySelectorAll("#chk select[data-bd] option").length === 3), askText.slice(0, 120));
+    await bdFrame.evaluate(() => { const sel = document.querySelector("#chk select[data-bd]"); sel.value = "S1/V1/B3/Interlocking/BayInterlock"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    check("2.1: the chosen bay gives the addresses", (await bdFrame.evaluate(() => document.getElementById("chk").innerText)).includes("DEMO1CTRL/CILO1.EnaOpn.stVal")
+      && (await bdFrame.evaluate(() => document.getElementById("chkText").textContent)) === "All 3 signals are in the SCD file.");
+    await full.evaluate((t) => window.host.swap(t), implemented); await pause();
+
     // the short screen takes them too
     const shortPage = await browser.newPage();
     await watch(shortPage);

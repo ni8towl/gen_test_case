@@ -37,6 +37,57 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("61131-10: a connection to nothing", (refused(() => E.readPlc(parse(broken))) || "").startsWith("A connection in the logic leads nowhere."));
   check("61131-10: the PLCopen reader is unchanged", E.readPlc(parse(fixture("synthetic_logic.xml"))).format === undefined);
 
+  // ------------------------------------------------------------------ the points the review found
+  const base10 = fixture("synthetic_logic_61131_10.xml");
+  const truth = (f, n) => E.truthRows(f, n).map((r) => (r[1] ? 1 : 0)).join("");
+  // a connector that feeds two inputs is fan-out, not a loop
+  const fanout = fixture("synthetic_logic_61131_10_mixed.xml").replace('<Connection refConnectionPointOutId="c"/>', '<Connection refConnectionPointOutId="cont2"/>')
+    .replace('<FbdObject name="link" xsi:type="Continuation"><ConnectionPointOut connectionPointOutId="cont"/></FbdObject>',
+      '<FbdObject name="link" xsi:type="Continuation"><ConnectionPointOut connectionPointOutId="cont"/></FbdObject><FbdObject name="LINK" xsi:type="Continuation"><ConnectionPointOut connectionPointOutId="cont2"/></FbdObject>');
+  const fan = E.readPlc(parse(fanout));
+  check("review: one connector feeding two inputs is read", fan.formula === "((Input1 or not (Input2)) ^ (Input1 or not (Input2)))", fan.formula);
+  const loop = fixture("synthetic_logic_61131_10_mixed.xml").replace('<Connection refConnectionPointOutId="a"/>', '<Connection refConnectionPointOutId="cont"/>');
+  check("review: a real loop through a connector is still refused", (refused(() => E.readPlc(parse(loop))) || "").includes("feeds back into itself"));
+  // negation on a block output and on the output variable
+  const nand = base10.replace('<OutputVariable parameterName="OUT">', '<OutputVariable parameterName="OUT" negated="true">');
+  const nl = E.readPlc(parse(nand));
+  check("review: a negated block output (NAND) is read", nl.formula === "not (Input1 and Input2)" && truth(nl.formula, 2) === "1110" && nl.graph.blocks["3"] === "NAND" && nl.graph.out_src === "3", nl.formula);
+  const sinkNeg = base10.replace('<FbdObject identifier="EnaCls" xsi:type="DataSink">', '<FbdObject identifier="EnaCls" xsi:type="DataSink" negated="true">');
+  const sl = E.readPlc(parse(sinkNeg));
+  check("review: a negated output variable is read", truth(sl.formula, 2) === "1110" && sl.graph.blocks[sl.graph.out_src] === "NOT", sl.formula);
+  const bothNeg = nand.replace('<FbdObject identifier="EnaCls" xsi:type="DataSink">', '<FbdObject identifier="EnaCls" xsi:type="DataSink" negated="true">');
+  check("review: two negations cancel", truth(E.readPlc(parse(bothNeg)).formula, 2) === "0001");
+  const srcNeg = base10.replace('<FbdObject identifier="QB2_Pos" xsi:type="DataSource">', '<FbdObject identifier="QB2_Pos" xsi:type="DataSource" negated="true">');
+  check("review: a negated input variable is read", truth(E.readPlc(parse(srcNeg)).formula, 2) === "0010");
+  const edge = base10.replace('<InputVariable parameterName="IN1">', '<InputVariable parameterName="IN1" edge="rising">');
+  check("review: edge detection is named, not ignored", E.readPlc(parse(edge)).unsupported.join().includes("edge detection"));
+  // several outputs
+  const two = base10.replace('<Variable name="EnaCls">', '<Variable name="EnaOpn"><Type><TypeName>BOOL</TypeName></Type></Variable><Variable name="EnaCls">')
+    .replace("</Network>", '<FbdObject identifier="EnaOpn" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>');
+  check("review: a second output is named, not dropped", E.readPlc(parse(two)).unsupported.join().includes("more than one output"));
+  // a local variable written in one place and read in another; names without regard to case
+  const local = base10.replace('<FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject>',
+      '<FbdObject identifier="Tmp" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject><FbdObject identifier="TMP" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="t"/></FbdObject><FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="t"/></ConnectionPointIn></FbdObject>')
+    .replace('<FbdObject identifier="QB1_Pos" xsi:type="DataSource">', '<FbdObject identifier="qb1_pos" xsi:type="DataSource">');
+  const ll = E.readPlc(parse(local));
+  check("review: a local variable is followed, names match without case", ll.formula === "(Input1 and Input2)" && ll.unsupported.length === 0 && ll.inputs[0].name === "QB1_Pos", ll.formula + " " + ll.unsupported);
+  // a damaged file
+  const dup = base10.replace('<ConnectionPointOut connectionPointOutId="2"/>', '<ConnectionPointOut connectionPointOutId="1"/>');
+  check("review: two objects on one point are refused", (refused(() => E.readPlc(parse(dup))) || "").startsWith("Two objects of the logic give their value from the same point"));
+  const empty = base10.replace(/<InputVariables>[\s\S]*?<\/InputVariables>/, "<InputVariables/>");
+  check("review: a block with no input is refused", (refused(() => E.readPlc(parse(empty))) || "").includes("has no input"));
+  // a lone input wired to the output needs no gate in the drawing
+  const lone = base10.replace('<FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/>', '<FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="1"/>');
+  const lo = E.readPlc(parse(lone));
+  check("review: a lone input goes straight to the output", lo.graph.out_src === "1" && !("1" in lo.graph.blocks), JSON.stringify(lo.graph));
+  // the PLCopen reader: negated outputs
+  const plc = fixture("synthetic_logic.xml"), plain = E.readPlc(parse(plc)).formula;
+  const plcNeg = plc.replace('<outVariable localId="4">', '<outVariable localId="4" negated="true">');
+  check("review: PLCopen, a negated output variable is read", E.readPlc(parse(plcNeg)).formula === `not (${plain})`);
+  const plcBlockNeg = plc.replace('<outputVariables><variable formalParameter="Out1">', '<outputVariables><variable formalParameter="Out1" negated="true">');
+  const pb = E.readPlc(parse(plcBlockNeg));
+  check("review: PLCopen, a negated block output is read", pb.formula === `not ${plain}` && Object.values(pb.graph.blocks).some((t) => /^N|XNOR/.test(t)), pb.formula);
+
   // ------------------------------------------------------------------ the BehaviorDescriptions of the SCL file
   const bds = E.readBehaviors(scd);
   check("behaviour: both found, with their place", bds.length === 2 && bds[0].name === "BayInterlock" && bds[0].path === "S1/V1/B1/Interlocking" && bds[1].path === "S1/V1/B2/Pending" && bds[0].format === "IEC 61131");
@@ -45,6 +96,13 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("behaviour: specified only, the reason is given", bds[1].inputs[0].address === "" && bds[1].inputs[0].problem === "Logical node XSWI1 is specified for the function, but not implemented in an IED yet."
     && bds[1].outputs[0].problem === "Logical node CILO1 is specified for the function, but not implemented in an IED yet.");
   check("behaviour: a missing logical node", bds[1].inputs[1].problem === "The logical node of QB2_Pos is not in the SCD file.");
+  // only the elements of the 6-100 namespace and LNodes of the SCL namespace count
+  const vendor = fixture("synthetic_behavior.scd").replace('xmlns:e6=', 'xmlns:v="urn:vendor" xmlns:e6=')
+    .replace('<Private type="eIEC61850-6-100">', '<Private type="vendor"><v:BehaviorDescription name="BayInterlock" format="x"><v:InputVar varName="QB1_Pos"/><v:InputVar varName="QB2_Pos"/><v:OutputVar varName="EnaCls"/></v:BehaviorDescription><v:LNode uuid="u-xswi1" iedName="WRONG" ldInst="X" lnClass="XSWI" lnInst="9"/></Private><Private type="eIEC61850-6-100">');
+  const vb = E.readBehaviors(parse(vendor));
+  check("behaviour: another vendor's elements are left alone", vb.length === 2 && vb[0].inputs[0].address === "DEMO1CTRL/XSWI1.Pos.stVal");
+  const noClass = fixture("synthetic_behavior.scd").replace('<LNode uuid="u-xswi1" iedName="DEMO1" ldInst="CTRL" lnClass="XSWI" lnInst="1"/>', '<LNode uuid="u-xswi1" iedName="DEMO1" ldInst="CTRL" lnInst="1"/>');
+  check("behaviour: a logical node without class is not used", E.readBehaviors(parse(noClass))[0].inputs[0].problem === "The logical node of QB1_Pos is not in the SCD file.");
   check("behaviour: none in a file without them", E.readBehaviors(parse(fixture("synthetic_unmapped_lnode.scd"))).length === 0 && E.readBehaviors(null).length === 0);
   const addresses = bds[0].inputs.slice(0, 2).map((v, i) => ["Input" + (i + 1), v.address]).concat([["Output1", bds[0].outputs[0].address]]);
   check("behaviour: the addresses pass the signal check", E.checkSignals(scd, addresses).every((r) => r.ok));
@@ -56,6 +114,10 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const twin = { ...bds[0], name: "Other" };
   check("match: two fit, the name decides", E.matchBehavior([twin, bds[0]], logic).behavior.name === "BayInterlock");
   check("match: two fit and the name does not decide: none", E.matchBehavior([twin, { ...bds[0], name: "Third" }], logic) === null);
+  const twoBays = [bds[0], { ...bds[0], path: "S1/V1/B9/Interlocking" }];
+  check("match: the same description in two bays: both listed, none guessed", E.fittingBehaviors(twoBays, logic).length === 2 && E.matchBehavior(twoBays, logic) === null);
+  check("match: the user chooses one by its path", E.matchBehavior(twoBays, logic, "S1/V1/B9/Interlocking/BayInterlock").behavior.path === "S1/V1/B9/Interlocking"
+    && E.matchBehavior(twoBays, logic, "nowhere") === null);
   check("match: a variable the description lacks: none", E.matchBehavior(bds, { ...logic, output: { name: "EnaOpn" } }) === null);
 
   // the plan, end to end, with the addresses of the SCL file

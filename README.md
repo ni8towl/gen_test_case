@@ -59,6 +59,10 @@ A function modelling tool such as S.E.T. describes each function of the station 
 2. Load the SCD file, or open it in the editor when you use the plugin.
 3. The tool finds the BehaviorDescription the logic belongs to, by the names of its variables, and gives every signal its IEC 61850 address. The tiles show "SCD file" as the source.
 
+When the same logic belongs to several functions, for example the same interlocking in several bays, the tool lists them and you choose the one to test. It never guesses.
+
+Every value of the logic is treated as on or off. An input of another type, such as a BYTE bound to a double point switch position, is the position of a switch in a switchgear test: open or closed. Blocks other than AND, OR, XOR and NOT, edge detection, stored values and a second output are named, and the logic is refused, so no plan tests something else than the logic says.
+
 A logical node that is specified but not implemented in an IED yet has no address. The check of the signals says so, and the address follows once the node is implemented. An address you typed is never replaced: when the SCD file gives another one, the check shows both and you choose.
 
 ## Signal verification

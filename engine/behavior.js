@@ -8,6 +8,8 @@
 // The logic itself is not in the SCL file: fileReference only names it. The user loads the logic file.
 import { all, kids, attr } from "./xml.js";
 
+/** The namespace of the function modelling extension of the SCL language. */
+export const NS_6_100 = "http://www.iec.ch/61850/2019/SCL/6-100";
 const STRUCTURE = new Set(["Substation", "VoltageLevel", "Bay", "ConductingEquipment", "PowerTransformer", "TransformerWinding",
   "SubEquipment", "Function", "SubFunction", "EqFunction", "EqSubFunction", "GeneralEquipment", "Line", "Process", "Application"]);
 
@@ -34,8 +36,10 @@ const STRUCTURE = new Set(["Substation", "VoltageLevel", "Bay", "ConductingEquip
 export function readBehaviors(doc) {
   const root = doc && doc.documentElement;
   if (!root || root.localName !== "SCL") return [];
+  // only the elements of the SCL language and of its 6-100 extension count, not those of another vendor's Private
+  const ns = root.namespaceURI || null, inSCL = (e) => (e.namespaceURI || null) === ns, in6100 = (e) => e.namespaceURI === NS_6_100;
   const lnodes = new Map();
-  for (const ln of all(doc, "LNode")) if (attr(ln, "uuid")) lnodes.set(attr(ln, "uuid"), ln);
+  for (const ln of all(doc, "LNode")) if (inSCL(ln) && attr(ln, "uuid") && attr(ln, "lnClass")) lnodes.set(attr(ln, "uuid"), ln);
   const bound = (v) => {
     const varName = attr(v, "varName"), doName = attr(v, "doName"), daName = attr(v, "daName"), ln = lnodes.get(attr(v, "lnodeUuid"));
     const dataName = attr(v, "dataName");
@@ -47,26 +51,39 @@ export function readBehaviors(doc) {
     if (!doName) return { varName, dataName, address: "", problem: `${varName} names no data object.` };
     return { varName, dataName, address: `${ied}${attr(ln, "ldInst")}/${node}.${doName}${daName ? "." + daName : ""}`, problem: "" };
   };
-  return all(doc, "BehaviorDescription").map((b) => {
+  return all(doc, "BehaviorDescription").filter(in6100).map((b) => {
     const path = [];
     for (let p = b.parentNode; p && p.nodeType === 1; p = p.parentNode) if (STRUCTURE.has(p.localName) && attr(p, "name")) path.unshift(attr(p, "name"));
     return { name: attr(b, "name"), path: path.join("/"), format: attr(b, "format"), fileReference: attr(b, "fileReference"),
-      inputs: kids(b, "InputVar").map(bound), outputs: kids(b, "OutputVar").map(bound) };
+      inputs: kids(b, "InputVar").filter(in6100).map(bound), outputs: kids(b, "OutputVar").filter(in6100).map(bound) };
   });
 }
 
 /**
- * Finds the BehaviorDescription that a logic belongs to: every input of the logic and its output must be
- * variables of it. When several fit, the one with the same name as the logic is taken; when that does not
- * decide, none is taken, so no address is guessed.
+ * Every BehaviorDescription a logic could belong to: each input of the logic and its output are variables of it.
+ * When some of them have the same name as the logic, only those.
  * @param {Behavior[]} behaviors
  * @param {{program: string, inputs: {name: string}[], output: {name: string}}} logic
- * @returns {{behavior: Behavior, inputs: BoundVar[], output: BoundVar} | null}  inputs in the order of the logic
+ * @returns {Behavior[]}
  */
-export function matchBehavior(behaviors, logic) {
+export function fittingBehaviors(behaviors, logic) {
   const fits = behaviors.filter((b) => logic.inputs.every((i) => b.inputs.some((v) => v.varName === i.name)) && b.outputs.some((v) => v.varName === logic.output.name));
   const named = fits.filter((b) => b.name === logic.program);
-  const behavior = fits.length === 1 ? fits[0] : named.length === 1 ? named[0] : null;
+  return named.length ? named : fits;
+}
+/**
+ * Finds the BehaviorDescription that a logic belongs to: the one that fits (see fittingBehaviors). When several
+ * fit (the same interlocking in several bays, for example), none is taken, so no address is guessed: the caller lists the fits with fittingBehaviors and the user chooses one by
+ * its path.
+ * @param {Behavior[]} behaviors
+ * @param {{program: string, inputs: {name: string}[], output: {name: string}}} logic
+ * @param {string|null} [path]  the path of the BehaviorDescription the user chose, when several fit
+ * @returns {{behavior: Behavior, inputs: BoundVar[], output: BoundVar} | null}  inputs in the order of the logic
+ */
+export function matchBehavior(behaviors, logic, path = null) {
+  const fits = fittingBehaviors(behaviors, logic), key = (b) => b.path + "/" + b.name;
+  const chosen = path ? fits.filter((b) => key(b) === path) : [];
+  const behavior = chosen.length === 1 ? chosen[0] : fits.length === 1 ? fits[0] : null;
   if (!behavior) return null;
   return { behavior, inputs: logic.inputs.map((i) => behavior.inputs.find((v) => v.varName === i.name)), output: behavior.outputs.find((v) => v.varName === logic.output.name) };
 }
