@@ -353,7 +353,7 @@ function goSignal(sig) {
 async function loadScd(file) {
   const text = await xmlText(file), r = call(() => Engine.parse(text));
   S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
-  if (S.step === 0) { draw(); say(); }
+  if (S.step === 0) { draw(); S.bd ? say(`SCD file read. The signals come from its BehaviorDescription ${S.bd.name}.`, "ok") : say(); }
 }
 // The line under the first toolbar: what the SCD file says about the logic, so the user sees it while drawing or
 // importing, whichever file comes first. The SCD file of a function modelling tool holds the functions, their
@@ -366,7 +366,7 @@ function behaviorsOf(doc) {
 function scdLine() {
   const el = $("scdLine");
   if (!S.hasScd) { el.hidden = true; return; }
-  const name = esc(HOST.on && HOST.inUse ? "the SCD file open in the editor" : $("scdName").textContent || "the SCD file"), describe = (b) =>
+  const name = esc(HOST.on && HOST.inUse ? "the file open in the editor" : $("scdName").textContent || "the SCD file"), describe = (b) =>
     `<b>${esc(b.name)}</b> (${esc(b.path)}: input${b.inputs.length !== 1 ? "s" : ""} ${b.inputs.map((v) => esc(v.varName)).join(", ") || "none"}; output ${b.outputs.map((v) => esc(v.varName)).join(", ") || "none"})`;
   el.hidden = false; el.className = "hint scdline";
   if (!S.scd) { el.className += " bad"; el.textContent = "The SCD file could not be read."; return; }
