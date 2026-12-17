@@ -340,7 +340,66 @@ function goSignal(sig) {
 // ---------------------------------------------------------------- 2 substation file: every signal is checked
 async function loadScd(file) {
   const text = await xmlText(file), r = call(() => Engine.parse(text));
-  S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; checkSignals();
+  S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); checkSignals();
+}
+
+// Inside an editor. The OpenSCD plugin shows this page in a frame and sends the SCL file that is open in the
+// editor, as text, each time that file changes. The page uses it as its SCD file, so there is nothing to browse
+// for. The user can still load another file or the example; one button then goes back to the editor's file.
+// The page only ever gets a copy of the text: it cannot change the file in the editor.
+const HOST = { on: new URLSearchParams(location.search).has("embed") && window.parent !== window, text: null, name: "", inUse: true };
+function hostNote() {
+  if (!HOST.on) return;
+  $("hostNote").hidden = false;
+  $("hostUse").hidden = HOST.inUse || HOST.text === null;
+  $("hostText").textContent = !HOST.inUse ? "This is not the file open in the editor."
+    : HOST.text === null ? "No file is open in the editor. Open the SCL file there, or choose Browse."
+    : "This is the file open in the editor. It follows every change you make there.";
+}
+function useHostFile() {
+  HOST.inUse = true; S.plan = null;
+  if (HOST.text === null) { S.scd = null; S.hasScd = false; $("scdName").textContent = ""; }
+  else { const r = call(() => Engine.parse(HOST.text)); S.scd = r.ok || null; S.hasScd = true; $("scdName").textContent = (HOST.name || "SCL file") + " (open in the editor)"; }
+  hostNote();
+  if (S.step === 1) checkSignals();
+  $("res").hidden = true;
+  if (S.step === 2) say("The file in the editor changed. Generate the plan again.");
+}
+// Some editors take a plugin out of the page when the user looks at another tab, and put a new one in later.
+// The frame then loads this page again. So inside an editor the page keeps the work of the Logic test in the
+// session storage of the browser (the logic, the addresses, the choices), and takes it up again when it starts.
+// The work stays in the browser, for this browser tab only. The SCD file is not kept: the editor sends it again.
+const KEEP = "stt-embed-work";
+function keepWork() {
+  try {
+    sessionStorage.setItem(KEEP, JSON.stringify({ v: 1,
+      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile },
+      E: { gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted },
+      formula: $("formula").value, name: $("name").value, plc: $("plcSt").textContent }));
+  } catch (e) { /* no session storage: the work is not kept */ }
+}
+/** Takes up the kept work. Returns the step the user was at, or 0. */
+function restoreWork() {
+  let w = null;
+  try { w = JSON.parse(sessionStorage.getItem(KEEP) || "null"); } catch (e) { /* nothing kept */ }
+  if (!w || w.v !== 1 || !w.S || !w.E) return 0;
+  Object.assign(S, w.S, { plan: null }); Object.assign(E, w.E, { sel: null, drag: null });
+  $("nSel").value = S.n; setTyped(E.typed); $("formula").value = w.formula || ""; if (w.name) $("name").value = w.name;
+  if (w.plc) status("plcSt", w.plc, w.plc.startsWith("✕"));
+  document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("a", +b.dataset.t === S.type));
+  return S.step === 1 || S.step === 2 ? S.step : 0;
+}
+if (HOST.on) {
+  let timer = 0;
+  const later = () => { clearTimeout(timer); timer = setTimeout(keepWork, 250); };
+  for (const type of ["pointerup", "click", "keyup", "change", "input", "wheel"]) document.addEventListener(type, later, true);
+  window.addEventListener("pagehide", keepWork);
+  window.addEventListener("message", (e) => {
+    const d = e.data;
+    if (e.source !== window.parent || !d || d.type !== "stt-doc") return;
+    HOST.text = typeof d.text === "string" ? d.text : null; HOST.name = typeof d.name === "string" ? d.name : "";
+    if (HOST.inUse) useHostFile(); else hostNote();
+  });
 }
 function checkSignals() {
   const g = signals(), list = g.inputs.map((a, i) => ["Input" + (i + 1), a]).concat([["Output1", g.assess]], g.command ? [["Send1", g.command]] : []);
@@ -460,6 +519,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wn")
 $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
 $("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
 $("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
+$("hostUse").onclick = useHostFile;
 $("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
 $("formula").oninput = () => { S.plan = null; };
 $("nSel").onchange = (e) => setN(+e.target.value);
@@ -471,8 +531,10 @@ $("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.g
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));
 $("mode").onchange = (e) => setMode(e.target.checked);
 let saved = "dark"; try { saved = localStorage.getItem("itg-mode") || "dark"; } catch (e) { /* default */ }
-$("mode").checked = saved !== "light"; wireEditor(); show(0); setMode(saved !== "light");
+$("mode").checked = saved !== "light"; wireEditor(); show(HOST.on ? restoreWork() : 0); setMode(saved !== "light");
 window.draw = draw;            // the Signal test page redraws the diagram when its tab is left
 // The Logic test has started. index.html, app.js and engine.js look for this mark and show a message without it.
 window.logicTestStarted = true;
+// the plugin waits for this before it sends the file of the editor
+if (HOST.on) { document.documentElement.dataset.embed = "1"; hostNote(); window.parent.postMessage({ type: "stt-ready" }, "*"); }
 { const n = document.getElementById("staleNote"); if (n) n.remove(); }

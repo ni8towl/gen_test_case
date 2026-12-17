@@ -35,18 +35,20 @@ To try it, choose "Load the example". The example files are also in `examples`.
 
 ## Use it as an OpenSCD plugin
 
-The Logic test also runs inside an OpenSCD editor, as a plugin. Add a plugin by its web address in the editor, and give this address:
+The whole tool also runs inside an OpenSCD editor, as a plugin. Add a plugin by its web address in the editor, and give this address:
 
 `https://ni8towl.github.io/gen_test_case/plugin/index.js`
 
-The plugin works with the SCL file that is open in the editor, so there is no SCD file to load.
+The plugin shows the same screens as the website, in a tab of the editor: the Logic test with the gate editor, and the Signal test.
 
-1. Open a PLCopen XML logic file, or type a formula.
-2. Give each input, the assess signal and the optional command an address. Type it, or pick it from the logical nodes that the substation section of the open file maps to an IED. Addresses written in the logic file are filled in.
-3. The plugin checks every address against the open file and names each problem.
-4. Choose the signal type and the method, then generate. The JSON test plan is downloaded. It is the same file the website makes for the same inputs.
+- The Logic test uses the SCL file that is open in the editor as its SCD file, so there is no SCD file to load. It follows every change you make in the editor.
+- You can still load another SCD file, or the example. One button then goes back to the file of the editor.
+- If you look at another tab of the editor and come back, the work of the Logic test is still there.
+- The JSON test plan is the same file the website makes for the same inputs.
 
 The plugin only reads the open file. It never changes it. Everything runs inside your browser.
+
+Where an editor cannot show the full screen, the plugin shows a short screen of the Logic test in its place: the logic as a file or a formula, the addresses, the signal check and the download. The address `https://ni8towl.github.io/gen_test_case/plugin/index.js?screen=compact` shows the short screen at once.
 
 ## Signal verification
 
@@ -100,7 +102,7 @@ The repository has three parts. `engine` holds the logic of the Logic test. `web
   - `logic.js`: where the logic came from (drawn, a PLCopen file, or an SCL file).
   - `plan.js`: the neutral test plan. It describes the test with no words of any test set.
   - `exports/stationscout.js`: turns the neutral test plan into the StationScout JSON file. The file format is described at the top of this module. A new output format is one new module in `exports`.
-- `plugin/index.js` is the OpenSCD plugin: one module whose default export is a custom element class with a shadow root. It never defines the element itself, because each editor defines it under a tag of its own. It needs only the properties `doc` and `docVersion` from the editor, reads the document once for each version, and sends no edit. The picker, the signal check and the plan all work from that one read (`readSignalModel` and `checkSignalsIn` of the engine). It uses no library and imports the engine by a relative address, so the site serves the two together. `plugin/model.js` holds everything that is not the screen.
+- `plugin/index.js` is the OpenSCD plugin: one module whose default export is a custom element class with a shadow root. It never defines the element itself, because each editor defines it under a tag of its own. It needs only the properties `doc` and `docVersion` from the editor, and sends no edit. It shows the website in a frame (`index.html?embed=1`) and gives the page the open document as text, made once for each version. `web/main.js` takes that text as its SCD file and, inside an editor, keeps the work of the Logic test in the session storage of the browser. `plugin/compact.js` is the short screen, shown where the frame does not start; `plugin/model.js` holds its part that is not the screen. The plugin uses no library.
 - `web/main.js` is the page of the Logic test: the diagram editor and the three steps. It is a module and imports the engine.
 - `web/app.js` and `web/engine.js` are two small files with the names the page used before the logic became modules. A browser can show a copy of the page that it saved before that change. `app.js` starts `main.js` for such a copy. `engine.js` loads the page again once, and shows a message if the Logic test still cannot start. A short script at the end of `index.html` shows the same kind of message when `main.js` has not started by the time the page has loaded.
 - `web/verify/core.js` holds the logic of the signal verification, also with no library. `web/verify/page.js` is its page. Each test set and each HMI is one small file in `web/verify/sources`.

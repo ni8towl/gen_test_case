@@ -46,7 +46,7 @@ const host = {
   tag: TAG, element, defined, pluginAddress,
   get doc() { return doc; }, get docVersion() { return docVersion; },
   /** Opens a document: a new object and a new version. */
-  open(text) { doc = parse(text); docVersion += 1; element.doc = doc; element.docVersion = docVersion; state(); },
+  open(text) { doc = parse(text); docVersion += 1; host.element.doc = doc; host.element.docVersion = docVersion; state(); },
   async openAddress(address) { host.open(await (await fetch(address)).text()); },
   /** Puts the content of another file into the open document. The object stays the same; only docVersion changes. */
   swap(text) {
@@ -54,11 +54,19 @@ const host = {
     for (const a of Array.from(root.attributes)) root.removeAttributeNode(a);
     for (const a of Array.from(other.attributes)) root.setAttributeNS(a.namespaceURI, a.name, a.value);
     root.replaceChildren(...Array.from(other.childNodes).map((c) => doc.importNode(c, true)));
-    docVersion += 1; element.docVersion = docVersion; state();
+    docVersion += 1; host.element.docVersion = docVersion; state();
   },
   async swapAddress(address) { host.swap(await (await fetch(address)).text()); },
-  bump() { docVersion += 1; element.docVersion = docVersion; state(); },
-  close() { doc = null; docVersion += 1; element.doc = null; element.docVersion = docVersion; state(); },
+  bump() { docVersion += 1; host.element.docVersion = docVersion; state(); },
+  /** Takes the plugin out of the page and puts a new one in, as some editors do when the user changes tabs. */
+  remount() {
+    host.element.remove();
+    const next = document.createElement(TAG);
+    next.doc = doc; next.docVersion = docVersion;
+    document.getElementById("slot").appendChild(next);
+    host.element = next;
+  },
+  close() { doc = null; docVersion += 1; host.element.doc = null; host.element.docVersion = docVersion; state(); },
   text() { return doc ? new XMLSerializer().serializeToString(doc) : ""; },
 };
 window.host = host;

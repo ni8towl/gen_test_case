@@ -125,7 +125,7 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("document: not changed by any of this", xml(scd) === before);
 
   // ------------------------------------------------------------------ the entry file
-  const entry = read("plugin", "index.js"), model = read("plugin", "model.js"), noComments = (t) => t.replace(/^\s*\/\/.*$/gm, "");
+  const entry = read("plugin", "index.js") + read("plugin", "compact.js"), model = read("plugin", "model.js"), noComments = (t) => t.replace(/^\s*\/\/.*$/gm, "");
   check("entry: never defines an element itself", !/customElements/.test(noComments(entry)) && !/customElements/.test(noComments(model)));
   check("entry: sends no event and writes nothing to the document", !/dispatchEvent|CustomEvent|setAttribute|removeChild|appendChild\(|createElementNS/.test(noComments(model))
     && !/dispatchEvent|CustomEvent/.test(noComments(entry)));

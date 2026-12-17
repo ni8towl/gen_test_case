@@ -57,6 +57,7 @@
       <p class="sub">Load the SCD file. The tool checks every signal against it. The file is read in your browser and is not uploaded.</p>
       <div class="card"><div class="lab">SCD file</div>
         <div class="row"><div class="inp" id="scdName"></div><label class="btn">Browse<input type="file" id="scdFile" accept=".scd,.xml" hidden></label><span class="st" id="scdSt"></span></div>
+        <div class="hint tip" id="hostNote" hidden><span id="hostText"></span> <button class="btn sm" id="hostUse" hidden>Use the file open in the editor</button></div>
         <div class="hint tip">No SCD file at hand? <a href="examples/20240610_NUCBX1.scd" download id="exScd">Download the example SCD file</a></div></div>
       <div class="card"><div class="lab">Check of the signals</div>
         <div class="sum"><span class="cnt" id="chkCnt"></span><span id="chkText"></span></div><div id="chk"></div></div>
