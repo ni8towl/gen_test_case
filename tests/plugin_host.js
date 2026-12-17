@@ -343,6 +343,15 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     check("2.1: the short screen fills the addresses from the document", await shortPage.evaluate(() => { const r = window.host.element.shadowRoot;
       return r.querySelector('input[data-key="in0"]').value === "DEMO1CTRL/XSWI1.Pos.stVal" && r.querySelector('[data-src="in0"]').textContent === "SCL file"
         && r.getElementById("formulaSt").textContent.includes("Signals from the BehaviorDescription BayInterlock") && r.getElementById("sum").textContent.startsWith("All 3 signals"); }));
+    // an SCD file without the function modelling part (a user picks the wrong SCD file): both screens say why no address comes
+    const plain = implemented.replace(/<Private type="eIEC61850-6-100">[\s\S]*?<\/Private>/g, "");
+    await full.evaluate((t) => window.host.swap(t), plain); await pause();
+    await bdFrame.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
+    const noneText = await bdFrame.evaluate(() => document.getElementById("chk").textContent.replace(/\s+/g, " ").trim());
+    check("2.1: no fitting BehaviorDescription, the full screen says so", plain !== implemented && noneText.startsWith("This SCD file has no BehaviorDescription that fits the logic BayInterlock, so it gives no addresses."), noneText.slice(0, 160));
+    await shortPage.evaluate((t) => window.host.swap(t), plain); await new Promise((r) => setTimeout(r, 500));
+    check("2.1: no fitting BehaviorDescription, the short screen says so", await shortPage.evaluate(() => window.host.element.shadowRoot.getElementById("formulaSt").textContent.includes("The open document has no BehaviorDescription that fits this logic")));
+    await full.evaluate((t) => window.host.swap(t), implemented); await pause();
     check("2.1: no error on either screen", shortPage.errors.length === 0 && full.errors.length === 0, shortPage.errors.concat(full.errors).join(" | "));
 
     // the website outside a frame is as before: no note about an editor

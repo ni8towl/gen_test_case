@@ -79,7 +79,7 @@ export function loadLogic(state, plcDoc, fileName, read = null) {
   const next = { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
     names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
     control: plc.inputs.map(own), assess: own(plc.output), spare: [],
-    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "" }, bd: null, notes: {}, choices: [], pick: null };
+    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick: null };
   return read ? applyScl(next, read) : next;
 }
 /**

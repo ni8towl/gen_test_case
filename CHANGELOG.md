@@ -8,6 +8,7 @@
 - **OpenSCD plugin.** The whole tool runs in a tab of an OpenSCD editor: the Logic test with the gate editor, and the Signal test. It uses the SCL file open in the editor as its SCD file and follows every change made there. It never changes the file. "Load the example" in the editor brings the example logic and signals only.
 - **Several bays, one logic.** When the same logic fits the BehaviorDescription of several functions, the check of the signals lists them and the user chooses the one to test. The tool never guesses.
 - **Negation everywhere.** A ring on a block output (NAND, NOR, XNOR) or on an output variable is now read, in both logic formats. Before, the PLCopen reader ignored it.
+- **No fitting BehaviorDescription.** When the logic comes from a function modelling tool but the SCD file has no BehaviorDescription that fits it (for example, a different SCD file was chosen), the check of the signals says so, instead of leaving the addresses empty without a reason.
 - The logic origin "SCL file reference" is now produced: a logic file that fits a BehaviorDescription of the SCD file is recorded with it.
 
 ## Version 2.0, update of 16 December 2026
