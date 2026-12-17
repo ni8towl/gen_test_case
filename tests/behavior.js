@@ -144,6 +144,33 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const plan = E.makeTestPlan({ name: "t", formula: logic.formula, signals, testType: "switchgear", method: "every combination", origin: "scl file reference", reference: m.behavior.path + "/" + m.behavior.name }, scd);
   check("plan: made from the SCL addresses", plan.device === "DEMO1" && plan.logic.origin === "scl file reference" && plan.signals.control.every((s) => s.source === "scl") && E.exportStationScout(plan).problems.length === 0);
 
+  // ------------------------------------------------------------------ the drawing says the same as the formula
+  // Every logic read in this file is drawn from its graph; the graph, worked out for every combination of the
+  // inputs, must give the same answers as the formula.
+  const OPS = { AND: (v) => v.every(Boolean), OR: (v) => v.some(Boolean), XOR: (v) => v.filter(Boolean).length % 2 === 1, NOT: (v) => !v[0] };
+  // every combination of the inputs, Input1 first, whether or not the formula uses each input
+  const combos = (n) => Array.from({ length: 2 ** n }, (_, k) => Array.from({ length: n }, (_, i) => ((k >> (n - 1 - i)) & 1) === 1));
+  // the formula worked out directly: every block and every negation in it is in brackets, so JavaScript can read it
+  const formulaRows = (l) => { const f = new Function("x", "return " + l.formula.replace(/Input(\d+)/g, "x[$1-1]").replace(/\bnot\b/g, "!").replace(/\band\b/g, "&&").replace(/\bor\b/g, "||").replace(/\^/g, "!=") + ";");
+    return combos(l.inputs.length).map((c) => (f(c) ? 1 : 0)).join(""); };
+  const graphRows = (l) => combos(l.inputs.length).map((combo) => {
+    const value = (id) => {
+      if (id in l.graph.in_ids) return combo[l.inputs.findIndex((i) => i.name === l.graph.in_ids[id])];
+      const t = l.graph.blocks[id], neg = /^(NAND|NOR|XNOR)$/.test(t), base = neg ? t.replace(/^N/, "").replace("XNOR", "XOR").replace(/^OR$/, "OR") : t;
+      const ins = l.graph.block_inputs[id].map(([ref, n]) => value(ref) !== n);
+      const r = (OPS[base === "XNOR" ? "XOR" : base] || OPS.AND)(ins);
+      return neg ? !r : r;
+    };
+    return value(l.graph.out_src) ? 1 : 0;
+  }).join("");
+  const samples = [["the example (PLCopen)", fs.readFileSync(path.join(ROOT, "examples", "interlocking_FBD_61131-3.xml"), "utf8")], ["synthetic_logic.xml", plc], ["negated input (PLCopen)", inNegText],
+    ["negated block output (PLCopen)", plcBlockNeg], ["negated output (PLCopen)", plcNeg], ["synthetic_logic_61131_10.xml", base10], ["mixed", fixture("synthetic_logic_61131_10_mixed.xml")],
+    ["fan-out", fanout], ["NAND", nand], ["negated sink", sinkNeg], ["two negations", bothNeg], ["negated source", srcNeg], ["local variable", local], ["lone input", lone], ["XOR with a negated input", xorNeg], ["one block reached twice", twice]];
+  for (const [name, text] of samples) {
+    const l = E.readPlc(parse(text)), want = formulaRows(l), got = graphRows(l);
+    check("drawing = formula: " + name, got === want, `${want} ${got}`);
+  }
+
   // ------------------------------------------------------------------ files saved from S.E.T., when given (never in the repository)
   const dir = process.env.BEHAVIOR_SAMPLES;
   if (dir) {

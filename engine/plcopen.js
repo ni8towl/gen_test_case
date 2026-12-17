@@ -119,6 +119,6 @@ export function readPlc(doc) {
     inputs: names.map((n, i) => ({ name: n, ...makeSignal({ role: "control", variable: `Input${i + 1}`, address: addr.get(n) || "", source: "codesys" }) })),
     output: { name: outName, ...makeSignal({ role: "assess", variable: OUTPUT_NAME, address: outElem ? address61850(outElem) : "", source: "codesys" }) },
     formula, unsupported,
-    graph: drawing(inVars, blocks, blockInputs, outNeg, src, sinkNeg.get(outId) !== !!inNeg.get(src), inNeg),
+    graph: drawing(inVars, blocks, blockInputs, outNeg, src, !!sinkNeg.get(outId) !== !!inNeg.get(src), inNeg),
   };
 }

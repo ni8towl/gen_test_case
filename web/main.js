@@ -470,7 +470,10 @@ if (HOST.on) {
 // when the SCD file says something else, the check of the signals shows both and the user chooses.
 // The logic is no longer the file's (it was drawn or typed): the link to its BehaviorDescription ends.
 // The addresses stay as they are.
-function dropLogicLink() { S.logic = null; S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = []; S.bdPick = null; }
+function dropLogicLink() {
+  // the addresses stay, and they are the user's now
+  S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") S.src.out = "manual";
+  S.logic = null; S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = []; S.bdPick = null; }
 function applyScl() {
   const before = S.bd;
   S.bd = null; S.alt = { in: [], out: "" }; S.note = { in: [], out: "" }; S.bdChoices = [];
