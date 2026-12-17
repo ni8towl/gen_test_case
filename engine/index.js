@@ -26,7 +26,7 @@ export { parse } from "./xml.js";
 export { readScd, findDevice, missingSignals, checkSignals, readSignalModel, checkSignalsIn } from "./scl.js";
 export { readPlc, SUPPORTED_BLOCKS } from "./plcopen.js";
 export { NS_61131_10, is61131_10, read61131_10 } from "./iec61131_10.js";
-export { NS_6_100, readBehaviors, fittingBehaviors, matchBehavior, shapedBehaviors, bindBehavior } from "./behavior.js";
+export { NS_6_100, readBehaviors, fittingBehaviors, matchBehavior, shapedBehaviors, bindBehavior, bindingOf, rebindBehavior } from "./behavior.js";
 export { ROLES, SOURCES, makeSignal, withAddress, withCandidate, disagrees, signalsFromAddresses } from "./signals.js";
 export { LOGIC_ORIGINS, makeLogic } from "./logic.js";
 export { TEST_TYPES, METHODS, buildTestPlan } from "./plan.js";

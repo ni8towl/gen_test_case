@@ -293,7 +293,8 @@ export class CompactScreen {
     }
     const problem = s.formula.trim() ? Engine.checkFormula(s.formula, s.control.length) : null;
     $("formulaSt").className = "hint" + (problem ? " bad" : "");
-    $("formulaSt").textContent = problem || (s.formula.trim() ? `${s.control.length} input${s.control.length !== 1 ? "s" : ""}. ${s.origin !== "drawn" ? "Logic read from " + s.reference + "." : "Logic typed here."}${s.bd ? ` Signals from the BehaviorDescription ${s.bd.name} of the open document (${s.bd.path}).`
+    $("formulaSt").textContent = problem || (s.formula.trim() ? `${s.control.length} input${s.control.length !== 1 ? "s" : ""}. ${s.origin !== "drawn" ? "Logic read from " + s.reference + "." : "Logic typed here."}${s.bd ? ` Signals from the BehaviorDescription ${s.bd.name} of the open document (${s.bd.path}): ${s.bd.ins.map((v, i) => `Input${i + 1} is ${v}`).join(", ")}, Output1 is ${s.bd.out}.`
+        : s.need ? ` The BehaviorDescription in use has ${s.need} input${s.need !== 1 ? "s" : ""}, and the formula has ${s.control.length}. Use ${s.need} inputs to take its signals.`
         : read.scl && s.logic && s.logic.format === "IEC 61131-10" && s.choices.length < 2 ? ` The open document has no BehaviorDescription that fits this logic, so it gives no addresses.` : ""}`
       : "Use Input1 to Input10 with and, or, not, ^ and brackets.");
 

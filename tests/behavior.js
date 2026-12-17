@@ -152,7 +152,13 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     check("shape: several fit, none is guessed", E.bindBehavior(bs, 0) === null);
     const b1 = bs.find((b) => b.name === "BayInterlock"), m = E.bindBehavior(bs, 0, b1.id);
     check("shape: the chosen one, inputs in the order of the file", m.behavior === b1 && m.inputs.map((v) => v.varName).join() === "QB1_Pos,QB2_Pos,Spare" && m.output.varName === "EnaCls" && m.inputs[0].address === "DEMO1CTRL/XSWI1.Pos.stVal");
-    check("shape: a chosen one that does not fit gives nothing, never another", E.bindBehavior(bs, 2, b1.id) === null);
+    check("shape: a choice that does not fit this shape is no choice", E.bindBehavior(bs, 2, b1.id).behavior.name === "PendingInterlock");
+    // once bound, the names decide: Input1 stays QB1_Pos even when the file lists its variables in another order
+    const bound = E.bindingOf(m), swapped = E.readBehaviors(parse(fixture("synthetic_behavior.scd").replace(/(<e6:InputVar varName="QB1_Pos"[^>]*\/>)(\s*)(<e6:InputVar varName="QB2_Pos" lnodeUuid="u-xswi2"[^>]*\/>)/, "$3$2$1")));
+    const again = E.rebindBehavior(swapped, bound, 3);
+    check("bind: the names decide, not the order", swapped.find((b) => b.name === "BayInterlock").inputs[0].varName === "QB2_Pos" && again.m.inputs.map((v) => v.varName).join() === "QB1_Pos,QB2_Pos,Spare");
+    check("bind: another number of inputs waits", E.rebindBehavior(bs, bound, 2).m === null && E.rebindBehavior(bs, bound, 2).need === 3 && !E.rebindBehavior(bs, bound, 2).gone);
+    check("bind: a file without it ends the binding", E.rebindBehavior(bs, { ...bound, key: "S9/X" }, 3).gone && E.rebindBehavior(bs, { ...bound, out: "Nope" }, 3).gone);
   }
   // only a node that is specified but not placed in an IED is marked "specified"
   {

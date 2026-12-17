@@ -158,7 +158,14 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     const typed = Model.applyScl(Model.setFormula(Model.newState(), "(Input1 and Input2) or Input3"), bread);
     check("scl, no logic file: the formula's shape takes the BehaviorDescription", typed.bd && typed.bd.name === "BayInterlock" && typed.control[0].address === "DEMO1CTRL/XSWI1.Pos.stVal" && typed.control[0].source === "scl" && typed.assess.address === "DEMO1CTRL/CILO1.EnaCls.stVal");
   }
-  check("scl: a typed formula ends the link to the file", !Model.setFormula(fromScl, "Input1 or Input2").logic && !Model.applyScl(Model.setFormula(fromScl, "Input1 or Input2"), bread).bd);
+  {
+    // a typed formula ends the link to the logic file, but the function stays: its variable names give the addresses
+    const typed2 = Model.applyScl(Model.setFormula(fromScl, "Input1 or Input2"), bread);
+    check("scl: a typed formula ends the link to the logic file, the function stays", !Model.setFormula(fromScl, "Input1 or Input2").logic && typed2.bd && typed2.bd.name === "BayInterlock"
+      && typed2.control.map((s) => s.address).join() === fromScl.control.map((s) => s.address).join() && typed2.control.every((s) => s.source === "scl"));
+    const three = Model.applyScl(Model.setFormula(fromScl, "Input1 or Input2 or Input3"), bread);
+    check("scl: another number of inputs waits, it never takes another function", !three.bd && three.need === 2);
+  }
 
   // ------------------------------------------------------------------ the document is only read
   check("document: not changed by any of this", xml(scd) === before);

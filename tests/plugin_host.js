@@ -377,9 +377,16 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await first.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
     check("SCD first, one chosen: every signal is in the SCD file", (await first.evaluate(() => document.getElementById("chkText").textContent)) === "All 4 signals are in the SCD file.");
     await first.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
+    check("SCD first: the line says which variable each tile takes", (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("Input1 is QB1_Pos, Input2 is QB2_Pos, Input3 is Spare, Output1 is EnaCls."));
+    const setInputs = (k) => first.evaluate((k) => { const sel = document.getElementById("nSel"); sel.value = String(k); sel.dispatchEvent(new Event("change", { bubbles: true })); }, k);
+    await setInputs(4);
+    check("SCD first: the user's number of inputs stays, and the line says why no signal is taken", await first.evaluate(() => document.getElementById("nSel").value === "4")
+      && (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("has 3 inputs, and the drawing has 4. Set Inputs to 3 to use its signals."));
+    await setInputs(3);
+    check("SCD first: back to three inputs, its signals again", (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("Input1 is QB1_Pos"));
     await (await first.$("#plcFile")).uploadFile(logicFile);
     await first.waitForFunction(() => document.getElementById("formula").value === "(Input1 and Input2)");
-    check("SCD on the first step, then the logic: the addresses fill the tiles", (await first.evaluate(() => document.getElementById("scdLine").textContent)) === "SCD file: station_behavior.scd. Signals from the BehaviorDescription BayInterlock (S1/V1/B1/Interlocking)."
+    check("SCD on the first step, then the logic: the addresses fill the tiles", (await first.evaluate(() => document.getElementById("scdLine").textContent)).startsWith("SCD file: station_behavior.scd. Signals from the BehaviorDescription BayInterlock (S1/V1/B1/Interlocking): Input1 is QB1_Pos, Input2 is QB2_Pos, Output1 is EnaCls.")
       && await first.evaluate(() => Array.from(document.querySelectorAll("#draw text")).filter((t) => / · SCD file$/.test(t.textContent)).length === 3)
       && (await first.evaluate(() => document.getElementById("m0").textContent)).includes("Its signals come from the BehaviorDescription BayInterlock"));
     await first.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
@@ -387,6 +394,11 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await first.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
     await first.evaluate(() => document.getElementById("clear").click());
     check("SCD on the first step: the drawing cleared, the chosen BehaviorDescription stays", (await first.evaluate(() => document.getElementById("scdLine").textContent)).startsWith("SCD file: station_behavior.scd. Signals from the BehaviorDescription BayInterlock") && first.errors.length === 0, first.errors.join(" | "));
+    // another SCD file in which the chosen function is not: the binding ends and the page asks again, never stuck
+    const scdOther = path.join(work, "station_other.scd"); fs.writeFileSync(scdOther, implemented.replace('<Bay name="B1">', '<Bay name="B7">'));
+    await (await first.$("#scdFile0")).uploadFile(scdOther); await new Promise((r) => setTimeout(r, 800));
+    const otherLine = await first.evaluate(() => document.getElementById("scdLine").textContent);
+    check("another SCD file: the binding ends, the page offers its functions", otherLine.includes("BehaviorDescriptions fit the drawing. Choose the one to test:") && await first.evaluate(() => document.querySelectorAll("#scdLine select[data-bd] option").length === 3), otherLine);
     check("full screen in an editor: no Import SCD file button", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display === "none" && !document.getElementById("scdLine").hidden));
 
     // the website outside a frame is as before: no note about an editor

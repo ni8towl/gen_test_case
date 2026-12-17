@@ -35,7 +35,7 @@ export function newState(n = 2) {
     control: Array.from({ length: n }, (_, i) => controlSignal(i)),
     assess: Engine.makeSignal({ role: "assess", variable: "Output1" }),
     command: Engine.makeSignal({ role: "command", variable: "Send1" }),
-    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null,
+    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null, bind: null, need: 0,
   };
 }
 /** The number of inputs a typed formula names: the highest Input number in it, 0 when there is none or too many. */
@@ -64,8 +64,8 @@ export function setFormula(state, formula) {
   const next = withInputs(state, n), clear = (s) => ({ ...(s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address, source: "manual" }) : s), candidate: null });
   return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: clear(next.command),
     formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {}, choices: [],
-    // the formula goes on with the same function: its BehaviorDescription stays the chosen one, never another one
-    pick: state.bd ? state.bd.key : state.pick };
+    // the formula goes on with the same function: the binding stays, and its variable names decide
+    pick: state.pick, bind: state.bind || null };
 }
 /**
  * The state after a PLCopen XML logic file was opened. An address written in the file gets the source "codesys".
@@ -81,7 +81,7 @@ export function loadLogic(state, plcDoc, fileName, read = null) {
   const next = { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
     names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
     control: plc.inputs.map(own), assess: own(plc.output), spare: [],
-    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick: null };
+    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick: null, bind: null };
   return read ? applyScl(next, read) : next;
 }
 /**
@@ -92,14 +92,20 @@ export function loadLogic(state, plcDoc, fileName, read = null) {
  * @param {object} state @param {ReturnType<typeof readDocument>} read
  */
 export function applyScl(state, read) {
-  const base = { ...state, bd: null, notes: {}, choices: [], origin: state.origin === "scl file reference" ? "plcopen file" : state.origin,
+  const base = { ...state, bd: null, notes: {}, choices: [], need: 0, origin: state.origin === "scl file reference" ? "plcopen file" : state.origin,
     control: state.control.map((s) => ({ ...s, candidate: null })), assess: { ...state.assess, candidate: null } };
   const logic = state.logic && read.scl && state.logic.inputs.length === state.control.length
     ? { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output } } : null;
-  // no logic file: a BehaviorDescription with one output and as many inputs as the formula gives the addresses
-  const free = !state.logic && read.scl;
-  const fits = logic ? Engine.fittingBehaviors(read.behaviors, logic) : free ? Engine.shapedBehaviors(read.behaviors, state.control.length) : [];
-  const m = logic ? Engine.matchBehavior(read.behaviors, logic, state.pick) : free ? Engine.bindBehavior(read.behaviors, state.control.length, state.pick) : null;
+  let fits = [], m = null, bind = state.bind || null;
+  const n = state.control.length;
+  if (logic) { fits = Engine.fittingBehaviors(read.behaviors, logic); m = Engine.matchBehavior(read.behaviors, logic, state.pick); bind = m ? Engine.bindingOf(m) : null; }
+  else if (!state.logic && read.scl) {
+    // no logic file: once bound, the variable names decide; a different number of inputs waits
+    if (bind) { const r = Engine.rebindBehavior(read.behaviors, bind, n); if (r.gone) bind = null; else { m = r.m; base.need = r.need; fits = Engine.shapedBehaviors(read.behaviors, n); } }
+    // first binding: a BehaviorDescription with one output and as many inputs as the formula, in the order of the file
+    if (!bind) { fits = Engine.shapedBehaviors(read.behaviors, n); m = Engine.bindBehavior(read.behaviors, n, state.pick); if (m) bind = Engine.bindingOf(m); }
+  }
+  base.bind = bind;
   if (fits.length > 1) base.choices = fits.map((b) => b.id);
   const take = (s, v) => {
     if (!s.address.trim() || s.source === "scl" || (v.address && s.address.trim() === v.address)) return Engine.makeSignal({ role: s.role, variable: s.variable, address: v.address, source: "scl" });
@@ -119,11 +125,11 @@ export function applyScl(state, read) {
   const notes = {};
   m.inputs.forEach((v, i) => { if (v.problem) notes["in" + i] = v.problem; });
   if (m.output.problem) notes.out = m.output.problem;
-  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path, key: m.behavior.id }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
+  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path, key: m.behavior.id, ins: m.inputs.map((v) => v.varName), out: m.output.varName }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
     control: base.control.map((s, i) => take(s, m.inputs[i])), assess: take(base.assess, m.output) };
 }
 /** The state after the user chose one of several BehaviorDescriptions that fit the logic. */
-export const chooseBehavior = (state, path, read) => applyScl({ ...state, pick: path || null }, read);
+export const chooseBehavior = (state, path, read) => applyScl({ ...state, pick: path || null, bind: state.logic ? state.bind : null }, read);
 /** The state after the user took the document's address for a signal. */
 export function useCandidate(state, key) {
   const s = signalAt(state, key);
