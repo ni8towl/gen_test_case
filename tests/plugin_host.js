@@ -232,6 +232,12 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     check("full screen, content back: found again", (await inFrame(() => document.getElementById("chkText").textContent)).startsWith("All 7 signals"));
     // inside an editor the example brings its logic and signals only: the SCD file stays the one in the editor,
     // and the check follows that file while it is built (top down: a new project first, the station later)
+    // no file open in the editor: the message says so
+    await full.evaluate(() => window.host.close()); await pause();
+    await step(0);
+    await inFrame(() => document.getElementById("ex").click());
+    await frame.waitForFunction(() => document.getElementById("m0").textContent.startsWith("Example logic and signals loaded."));
+    check("full screen, example with no file in the editor: the message says so", (await inFrame(() => document.getElementById("m0").textContent)).includes("No SCD file is in use yet."));
     await full.evaluate(() => window.host.open('<?xml version="1.0" encoding="UTF-8"?><SCL xmlns="http://www.iec.ch/61850/2003/SCL" version="2007" revision="B"><Header id="new"/></SCL>')); await pause();
     await step(0);
     await inFrame(() => document.getElementById("ex").click());

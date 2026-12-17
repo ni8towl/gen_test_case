@@ -345,7 +345,8 @@ async function loadScd(file) {
 
 // Inside an editor. The OpenSCD plugin shows this page in a frame and sends the SCL file that is open in the
 // editor, as text, each time that file changes. The page uses it as its SCD file, so there is nothing to browse
-// for. The user can still load another file or the example; one button then goes back to the editor's file.
+// for. The user can still choose another file with Browse; one button then goes back to the editor's file.
+// The example brings only its logic and signals.
 // The page only ever gets a copy of the text: it cannot change the file in the editor.
 const HOST = { on: new URLSearchParams(location.search).has("embed") && window.parent !== window, text: null, name: "", inUse: true, error: false, got: false };
 function hostNote() {
@@ -505,7 +506,12 @@ async function example() {
   await loadPlc(await get("examples/interlocking_FBD_61131-3.xml", "interlocking_FBD_61131-3.xml"));
   // Inside an editor the SCD file is the one the user builds there: the example brings its logic and its
   // signals only, and the check follows the file in the editor as it grows.
-  if (HOST.on) return say("Example logic and signals loaded. The SCD file stays the one in use. To try the example SCD file, download it in the next step and open it in the editor.", "ok");
+  if (HOST.on) {
+    const none = HOST.inUse && HOST.text === null;
+    keepWork();                          // the fetches above end after the saving timer of the click
+    return say("Example logic and signals loaded. " + (none ? "No SCD file is in use yet." : "The SCD file stays the one in use.")
+      + " To try the example SCD file, download it in the next step and open it in the editor.", "ok");
+  }
   await loadScd(await get("examples/20240610_NUCBX1.scd", "20240610_NUCBX1.scd"));
   say("Example loaded: the logic, the signals and the SCD file. Choose Next.", "ok");
 }
