@@ -83,6 +83,13 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   // the PLCopen reader: negated outputs
   const plc = fixture("synthetic_logic.xml"), plain = E.readPlc(parse(plc)).formula;
   const plcNeg = plc.replace('<outVariable localId="4">', '<outVariable localId="4" negated="true">');
+  const inNegText = plc.replace(/<inVariable localId="(\w+)"/, '<inVariable localId="$1" negated="true"');
+  const ineg = E.readPlc(parse(inNegText));
+  check("review: PLCopen, a negated input variable is read", ineg.formula !== plain && ineg.formula.includes("not (") && E.truthRows(ineg.formula, ineg.inputs.length).length > 0, ineg.formula);
+  check("review: PLCopen, edge detection is named", E.readPlc(parse(plc.replace(/<inVariable localId="(\w+)"/, '<inVariable localId="$1" edge="rising"'))).unsupported.join().includes("edge detection"));
+  const xorNeg = base10.replace('typeName="AND"', 'typeName="XOR"').replace('<InputVariable parameterName="IN2">', '<InputVariable parameterName="IN2" negated="true">');
+  check("review: a negated operand of XOR is put in brackets", E.readPlc(parse(xorNeg)).formula === "(Input1 ^ (not (Input2)))" && E.checkFormula("(Input1 ^ (not (Input2)))", 2) === null);
+  check("review: a name that starts like a constant is not one", E.readPlc(parse(base10.replace('identifier="QB2_Pos"', 'identifier="trueState"'))).unsupported.join() === "a value that is not an input (trueState)");
   check("review: PLCopen, a negated output variable is read", E.readPlc(parse(plcNeg)).formula === `not (${plain})`);
   const plcBlockNeg = plc.replace('<outputVariables><variable formalParameter="Out1">', '<outputVariables><variable formalParameter="Out1" negated="true">');
   const pb = E.readPlc(parse(plcBlockNeg));
@@ -114,10 +121,21 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const twin = { ...bds[0], name: "Other" };
   check("match: two fit, the name decides", E.matchBehavior([twin, bds[0]], logic).behavior.name === "BayInterlock");
   check("match: two fit and the name does not decide: none", E.matchBehavior([twin, { ...bds[0], name: "Third" }], logic) === null);
-  const twoBays = [bds[0], { ...bds[0], path: "S1/V1/B9/Interlocking" }];
+  const twoBays = [bds[0], { ...bds[0], path: "S1/V1/B9/Interlocking", id: "S1/V1/B9/Interlocking/BayInterlock" }];
   check("match: the same description in two bays: both listed, none guessed", E.fittingBehaviors(twoBays, logic).length === 2 && E.matchBehavior(twoBays, logic) === null);
   check("match: the user chooses one by its path", E.matchBehavior(twoBays, logic, "S1/V1/B9/Interlocking/BayInterlock").behavior.path === "S1/V1/B9/Interlocking"
     && E.matchBehavior(twoBays, logic, "nowhere") === null);
+  check("match: ids are unique, a repeat gets a number", bds[0].id === "S1/V1/B1/Interlocking/BayInterlock"
+    && E.readBehaviors(parse(fixture("synthetic_behavior.scd").replace("</Function>\n        <LNode", '</Function><Function name="Interlocking"><Private type="eIEC61850-6-100"><e6:BehaviorDescription name="BayInterlock"/></Private></Function>\n        <LNode'))).map((b) => b.id).includes("S1/V1/B1/Interlocking/BayInterlock (2)"));
+  check("match: names without regard to case", !!E.matchBehavior(bds, { program: "bayinterlock", inputs: [{ name: "qb1_pos" }, { name: "QB2_POS" }], output: { name: "enacls" } }));
+  // the review: a block reached twice, once through a negated local variable; a negated operand of XOR
+  const twice = fixture("synthetic_logic_61131_10.xml").replace('<FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject>',
+    '<FbdObject identifier="Tmp" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject><FbdObject identifier="Tmp" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="t1"/></FbdObject><FbdObject identifier="Tmp" xsi:type="DataSource" negated="true"><ConnectionPointOut connectionPointOutId="t2"/></FbdObject>'
+    + '<FbdObject typeName="XOR" xsi:type="Block"><InputVariables><InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="t1"/></ConnectionPointIn></InputVariable><InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="t2"/></ConnectionPointIn></InputVariable></InputVariables><OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="x"/></OutputVariable></OutputVariables></FbdObject>'
+    + '<FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="x"/></ConnectionPointIn></FbdObject>');
+  const tw = E.readPlc(parse(twice));
+  check("review: a block reached twice keeps its type, the wire carries the negation", E.truthRows(tw.formula, 2).every((r) => r[1] === true) && tw.graph.blocks["3"] === "AND"
+    && JSON.stringify(tw.graph.block_inputs[tw.graph.out_src]) === JSON.stringify([["3", false], ["3", true]]), tw.formula);
   check("match: a variable the description lacks: none", E.matchBehavior(bds, { ...logic, output: { name: "EnaOpn" } }) === null);
 
   // the plan, end to end, with the addresses of the SCL file

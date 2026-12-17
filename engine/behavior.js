@@ -22,6 +22,8 @@ const STRUCTURE = new Set(["Substation", "VoltageLevel", "Bay", "ConductingEquip
  * @typedef {Object} Behavior
  * @property {string} name
  * @property {string} path       where it sits in the SCL file, for example S1/V1/B1/Interlocking
+ * @property {string} id         path and name, for example S1/V1/B1/Interlocking/BayInterlock; unique in the file
+ *                               (a second one with the same path and name gets " (2)", and so on)
  * @property {string} format     for example "IEC 61131"
  * @property {string} fileReference
  * @property {BoundVar[]} inputs   in the order of the file
@@ -51,10 +53,13 @@ export function readBehaviors(doc) {
     if (!doName) return { varName, dataName, address: "", problem: `${varName} names no data object.` };
     return { varName, dataName, address: `${ied}${attr(ln, "ldInst")}/${node}.${doName}${daName ? "." + daName : ""}`, problem: "" };
   };
+  const seen = new Map();
   return all(doc, "BehaviorDescription").filter(in6100).map((b) => {
     const path = [];
     for (let p = b.parentNode; p && p.nodeType === 1; p = p.parentNode) if (STRUCTURE.has(p.localName) && attr(p, "name")) path.unshift(attr(p, "name"));
-    return { name: attr(b, "name"), path: path.join("/"), format: attr(b, "format"), fileReference: attr(b, "fileReference"),
+    const base = path.join("/") + "/" + attr(b, "name"), count = (seen.get(base) || 0) + 1;
+    seen.set(base, count);
+    return { name: attr(b, "name"), path: path.join("/"), id: count > 1 ? `${base} (${count})` : base, format: attr(b, "format"), fileReference: attr(b, "fileReference"),
       inputs: kids(b, "InputVar").filter(in6100).map(bound), outputs: kids(b, "OutputVar").filter(in6100).map(bound) };
   });
 }
@@ -66,9 +71,11 @@ export function readBehaviors(doc) {
  * @param {{program: string, inputs: {name: string}[], output: {name: string}}} logic
  * @returns {Behavior[]}
  */
+// names of the logic are compared without regard to case, as IEC 61131-3 does
+const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
 export function fittingBehaviors(behaviors, logic) {
-  const fits = behaviors.filter((b) => logic.inputs.every((i) => b.inputs.some((v) => v.varName === i.name)) && b.outputs.some((v) => v.varName === logic.output.name));
-  const named = fits.filter((b) => b.name === logic.program);
+  const fits = behaviors.filter((b) => logic.inputs.every((i) => b.inputs.some((v) => same(v.varName, i.name))) && b.outputs.some((v) => same(v.varName, logic.output.name)));
+  const named = fits.filter((b) => same(b.name, logic.program));
   return named.length ? named : fits;
 }
 /**
@@ -77,13 +84,13 @@ export function fittingBehaviors(behaviors, logic) {
  * its path.
  * @param {Behavior[]} behaviors
  * @param {{program: string, inputs: {name: string}[], output: {name: string}}} logic
- * @param {string|null} [path]  the path of the BehaviorDescription the user chose, when several fit
+ * @param {string|null} [path]  the id of the BehaviorDescription the user chose, when several fit
  * @returns {{behavior: Behavior, inputs: BoundVar[], output: BoundVar} | null}  inputs in the order of the logic
  */
 export function matchBehavior(behaviors, logic, path = null) {
-  const fits = fittingBehaviors(behaviors, logic), key = (b) => b.path + "/" + b.name;
-  const chosen = path ? fits.filter((b) => key(b) === path) : [];
+  const fits = fittingBehaviors(behaviors, logic);
+  const chosen = path ? fits.filter((b) => b.id === path) : [];
   const behavior = chosen.length === 1 ? chosen[0] : fits.length === 1 ? fits[0] : null;
   if (!behavior) return null;
-  return { behavior, inputs: logic.inputs.map((i) => behavior.inputs.find((v) => v.varName === i.name)), output: behavior.outputs.find((v) => v.varName === logic.output.name) };
+  return { behavior, inputs: logic.inputs.map((i) => behavior.inputs.find((v) => same(v.varName, i.name))), output: behavior.outputs.find((v) => same(v.varName, logic.output.name)) };
 }

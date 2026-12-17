@@ -72,7 +72,7 @@ export function setFormula(state, formula) {
 export function loadLogic(state, plcDoc, fileName, read = null) {
   const plc = Engine.readPlc(plcDoc);
   if (plc.unsupported.length) {
-    throw new Engine.PlanError("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
+    throw new Engine.PlanError("This logic uses parts the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
   }
   const own = ({ role, variable, address, source }) => Engine.makeSignal({ role, variable, address, source: source || "manual" });
   const next = { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
@@ -94,12 +94,17 @@ export function applyScl(state, read) {
   const logic = state.logic && read.scl && state.logic.inputs.length === state.control.length
     ? { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output } } : null;
   const fits = logic ? Engine.fittingBehaviors(read.behaviors, logic) : [], m = logic ? Engine.matchBehavior(read.behaviors, logic, state.pick) : null;
-  if (fits.length > 1) base.choices = fits.map((b) => b.path + "/" + b.name);
+  if (fits.length > 1) base.choices = fits.map((b) => b.id);
   const take = (s, v) => {
     if (!s.address.trim() || s.source === "scl") return Engine.makeSignal({ role: s.role, variable: s.variable, address: v.address, source: "scl" });
     return v.address && v.address !== s.address.trim() ? Engine.withCandidate(s, v.address, "scl") : s;
   };
   if (!m) {
+    // once the logic is no longer the file's, an address that came from an earlier document is the user's now
+    if (!state.logic && read.scl) {
+      const mine = (s) => (s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address, source: "manual" }) : s);
+      return { ...base, control: base.control.map(mine), assess: mine(base.assess) };
+    }
     if (!state.logic || (!state.bd && !read.scl)) return base;
     // addresses that came from a BehaviorDescription no longer have one behind them
     const drop = (s) => (s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable }) : s);
@@ -108,7 +113,7 @@ export function applyScl(state, read) {
   const notes = {};
   m.inputs.forEach((v, i) => { if (v.problem) notes["in" + i] = v.problem; });
   if (m.output.problem) notes.out = m.output.problem;
-  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path, key: m.behavior.path + "/" + m.behavior.name }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
+  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path, key: m.behavior.id }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
     control: base.control.map((s, i) => take(s, m.inputs[i])), assess: take(base.assess, m.output) };
 }
 /** The state after the user chose one of several BehaviorDescriptions that fit the logic. */

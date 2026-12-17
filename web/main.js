@@ -79,8 +79,8 @@ async function loadPlc(file) {
   if (!r.ok) { status("plcSt", "✕ not readable", true); return say(r.problem || "This file is not a PLCopen XML export."); }
   const plc = r.ok;
   if (plc.unsupported.length) {
-    status("plcSt", "✕ block not supported", true);
-    return say("This logic uses blocks the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
+    status("plcSt", "✕ not supported", true);
+    return say("This logic uses parts the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
   }
   setTyped(false);
   S.n = plc.inputs.length; $("nSel").value = S.n;
@@ -479,13 +479,15 @@ function applyScl() {
   const fit = logic && S.scd && S.logic.inputs.length === S.n ? call(() => { const all = Engine.readBehaviors(S.scd), fits = Engine.fittingBehaviors(all, logic);
     return { fits, m: Engine.matchBehavior(all, logic, S.bdPick) }; }) : {};
   const fits = fit.ok ? fit.ok.fits : [], m = fit.ok ? fit.ok.m : null;
-  if (fits.length > 1) S.bdChoices = fits.map((b) => b.path + "/" + b.name);
+  if (fits.length > 1) S.bdChoices = fits.map((b) => b.id);
   if (!m) {
     // addresses that came from a BehaviorDescription no longer have one behind them
+    // and once the logic is no longer the file's, an address that came from an earlier SCD file is the user's now
+    if (!S.logic && S.scd) { S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") S.src.out = "manual"; }
     if (S.logic && (before || S.scd)) { S.addr = S.addr.map((a, i) => (S.src.in[i] === "scl" ? "" : a)); S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") { S.out = ""; S.src.out = "manual"; } }
     return;
   }
-  S.bd = { name: m.behavior.name, path: m.behavior.path, key: m.behavior.path + "/" + m.behavior.name };
+  S.bd = { name: m.behavior.name, path: m.behavior.path, key: m.behavior.id };
   if (S.origin === "plcopen file") S.origin = "scl file reference";
   const take = (cur, src, v) => {
     if (!cur.trim() || src === "scl") return { address: v.address, src: v.address ? "scl" : "manual", alt: "" };
@@ -642,7 +644,7 @@ $("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; 
 $("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
 $("dl").onclick = download; $("ex").onclick = example;
 $("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
-$("chk").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; applyScl(); checkSignals(); } };
+$("chk").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; applyScl(); draw(); checkSignals(); } };
 $("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); else if (e.target.dataset.alt) useScl(e.target.dataset.alt); };
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));
 $("mode").onchange = (e) => setMode(e.target.checked);

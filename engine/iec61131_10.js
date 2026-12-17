@@ -99,7 +99,7 @@ export function read61131_10(doc) {
         const next = o.kind === "continuation" ? connectors.get(key(o.name)) : localOf.get(key(o.name));
         if (!next) {
           if (o.kind === "continuation") throw new PlanError(`The continuation ${o.name} has no connector. Check the logic.`);
-          unsupported.add(/^(true|false|[-+]?\d|\w+#)/i.test(o.name) ? `a constant (${o.name})` : `a value that is not an input (${o.name})`);
+          unsupported.add(/^(true|false)$|^[-+]?\d|^\w+#/i.test(o.name) ? `a constant (${o.name})` : `a value that is not an input (${o.name})`);
           return { id, o: { kind: "input", name: o.name }, neg: n };
         }
         if (trail.has(mark)) throw new PlanError(`The logic feeds back into itself through ${o.name}. The tool can only test logic without feedback.`);
@@ -118,15 +118,19 @@ export function read61131_10(doc) {
       const parts = o.ins.map(([src, neg]) => { const p = walk(src); return { ...p, neg: p.neg !== neg }; });
       depth.delete(r.id);
       const word = (p) => (p.neg ? `not (${p.text})` : p.text);
+      // the path to this block may negate it (a negated connector, for example): that belongs to the wire, not to the block
+      const own = !!o.neg, pathNeg = r.neg !== own;
       if (o.type === "NOT") {
         if (parts.length !== 1) throw new PlanError("A NOT block in the logic needs exactly one input.");
-        return { ...parts[0], neg: parts[0].neg !== !r.neg };
+        return { ...parts[0], neg: parts[0].neg !== !own !== pathNeg };
       }
       // a negated block output is drawn as NAND, NOR or XNOR, and its text carries the negation
-      graph.blocks[r.id] = r.neg ? NEGATED_TYPE[o.type] || o.type : o.type;
+      graph.blocks[r.id] = own ? NEGATED_TYPE[o.type] || o.type : o.type;
       graph.block_inputs[r.id] = parts.map((p) => [p.id, p.neg]);
-      const op = { AND: " and ", OR: " or ", XOR: " ^ " }[o.type] || ", ", inner = "(" + parts.map(word).join(op) + ")";
-      return { text: r.neg ? `not ${inner}` : inner, id: r.id, neg: false };
+      // "not" binds looser than "^": a negated operand of XOR is put in brackets
+      const op = { AND: " and ", OR: " or ", XOR: " ^ " }[o.type] || ", ";
+      const inner = "(" + parts.map((p) => { const w = word(p); return o.type === "XOR" && w.startsWith("not") ? `(${w})` : w; }).join(op) + ")";
+      return { text: own ? `not ${inner}` : inner, id: r.id, neg: pathNeg };
     };
     const top = walk(sink.src), outNeg = top.neg !== sink.neg;
     let formula = outNeg ? `not (${top.text})` : top.text;

@@ -9,21 +9,22 @@ import { is61131_10, read61131_10 } from "./iec61131_10.js";
 
 export const SUPPORTED_BLOCKS = Object.freeze(["AND", "OR", "XOR"]);
 
-function buildExpression(id, inVars, blocks, blockInputs, outNeg = new Map()) {
-  if (inVars.has(id)) return inVars.get(id);
+function buildExpression(id, inVars, blocks, blockInputs, outNeg = new Map(), inNeg = new Map()) {
+  if (inVars.has(id)) return inNeg.get(id) ? `not (${inVars.get(id)})` : inVars.get(id);
   if (blocks.has(id)) {
-    const inner = buildBlock(id, inVars, blocks, blockInputs, outNeg);
+    const inner = buildBlock(id, inVars, blocks, blockInputs, outNeg, inNeg);
     return outNeg.get(id) ? `not ${inner}` : inner;
   }
   return `UNKNOWN(${id})`;
 }
-function buildBlock(id, inVars, blocks, blockInputs, outNeg) {
+function buildBlock(id, inVars, blocks, blockInputs, outNeg, inNeg) {
   {
     const type = blocks.get(id).toUpperCase();
-    const parts = (blockInputs.get(id) || []).map(([ref, neg]) => { const sub = buildExpression(ref, inVars, blocks, blockInputs, outNeg); return neg ? `not (${sub})` : sub; });
+    const parts = (blockInputs.get(id) || []).map(([ref, neg]) => { const sub = buildExpression(ref, inVars, blocks, blockInputs, outNeg, inNeg); return neg ? `not (${sub})` : sub; });
     if (type === "AND") return "(" + parts.join(" and ") + ")";
     if (type === "OR") return "(" + parts.join(" or ") + ")";
-    if (type === "XOR") return "(" + parts.join(" ^ ") + ")";
+    // "not" binds looser than "^": a negated operand of XOR is put in brackets
+    if (type === "XOR") return "(" + parts.map((p) => (p.startsWith("not") ? `(${p})` : p)).join(" ^ ") + ")";
     return `${type}(` + parts.join(", ") + ")";
   }
 }
@@ -32,7 +33,10 @@ const connection = (e) => firstKid(firstKid(e, "connectionPointIn"), "connection
 const firstText = (e) => { const c = e && e.firstChild; return c && (c.nodeType === 3 || c.nodeType === 4) ? c.data : ""; };
 const need = (e, name) => { if (!has(e, name)) throw new Error("missing " + name); return attr(e, name); };
 function parsePou(pou) {
-  const inVars = new Map(), outVars = new Map(), blocks = new Map(), blockInputs = new Map(), outConnections = new Map(), outNeg = new Map(), sinkNeg = new Map();
+  const inVars = new Map(), outVars = new Map(), blocks = new Map(), blockInputs = new Map(), outConnections = new Map(), outNeg = new Map(), sinkNeg = new Map(), inNeg = new Map(), special = new Set();
+  // edge detection or a stored value changes what the logic does in time: the tool cannot test that
+  const timed = (e) => (attr(e, "edge") && attr(e, "edge") !== "none") || (attr(e, "storage") && attr(e, "storage") !== "none");
+  for (const e of all(pou, "variable").concat(all(pou, "inVariable"), all(pou, "outVariable"))) if (timed(e)) special.add("edge detection or a stored value on a connection");
   for (const block of all(pou, "block")) {
     const id = need(block, "localId"); blocks.set(id, need(block, "typeName"));
     const inputs = [];
@@ -44,14 +48,14 @@ function parsePou(pou) {
     // a negated output of the block (a NAND drawn as AND with a ring on its output)
     if (all(block, "variable").some((x) => x.parentNode.localName === "outputVariables" && attr(x, "negated") === "true")) outNeg.set(id, true);
   }
-  for (const v of all(pou, "inVariable")) inVars.set(need(v, "localId"), firstText(firstKid(v, "expression")));
+  for (const v of all(pou, "inVariable")) { inVars.set(need(v, "localId"), firstText(firstKid(v, "expression"))); if (attr(v, "negated") === "true") inNeg.set(attr(v, "localId"), true); }
   for (const v of all(pou, "outVariable")) {
     const id = need(v, "localId"); outVars.set(id, firstText(firstKid(v, "expression")));
     if (attr(v, "negated") === "true") sinkNeg.set(id, true);
     const conn = connection(v);
     if (conn) outConnections.set(id, need(conn, "refLocalId"));
   }
-  return { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg };
+  return { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg, inNeg, special };
 }
 // The IEC 61850 address typed in the documentation field of a variable.
 function address61850(variable) {
@@ -63,10 +67,12 @@ const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // The blocks and connections for the drawing. A negated block output is drawn as NAND, NOR or XNOR, and a
 // negated output variable as a NOT gate in front of the output.
-function drawing(inVars, blocks, blockInputs, outNeg, src, sinkNegated) {
+function drawing(inVars, blocks, blockInputs, outNeg, src, sinkNegated, inNeg = new Map()) {
   const negatedType = { AND: "NAND", OR: "NOR", XOR: "XNOR" };
   const kinds = Object.fromEntries(Array.from(blocks, ([id, t]) => [id, outNeg.get(id) ? negatedType[t.toUpperCase()] || t : t]));
-  const g = { in_ids: Object.fromEntries(inVars), blocks: kinds, block_inputs: Object.fromEntries(blockInputs), out_src: src };
+  // a negated input variable is a negated wire from it
+  const wires = Object.fromEntries(Array.from(blockInputs, ([id, list]) => [id, list.map(([ref, neg]) => [ref, neg !== !!inNeg.get(ref)])]));
+  const g = { in_ids: Object.fromEntries(inVars), blocks: kinds, block_inputs: wires, out_src: src };
   if (sinkNegated) { g.blocks["not:" + src] = "NOT"; g.block_inputs["not:" + src] = [[src, false]]; g.out_src = "not:" + src; }
   return g;
 }
@@ -92,7 +98,7 @@ export function readPlc(doc) {
   if (is61131_10(doc)) return read61131_10(doc);       // the other logic format: same result
   const pou = all(doc, "pou").find((p) => all(p, "outVariable").length);
   if (!pou) throw new PlanError("No program with an output was found in this file.");
-  const { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg } = parsePou(pou);
+  const { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg, inNeg, special } = parsePou(pou);
   if (!outConnections.size) throw new PlanError("The output of the logic is not connected.");
   const inside = (group) => all(pou, "variable").filter((v) => { const g = under(v, group); return g && under(g, "interface"); });
   const inElems = inside("inputVars"), outElems = inside("outputVars");
@@ -102,8 +108,8 @@ export function readPlc(doc) {
   const addr = new Map(inElems.map((e) => [attr(e, "name"), address61850(e)]));
   const [outId, src] = Array.from(outConnections)[0], outName = outVars.get(outId);
   const outElem = outElems.find((e) => need(e, "name") === outName);
-  const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())))).sort();
-  let formula = buildExpression(src, inVars, blocks, blockInputs, outNeg);
+  const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())).concat(Array.from(special)))).sort();
+  let formula = buildExpression(src, inVars, blocks, blockInputs, outNeg, inNeg);
   if (sinkNeg.get(outId)) formula = `not (${formula})`;
   // the logic expects the names Input1..InputN
   names.forEach((n, i) => { formula = formula.replace(new RegExp(`\\b${escapeRe(n)}\\b`, "g"), `\0${i}\0`); });
@@ -113,6 +119,6 @@ export function readPlc(doc) {
     inputs: names.map((n, i) => ({ name: n, ...makeSignal({ role: "control", variable: `Input${i + 1}`, address: addr.get(n) || "", source: "codesys" }) })),
     output: { name: outName, ...makeSignal({ role: "assess", variable: OUTPUT_NAME, address: outElem ? address61850(outElem) : "", source: "codesys" }) },
     formula, unsupported,
-    graph: drawing(inVars, blocks, blockInputs, outNeg, src, sinkNeg.get(outId)),
+    graph: drawing(inVars, blocks, blockInputs, outNeg, src, sinkNeg.get(outId) !== !!inNeg.get(src), inNeg),
   };
 }
