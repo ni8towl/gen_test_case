@@ -19,6 +19,7 @@ const STRUCTURE = new Set(["Substation", "VoltageLevel", "Bay", "ConductingEquip
  * @property {string} dataName   the data as the SCL file names it inside the function, for example XSWI1.Pos.stVal
  * @property {string} address    the IEC 61850 address, Device/LogicalNode.DataObject.DataAttribute, or "" when not known yet
  * @property {string} problem    why there is no address, or ""
+ * @property {boolean} [specified] true when the logical node is specified for the function but not placed in an IED yet
  * @typedef {Object} Behavior
  * @property {string} name
  * @property {string} path       where it sits in the SCL file, for example S1/V1/B1/Interlocking
@@ -48,7 +49,7 @@ export function readBehaviors(doc) {
     if (!ln) return { varName, dataName, address: "", problem: `The logical node of ${varName} is not in the SCD file.` };
     const node = `${attr(ln, "prefix")}${attr(ln, "lnClass")}${attr(ln, "lnInst")}`, ied = attr(ln, "iedName");
     if (!ied || ied === "None" || !attr(ln, "ldInst")) {
-      return { varName, dataName, address: "", problem: `Logical node ${node} is specified for the function, but not implemented in an IED yet.` };
+      return { varName, dataName, address: "", specified: true, problem: `Logical node ${node} is specified for the function, but not implemented in an IED yet.` };
     }
     if (!doName) return { varName, dataName, address: "", problem: `${varName} names no data object.` };
     return { varName, dataName, address: `${ied}${attr(ln, "ldInst")}/${node}.${doName}${daName ? "." + daName : ""}`, problem: "" };

@@ -524,8 +524,8 @@ function applyScl0() {
     if (!cur.trim() || src === "scl") return { address: v.address, src: v.address ? "scl" : "manual", alt: "" };
     return { address: cur, src, alt: v.address && v.address !== cur.trim() ? v.address : "" };
   };
-  m.inputs.forEach((v, i) => { const t = take(S.addr[i] || "", S.src.in[i], v); S.addr[i] = t.address; S.src.in[i] = t.src; S.alt.in[i] = t.alt; S.note.in[i] = v.problem; S.spec.in[i] = !v.address && v.dataName ? v.dataName : ""; });
-  const t = take(S.out, S.src.out, m.output); S.out = t.address; S.src.out = t.src; S.alt.out = t.alt; S.note.out = m.output.problem; S.spec.out = !m.output.address && m.output.dataName ? m.output.dataName : "";
+  m.inputs.forEach((v, i) => { const t = take(S.addr[i] || "", S.src.in[i], v); S.addr[i] = t.address; S.src.in[i] = t.src; S.alt.in[i] = t.alt; S.note.in[i] = v.problem; S.spec.in[i] = v.specified && v.dataName ? v.dataName : ""; });
+  const t = take(S.out, S.src.out, m.output); S.out = t.address; S.src.out = t.src; S.alt.out = t.alt; S.note.out = m.output.problem; S.spec.out = m.output.specified && m.output.dataName ? m.output.dataName : "";
   S.plan = null;
 }
 function useScl(sig) {

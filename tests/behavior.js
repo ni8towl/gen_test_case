@@ -144,6 +144,12 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const plan = E.makeTestPlan({ name: "t", formula: logic.formula, signals, testType: "switchgear", method: "every combination", origin: "scl file reference", reference: m.behavior.path + "/" + m.behavior.name }, scd);
   check("plan: made from the SCL addresses", plan.device === "DEMO1" && plan.logic.origin === "scl file reference" && plan.signals.control.every((s) => s.source === "scl") && E.exportStationScout(plan).problems.length === 0);
 
+  // only a node that is specified but not placed in an IED is marked "specified"
+  {
+    const bs = E.readBehaviors(parse(fixture("synthetic_behavior.scd"))), pend = bs.find((b) => b.name === "PendingInterlock"), impl = bs.find((b) => b.name === "BayInterlock");
+    check("specified: set only for a node not in an IED yet", pend.inputs.concat(pend.outputs).some((v) => v.specified && /not implemented in an IED yet/.test(v.problem))
+      && pend.inputs.concat(pend.outputs).every((v) => !!v.specified === /not implemented in an IED yet/.test(v.problem)) && impl.inputs.concat(impl.outputs).every((v) => !v.specified));
+  }
   // ------------------------------------------------------------------ the drawing says the same as the formula
   // Every logic read in this file is drawn from its graph; the graph, worked out for every combination of the
   // inputs, must give the same answers as the formula.
