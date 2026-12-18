@@ -6,7 +6,7 @@
 const fs = require("fs"), path = require("path");
 globalThis.DOMParser = require("@xmldom/xmldom").DOMParser;
 const V = globalThis.Verify = require("../web/verify/core.js");
-require("../web/verify/sources/testset_stationscout.js"); require("../web/verify/sources/hmi_zenon.js");
+require("../web/verify/sources/testset_stationscout.js"); require("../web/verify/sources/hmi_zenon.js"); require("../web/verify/sources/hmi_ds_agile_aview.js");
 const ROOT = path.dirname(__dirname), bytes = (...p) => new Uint8Array(fs.readFileSync(path.join(ROOT, ...p)));
 const scout = V.SOURCES.testset[0], zenon = V.SOURCES.hmi[0];
 let ok = true;
@@ -29,6 +29,32 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
   report("16 found, 4 text differs, 4 missing", same(r.count, { steps: 20, found: 16, differs: 4, wrong: 0, missing: 4, failed: 0, unexpected: 0, outside: 5 }) && verdicts(r) === "fdmff fdmff fdmff fdmff");
   report("events outside the test window ignored", r.events.inWindow === 16 && r.signals[0].outside === 5);
   report("findings in words", same(r.findings.map((f) => f.title), ['Value "Intermediate" never appeared in the HMI.', 'HMI text "Open " has a space at the end.', "HMI event times are about 59.5 s later than the test set times.", "No unexpected HMI events for the tested signals during the test."]));
+
+  // ---- StationScout set to local time: the test report writes "+01:00" in place of "Z"; the steps are the same
+  {
+    const rows = await V.xlsxRows(bytes("examples", "signal_verification", "zenon", "test_record_stationscout.xlsx"));
+    const toLocal = (c) => String(c).replace(/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})\.(\d{3})Z/g, (m, y, mo, d, h, mi, sec, ms) => {
+      const t = new Date(Date.UTC(+y, +mo - 1, +d, +h, +mi, +sec, +ms) + 3600e3);
+      return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(t.getUTCDate()).padStart(2, "0")} ${String(t.getUTCHours()).padStart(2, "0")}:${String(t.getUTCMinutes()).padStart(2, "0")}:${String(t.getUTCSeconds()).padStart(2, "0")}.${String(t.getUTCMilliseconds()).padStart(3, "0")}+01:00`; });
+    const local = V.readTestRows(rows.map((r) => r.map(toLocal)));
+    report("test record in local time: same steps", local.steps.length === 20 && local.warnings.length === 0 && local.steps.every((st, i) => st.time === record.steps[i].time && st.ref === record.steps[i].ref), local.steps.length + " steps");
+    const west = V.readTestRows(rows.map((r) => r.map((c) => String(c).replace(/(\.\d{3})Z/g, "$1-0530"))));
+    report("test record: a negative offset is added", west.steps.length === 20 && west.steps[0].time === record.steps[0].time + 330 * 60000);
+  }
+  // ---- values: ON and OFF for True and False, and one number inside a text
+  {
+    report("value words: ON stands for True, OFF for False", V.textDifference("ON", "True") === 'stands for "True"' && V.textDifference("OFF", "False") === 'stands for "False"');
+    const inner = ["NORM [400.00 kV]", "LIML [0.00 Hz]", "NORM [1,5 A]", "Bay 2 Line 1", "220 kV / 110 kV", "Q01_QB1 open", "TRIP", "Bay 2", "Feeder [Q01]", "[230 V]"].map(V.innerNumber);
+    report("value words: a number in brackets is read, never a name", JSON.stringify(inner) === JSON.stringify([400, 0, 1.5, null, null, null, null, null, null, 230]), JSON.stringify(inner));
+  }
+
+  // ---- the old Excel format (.xls): read the same as the library's reference
+  {
+    const rows = V.xlsRows(bytes("examples", "signal_verification", "ds_agile_aview", "hmi_event_list_ds_agile_aview.xls"));
+    report(".xls: cells read", rows.length === 61 && rows[6][1] === "Date & Time" && rows[7][11] === "NORM [0.00 kV]" && rows[60][11] === "Open" && rows[5][9] === "2026/12/18 18:34:29");
+    let refused = false; try { V.xlsRows(new Uint8Array(600)); } catch (e) { refused = /not an .xls file/.test(e.message); }
+    report(".xls: another file is refused", refused);
+  }
 
   // ---- the library of HMI examples: every folder must give its expected report, and every HMI in the drop-down must have a folder
   const library = path.join(ROOT, "examples", "signal_verification"), folders = fs.readdirSync(library).filter((d) => fs.existsSync(path.join(library, d, "expected.json")));

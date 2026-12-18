@@ -1,0 +1,19 @@
+"use strict";
+// HMI source: DS Agile aView. The file is the export of the Historian Events view: an old Excel file (.xls) with a
+// few title lines, a heading line and one line for each event, newest first. Saved again as .csv or .txt in Excel,
+// it is read as a text table. Nothing about the columns is fixed here: the comparison finds them from the content.
+// aView writes measured values with a state word and a unit ("NORM [400.00 kV]") and binary states as ON and OFF;
+// the comparison reads both as the values the test set sent.
+Verify.register({
+  side: "hmi", id: "ds_agile_aview", name: "DS Agile aView (Historian Events, .xls)", accept: ".xls,.csv,.txt",
+  hint: "Export the Historian Events of the test time as an Excel file. No filter is needed. The tool searches the whole list for each tested signal.",
+  readFile(bytes, forced = {}) {
+    if (bytes.length >= 8 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) {
+      const rows = Verify.xlsRows(bytes), width = Math.max(0, ...rows.map((r) => r.length));
+      for (const r of rows) while (r.length < width) r.push("");
+      return { rows: rows.filter((r) => r.some((c) => String(c).trim() !== "")), separator: "none", width, encoding: "Excel 97-2003 workbook" };
+    }
+    const { text, encoding } = Verify.decode(bytes, forced.encoding);
+    return { ...Verify.delimited(text, forced.separator), encoding };
+  },
+});

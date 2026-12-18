@@ -57,11 +57,16 @@ const Verify = (() => {
   // ------------------------------------------------------------ date and time
   const YMD = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[T ,]+(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,7}))?)?\s*(AM|PM)?\s*(Z|[+-]\d{2}:?\d{2})?$/i;
   const XYZ = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})[T ,]+(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,7}))?)?\s*(AM|PM)?$/i;
+  // The minutes a time zone mark is ahead of UTC: "Z" 0, "+01:00" 60, "-0530" -330, no mark 0.
+  function zoneMinutes(mark) {
+    const z = /^([+-])(\d{2}):?(\d{2})$/.exec(mark || "");
+    return z ? (z[1] === "-" ? -1 : 1) * (+z[2] * 60 + +z[3]) : 0;
+  }
   // Reads a date and time cell. The result keeps the two leading numbers apart when the order (day or month first) is open.
   function stamp(cell) {
     const s = String(cell).trim().replace(/\b([ap])\.m\./i, "$1m");
     let m = YMD.exec(s);
-    if (m) return { fixed: true, y: +m[1], a: +m[2], b: +m[3], h: +m[4], mi: +m[5], s: +(m[6] || 0), frac: m[7] || "", ap: (m[8] || "").toUpperCase(), zone: !!m[9] };
+    if (m) return { fixed: true, y: +m[1], a: +m[2], b: +m[3], h: +m[4], mi: +m[5], s: +(m[6] || 0), frac: m[7] || "", ap: (m[8] || "").toUpperCase(), zone: !!m[9], offset: zoneMinutes(m[9]) };
     m = XYZ.exec(s);
     if (m) return { fixed: false, y: m[3].length === 2 ? 2000 + +m[3] : +m[3], a: +m[1], b: +m[2], h: +m[4], mi: +m[5], s: +(m[6] || 0), frac: m[7] || "", ap: (m[8] || "").toUpperCase(), zone: false };
     return null;
@@ -91,17 +96,28 @@ const Verify = (() => {
     else t = t.replace(",", ".");
     const n = Number(t); return isNaN(n) ? null : n;
   }
+  // The number in a text such as "NORM [400.00 kV]" or "LIML [0.00 Hz]": an HMI that writes a state word, then the
+  // measured value and its unit in brackets. Only that form counts, so a name such as "Bay 2" is never read as a number.
+  const BRACKETED = /^[A-Za-z_]*(?:\s+[A-Za-z_]+)*\s*[[(]\s*([-+]?(?:\d[\d.,]*|[.,]\d+)(?:e[-+]?\d+)?)\s*[A-Za-z\u00b5\u03a9\u00b0%/]{0,6}\s*[\])]$/i;
+  function innerNumber(s) { const m = BRACKETED.exec(String(s).trim()); return m ? number(m[1]) : null; }
+  // Words an HMI may write for a binary state the test set writes as True or False.
+  const BOOLEAN = { true: ["on", "true"], false: ["off", "false"] };
+  const sameState = (hmi, sent) => !!BOOLEAN[sent] && BOOLEAN[sent].includes(hmi);
   const numbersEqual = (a, b, rel) => Math.abs(a - b) <= rel * Math.max(Math.abs(a), Math.abs(b)) + 1e-12;
   const alnum = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
   // Says in words how two texts differ when they are the same apart from spaces and capital letters.
   function textDifference(hmi, sent) {
+    if (sameState(norm(hmi), norm(sent))) return `stands for "${sent.trim()}"`;
     if (hmi.trim() === sent.trim()) return hmi !== hmi.trimEnd() && hmi === hmi.trimStart() ? "has a space at the end" : hmi !== hmi.trimStart() && hmi === hmi.trimEnd() ? "has a space at the start" : "has spaces at the start and the end";
     if (hmi.trim().toLowerCase() === sent.trim().toLowerCase()) return "differs in capital letters";
     return "differs in its spaces";
   }
 
   // ------------------------------------------------------------ the test record
-  const WHOLE_STAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?\s*Z?$/, INNER_STAMP = /\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?\s*Z?/;
+  // A time of the test record: UTC ("Z"), local time with its offset ("+01:00", set in StationScout under User
+  // settings, Time), or no mark. Every time is turned into UTC with its own mark, so both settings give the same steps.
+  const WHOLE_STAMP = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?\s*(?:Z|[+-]\d{2}:?\d{2})?$/, INNER_STAMP = /\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?\s*(?:Z|[+-]\d{2}:?\d{2})?/;
+  const utc = (st) => millis(st, "ymd") - st.offset * 60000;
   const REFERENCE = /^[A-Za-z0-9_]+\/[A-Za-z0-9_.$]+$/;
   // Reads the rows of a test report into test steps. It goes by content, not by fixed row numbers or heading words:
   // a step is a row with a time stamp and a value, and the line under it is the IEC 61850 reference of the signal.
@@ -115,7 +131,7 @@ const Verify = (() => {
       const at = row.findIndex((c) => WHOLE_STAMP.test(c));
       if (at >= 1 && row.length >= at + 2) {
         const st = stamp(row[at]); if (!st.zone) noZone = true;
-        pending = { ied: "", iedText: "", testCase, label: row[at - 1], ref: "", time: millis(st, "ymd"), value: row[at + 1], expected: row[at + 2] || "",
+        pending = { ied: "", iedText: "", testCase, label: row[at - 1], ref: "", time: utc(st), value: row[at + 1], expected: row[at + 2] || "",
           result: assessed ? assessed.result : "", assessed: assessed ? assessed.time : NaN, n: steps.length + 1 };
         steps.push(pending); continue;
       }
@@ -133,7 +149,7 @@ const Verify = (() => {
       const inner = INNER_STAMP.exec(line);
       if (inner) {                               // the line above a step: value, time of the assessment, result
         const parts = line.split(/\s[–—-]\s/), last = parts[parts.length - 1];
-        assessed = { time: millis(stamp(inner[0]), "ymd"), result: INNER_STAMP.test(last) ? "" : last };
+        assessed = { time: utc(stamp(inner[0])), result: INNER_STAMP.test(last) ? "" : last };
         continue;
       }
       const tc = /^Test case\s+(.+)$/i.exec(line);
@@ -212,7 +228,7 @@ const Verify = (() => {
   }
   const TIME_ONLY = 0.4;                         // weight of an HMI event at the right time with another text
   function sameValue(step, ev, rel) {
-    if (ev.norm !== "" && ev.norm === step.norm) return true;
+    if (ev.norm !== "" && (ev.norm === step.norm || sameState(ev.norm, step.norm))) return true;
     return step.num !== null && ((ev.num !== null && numbersEqual(ev.num, step.num, rel)) || (ev.textNum !== null && numbersEqual(ev.textNum, step.num, rel)));
   }
   function firstAtOrAfter(evs, t) { let lo = 0, hi = evs.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (evs[mid].t < t) lo = mid + 1; else hi = mid; } return lo; }
@@ -322,7 +338,7 @@ const Verify = (() => {
         const t = millis(st, order); if (isNaN(t)) return;
         const text = col("text") >= 0 ? row[col("text")] : "", value = col("value") >= 0 ? row[col("value")] : "";
         const variable = varCol >= 0 ? row[varCol].trim() : "";
-        const ev = { t, row: r, text, norm: norm(text), textNum: number(text), value, num: number(value), variable, ident: refCol >= 0 && refCol !== varCol ? row[refCol] : variable };
+        const ev = { t, row: r, text, norm: norm(text), textNum: number(text) !== null ? number(text) : innerNumber(text), value, num: number(value), variable, ident: refCol >= 0 && refCol !== varCol ? row[refCol] : variable };
         const f = col("field") >= 0 ? stamp(row[col("field")]) : null; ev.field = f ? millis(f, facts[col("field")].orders.includes(order) ? order : facts[col("field")].orders[0]) : NaN;
         if (varCol >= 0 && ev.variable === "") return;
         all.push(ev);
@@ -390,7 +406,7 @@ const Verify = (() => {
         if (l) {
           row.delta = l.ev.t - st.time - off; taken.add(l.ev.row);
           if (!l.byValue) { row.verdict = "wrong"; row.note = `The HMI shows "${l.ev.text.trim() || l.ev.value}" at this time.`; }
-          else if (l.ev.norm === st.norm && l.ev.text !== st.value) { row.verdict = "differs"; row.note = `The HMI text ${textDifference(l.ev.text, st.value)}.`; diffs.push(l.ev.t - st.time); }
+          else if ((l.ev.norm === st.norm || sameState(l.ev.norm, st.norm)) && l.ev.text !== st.value) { row.verdict = "differs"; row.note = `The HMI text ${textDifference(l.ev.text, st.value)}.`; diffs.push(l.ev.t - st.time); }
           else { row.verdict = "found"; diffs.push(l.ev.t - st.time); }
         }
         count[row.verdict]++; if (row.verdict === "differs") count.found++; if (st.failed) count.failed++;
@@ -429,8 +445,15 @@ const Verify = (() => {
       else loose = loose.concat(miss);
     }
     if (loose.length) f.push({ kind: "bad", title: `${plural(loose.length, "test step")} did not appear in the HMI.`, detail: listed(loose.map((x) => x.sig.short)) + ". See the tables below for the steps." });
-    const wrong = paired.filter((x) => x.verdict === "wrong");
-    if (wrong.length) f.push({ kind: "bad", title: `${plural(wrong.length, "test step")} appeared in the HMI with another text.`, detail: listed(wrong.map((x) => x.sig.short)) + ". An event came at the right time, and its text is not the value that was sent." });
+    // the same other text for the same value, again and again, is most likely the HMI's own name for that state
+    const wrong = paired.filter((x) => x.verdict === "wrong"), byPair = new Map();
+    for (const x of wrong) { const k = x.step.value + "\u0000" + (x.ev.text.trim() || x.ev.value); if (!byPair.has(k)) byPair.set(k, []); byPair.get(k).push(x); }
+    let other = [];
+    for (const list of byPair.values()) {
+      if (list.length > 1) f.push({ kind: "bad", title: `Value "${list[0].step.value}" appeared in the HMI as "${list[0].ev.text.trim() || list[0].ev.value}".`, detail: listed(list.map((x) => x.sig.short)) + `. ${plural(list.length, "test step")}: an event came at the right time with this text each time. If this is the HMI's own name for the state, it is expected; otherwise the HMI shows the wrong state.` });
+      else other = other.concat(list);
+    }
+    if (other.length) f.push({ kind: "bad", title: `${plural(other.length, "test step")} appeared in the HMI with another text.`, detail: listed(other.map((x) => x.sig.short)) + ". An event came at the right time, and its text is not the value that was sent." });
     const byText = new Map(); for (const x of paired.filter((y) => y.verdict === "differs")) { const k = x.ev.text + "\u0000" + x.step.value; if (!byText.has(k)) byText.set(k, []); byText.get(k).push(x); }
     for (const list of byText.values()) f.push({ kind: "warn", title: `HMI text "${list[0].ev.text}" ${textDifference(list[0].ev.text, list[0].step.value)}.`, raw: list[0].ev.text, detail: listed(list.map((x) => x.sig.short)) + `. The test set sent "${list[0].step.value}". The value arrived, and the text in the HMI is not identical.` });
     const failed = rows.filter((x) => x.step.failed);
@@ -523,6 +546,82 @@ const Verify = (() => {
     }
     return rows;
   }
+  // Reads the first sheet of an old Excel file (.xls, the format some HMIs export) as rows of text cells.
+  // The file is a compound file holding a "Workbook" stream of BIFF8 records; only the records that hold cell
+  // values are read: shared strings, text, numbers. A number is written as it is stored, with no number format.
+  function xlsRows(bytes) {
+    const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), u16 = (o) => dv.getUint16(o, true), u32 = (o) => dv.getUint32(o, true);
+    if (bytes.length < 512 || u32(0) !== 0xE011CFD0 || u32(4) !== 0xE11AB1A1) throw new Error("not an .xls file");
+    const sec = 1 << u16(0x1E), mini = 1 << u16(0x20), cutoff = u32(0x38), END = 0xFFFFFFFE;
+    const at = (n) => 512 + n * sec;
+    // the sector table: from the 109 entries in the header, then from the chained extra sectors
+    const fatSecs = [];
+    for (let i = 0; i < 109; i++) { const v = u32(0x4C + i * 4); if (v < END) fatSecs.push(v); }
+    for (let d = u32(0x44), n = u32(0x48); n > 0 && d < END; n--) { for (let i = 0; i < sec / 4 - 1; i++) { const v = u32(at(d) + i * 4); if (v < END) fatSecs.push(v); } d = u32(at(d) + sec - 4); }
+    const fat = []; for (const f of fatSecs) for (let i = 0; i < sec / 4; i++) fat.push(u32(at(f) + i * 4));
+    const chain = (start, table, size, base) => { const out = []; for (let s = start, guard = 0; s < END && guard < table.length + 1; s = table[s], guard++) out.push(base(s)); return out; };
+    const read = (start, len) => { const out = new Uint8Array(len); let o = 0; for (const p of chain(start, fat, sec, at)) { const n = Math.min(sec, len - o); if (n <= 0) break; out.set(bytes.subarray(p, p + n), o); o += n; } return out; };
+    // the directory: find the workbook stream
+    const dirBytes = read(u32(0x30), chain(u32(0x30), fat, sec, at).length * sec), dd = new DataView(dirBytes.buffer);
+    const entries = [];
+    for (let o = 0; o + 128 <= dirBytes.length; o += 128) {
+      const nl = dd.getUint16(o + 64, true); if (!nl) continue;
+      entries.push({ name: new TextDecoder("utf-16le").decode(dirBytes.subarray(o, o + nl - 2)), type: dirBytes[o + 66], start: dd.getUint32(o + 116, true), size: dd.getUint32(o + 120, true) });
+    }
+    const wb = entries.find((e) => e.type === 2 && /^(workbook|book)$/i.test(e.name)), root = entries.find((e) => e.type === 5);
+    if (!wb) throw new Error("no workbook in the .xls file");
+    let data;
+    if (wb.size >= cutoff) data = read(wb.start, wb.size);
+    else {
+      const ministream = read(root.start, root.size), mfat = [];
+      const mf = read(u32(0x3C), u32(0x40) * sec), md = new DataView(mf.buffer); for (let i = 0; i < mf.length / 4; i++) mfat.push(md.getUint32(i * 4, true));
+      data = new Uint8Array(wb.size); let o = 0;
+      for (let s = wb.start; s < END && o < wb.size; s = mfat[s]) { const n = Math.min(mini, wb.size - o); data.set(ministream.subarray(s * mini, s * mini + n), o); o += n; }
+    }
+    // the records: shared strings in the workbook part, then the cells of the first sheet
+    const rd = new DataView(data.buffer, data.byteOffset, data.byteLength), recs = [];
+    for (let o = 0; o + 4 <= data.length;) { const type = rd.getUint16(o, true), len = rd.getUint16(o + 2, true); recs.push({ type, o: o + 4, len }); o += 4 + len; }
+    const cp1252 = new TextDecoder("windows-1252"), u16le = new TextDecoder("utf-16le");
+    // a BIFF8 text: char count, flags, optional run and extension counts, then the characters, which may go on in CONTINUE records
+    function strings(parts, count) {
+      const out = []; let pi = 0, o = parts[0].o, endOf = parts[0].o + parts[0].len;
+      const next = () => { pi++; if (pi >= parts.length) throw new Error("the shared strings of the .xls file end too early"); o = parts[pi].o; endOf = o + parts[pi].len; };
+      const need = () => { if (o >= endOf) next(); };
+      for (let k = 0; k < count; k++) {
+        need(); const n = rd.getUint16(o, true); o += 2; need(); let flags = data[o++];
+        let runs = 0, ext = 0;
+        if (flags & 8) { runs = rd.getUint16(o, true); o += 2; }
+        if (flags & 4) { ext = rd.getInt32(o, true); o += 4; }
+        let text = "", left = n;
+        while (left > 0) {
+          if (o >= endOf) { next(); flags = data[o++]; }      // a string that goes on: the next part has its own flags byte
+          const wide = flags & 1, fit = Math.min(left, Math.floor((endOf - o) / (wide ? 2 : 1)));
+          text += (wide ? u16le : cp1252).decode(data.subarray(o, o + fit * (wide ? 2 : 1))); o += fit * (wide ? 2 : 1); left -= fit;
+        }
+        let skip = runs * 4 + ext; while (skip > 0) { if (o >= endOf) next(); const s = Math.min(skip, endOf - o); o += s; skip -= s; }
+        out.push(text);
+      }
+      return out;
+    }
+    const label = (o) => { const n = rd.getUint16(o, true), wide = data[o + 2] & 1; return (wide ? u16le : cp1252).decode(data.subarray(o + 3, o + 3 + n * (wide ? 2 : 1))); };
+    const rk = (v) => { let x; if (v & 2) x = v >> 2; else { const b = new DataView(new ArrayBuffer(8)); b.setUint32(4, v & 0xFFFFFFFC, true); x = b.getFloat64(0, true); } return v & 1 ? x / 100 : x; };
+    const num = (x) => String(Math.round(x * 1e9) / 1e9);
+    let sst = [], sheets = 0; const rows = [];
+    const put = (r, c, v) => { while (rows.length <= r) rows.push([]); const row = rows[r]; while (row.length < c) row.push(""); row[c] = v; };
+    for (let i = 0; i < recs.length; i++) {
+      const { type, o } = recs[i];
+      if (type === 0x0809) { sheets++; continue; }                  // BOF: 1 is the workbook part, 2 the first sheet
+      if (type === 0x000A && sheets >= 2) break;                    // EOF of the first sheet
+      if (type === 0x00FC) { const parts = [recs[i]]; for (let j = i + 1; j < recs.length && recs[j].type === 0x003C; j++) parts.push(recs[j]); sst = strings(parts.map((p, k) => (k ? p : { o: p.o + 8, len: p.len - 8 })), rd.getUint32(o + 4, true)); continue; }
+      if (sheets < 2) continue;
+      if (type === 0x00FD) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), sst[rd.getUint32(o + 6, true)] || "");
+      else if (type === 0x0204) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), label(o + 6));
+      else if (type === 0x0203) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), num(rd.getFloat64(o + 6, true)));
+      else if (type === 0x027E) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), num(rk(rd.getInt32(o + 6, true))));
+      else if (type === 0x00BD) { const r = rd.getUint16(o, true), first = rd.getUint16(o + 2, true), n = (recs[i].len - 6) / 6; for (let k = 0; k < n; k++) put(r, first + k, num(rk(rd.getInt32(o + 4 + k * 6 + 2, true)))); }
+    }
+    return rows;
+  }
   let crcTable = null;
   function crc32(bytes) {
     if (!crcTable) crcTable = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
@@ -582,7 +681,7 @@ const Verify = (() => {
   }
   const textRows = (text) => text.split(/\r\n|\n|\r/).map((l) => l.split("\t"));
 
-  return { SOURCES, register, ROLES, VERDICT, decode, delimited, stamp, millis, clock, day, norm, number, readTestRows, compare, findings, deltaText, seconds,
-    reportTable, summaryTable, csv, unzip, xlsxRows, xlsxFile, htmlRows, textRows, textDifference };
+  return { SOURCES, register, ROLES, VERDICT, decode, delimited, stamp, millis, clock, day, norm, number, innerNumber, readTestRows, compare, findings, deltaText, seconds,
+    reportTable, summaryTable, csv, unzip, xlsxRows, xlsRows, xlsxFile, htmlRows, textRows, textDifference };
 })();
 if (typeof module !== "undefined") module.exports = Verify;
