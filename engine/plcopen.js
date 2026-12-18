@@ -136,22 +136,31 @@ function readPou(pou) {
   if (!names.length) names = Array.from(new Set(inVars.values())).sort();
   if (names.length > MAX_INPUTS) throw new PlanError(`This logic has ${names.length} inputs. The tool handles up to ${MAX_INPUTS}.`);
   const addr = new Map(inElems.map((e) => [attr(e, "name"), address61850(e)]));
-  // only the outputs the interface declares count: an outVariable that writes a local value is not an output
-  const declared = new Set(outElems.map((e) => String(need(e, "name")).toUpperCase()));
-  const written = Array.from(outConnections).filter(([id]) => !declared.size || declared.has(String(outVars.get(id)).toUpperCase()));
-  if (!written.length) throw new PlanError("The output of the logic is not connected.");
-  const [outId, src] = written[0], outName = outVars.get(outId);
+  // A local value is not an output: a name the block declares as local or temporary, or one the diagram reads back.
+  // A block that declares its outputs (output or in-out variables) has only those; a block that declares none writes
+  // to global variables, and every value it writes that is not local counts. Names are compared trimmed, case ignored.
+  const up = (t) => String(t).trim().toUpperCase();
+  const locals = new Set(inside("localVars").concat(inside("tempVars")).map((e) => up(need(e, "name"))));
+  const readBack = new Set(Array.from(inVars.values()).map(up));
+  const declared = new Set(outElems.concat(inside("inOutVars")).map((e) => up(need(e, "name"))));
+  const isLocal = ([id]) => locals.has(up(outVars.get(id))) || readBack.has(up(outVars.get(id))) || (declared.size > 0 && !declared.has(up(outVars.get(id))));
+  const written = Array.from(outConnections).filter((w) => !isLocal(w));
+  if (!written.length) throw new PlanError("The logic writes no output: every value it writes is a local value.");
+  const [outId, src] = written[0], outName = String(outVars.get(outId)).trim();
+  // a local value written and read back is a chain of two parts: the tool reads one part at a time
+  const chained = Array.from(outConnections).filter(([id]) => readBack.has(up(outVars.get(id)))).map(([id]) => `a local value read back (${String(outVars.get(id)).trim()})`);
   // Several outputs written by the same result (as EnaOpn and EnaCls of one interlocking): each is assessed in
   // every step with the same expected value. Outputs written by different logic are not handled yet.
   // The outputs come in the order of the diagram, so Output1 is the first one drawn, not the first one declared.
-  // Two inVariables of one name are one input, so the result is compared by what it reads, not by its element.
-  const outNames = Array.from(new Set(written.map(([id]) => outVars.get(id))));
-  const srcKey = (s) => (inVars.has(s) ? `in:${String(inVars.get(s)).toUpperCase()}|${!!inNeg.get(s)}` : `id:${s}|${!!outNeg.get(s)}`);
-  const oneLogic = written.every(([id, s]) => srcKey(s) === srcKey(src) && !!sinkNeg.get(id) === !!sinkNeg.get(outId));
+  // The result is compared by what it reads and by its negation from end to end, as in the IEC 61131-10 reader:
+  // two inVariables of one name are one input, and a negated input equals a negated output of the same input.
+  const outNames = Array.from(new Set(written.map(([id]) => String(outVars.get(id)).trim())));
+  const srcKey = (s, id) => inVars.has(s) ? `in:${up(inVars.get(s))}|${!!inNeg.get(s) !== !!sinkNeg.get(id)}` : `id:${s}|${!!outNeg.get(s) !== !!sinkNeg.get(id)}`;
+  const oneLogic = written.every(([id, s]) => srcKey(s, id) === srcKey(src, outId));
   const extra = oneLogic ? [] : [`outputs with different logic (${outNames.join(", ")})`];
-  const outSignal = (name, i) => { const el = outElems.find((e) => need(e, "name") === name);
+  const outSignal = (name, i) => { const el = outElems.concat(inside("inOutVars")).find((e) => up(need(e, "name")) === up(name));
     return { name, ...makeSignal({ role: "assess", variable: outputVariable(i), address: el ? address61850(el) : "", source: "codesys" }) }; };
-  const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())).concat(Array.from(special), extra))).sort();
+  const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())).concat(Array.from(special), extra, chained))).sort();
   let formula = buildExpression(src, inVars, blocks, blockInputs, outNeg, inNeg);
   if (sinkNeg.get(outId)) formula = `not (${formula})`;
   // the logic expects the names Input1..InputN

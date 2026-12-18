@@ -70,6 +70,12 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const sameResult = two.replace('<Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>', '<Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject></Network>');
   const bl = E.readPlc(parse(sameResult));
   check("two outputs, one result (IEC 61131-10): both read, nothing unsupported", !bl.unsupported.length && bl.outputs.map((o) => o.name + ":" + o.variable).join() === "EnaCls:Output1,EnaOpn:Output2" && bl.output.name === "EnaCls" && bl.formula === E.readPlc(parse(base10)).formula);
+  // review: two sources of one input are one result
+  const twoSrc = two.replace('<Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>',
+    '<Connection refConnectionPointOutId="q9"/></ConnectionPointIn></FbdObject><FbdObject identifier="QB1_Pos" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="q9"/></FbdObject></Network>')
+    .replace('identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/>', 'identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="1"/>');
+  const ts = E.readPlc(parse(twoSrc));
+  check("review: two sources of one input feeding two outputs are one result", !ts.unsupported.length && ts.outputs.length === 2, ts.unsupported.join() + " " + ts.formula);
   // review: the second output reached through a connector and a continuation is the same result
   const viaWire = two.replace('<Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>',
     '<Connection refConnectionPointOutId="c1"/></ConnectionPointIn></FbdObject><FbdObject name="W" xsi:type="Connector"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject><FbdObject name="W" xsi:type="Continuation"><ConnectionPointOut connectionPointOutId="c1"/></FbdObject></Network>');
@@ -111,6 +117,12 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     const t = E.readPlc(parse(tmpOut(ref)));
     check(`review: PLCopen, an undeclared outVariable with ${label} is not an output`, t.outputs.length === 1 && t.outputs[0].name === "Output1" && !t.unsupported.length && t.formula === exPlain.formula, t.outputs.map((o) => o.name) + " " + t.unsupported);
   }
+  const spaced = E.readPlc(parse(ex.replace("<expression>Output1</expression>", "<expression>\n Output1\n</expression>")));
+  check("review: PLCopen, an output name with spaces around it is read", spaced.outputs.length === 1 && spaced.output.name === "Output1" && spaced.formula === exPlain.formula, spaced.output.name);
+  const inOut = E.readPlc(parse(ex.replace(/<outputVars>/, "<inOutVars>").replace(/<\/outputVars>/, '</inOutVars><outputVars><variable name="Dummy"><type><BOOL/></type></variable></outputVars>')));
+  check("review: PLCopen, an output declared as in-out counts", inOut.outputs.length === 1 && inOut.output.name === "Output1" && inOut.formula === exPlain.formula, inOut.outputs.map((o) => o.name).join());
+  const back = ex.replace("</outVariable>", '</outVariable><outVariable localId="777"><position x="0" y="0" /><connectionPointIn><connection refLocalId="10000000009" /></connectionPointIn><expression>Tmp</expression></outVariable><inVariable localId="778"><position x="0" y="0" /><connectionPointOut /><expression>Tmp</expression></inVariable>');
+  check("review: PLCopen, a local value read back is named", E.readPlc(parse(back)).unsupported.join().includes("a local value read back (Tmp)"), E.readPlc(parse(back)).unsupported.join());
 
   // ------------------------------------------------------------------ the BehaviorDescriptions of the SCL file
   const bds = E.readBehaviors(scd);
