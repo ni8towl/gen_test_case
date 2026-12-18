@@ -407,7 +407,10 @@ const Verify = (() => {
     }
     if (col("ident") >= 0) evidence.push(`Identification: ${columnName(col("ident"))} holds IEC 61850 references of the test record.`);
     if (rival) { sure = false; notes.push(rival.order !== win.order ? "The dates can be read with the day first or the month first, and both readings fit the test record. Choose the right one." : `Another column (${columnName(rival.varCol)}) fits almost as well as the variable column. Check the choice.`); }
-    if (sol.second && sol.second.total >= sol.total - 1.5 && sol.total > 0) { sure = false; notes.push(`A second clock offset fits almost as well (${seconds(sol.second.off)} against ${seconds(off)}). The same test may be in the event list more than once.`); }
+    // the two offsets are compared by how many steps they explain, not by the weighted totals, so a second copy of the
+    // test with a little more time jitter still counts as "almost as good" on a large test
+    const linksAt = (r) => r.chosen.reduce((n, name, i) => n + (name === null ? 0 : line(signals[i].steps, groups.get(name), r.off, tol, rel).links.filter((l) => l && l.byValue).length), 0);
+    if (sol.second && sol.total > 0 && linksAt(sol.second) >= linksAt(sol) - 1) { sure = false; notes.push(`A second clock offset fits almost as well (${seconds(sol.second.off)} against ${seconds(off)}). The same test may be in the event list more than once.`); }
     if (sol.total < 3) { sure = false; notes.push("Very few test steps were found in the HMI event list. The reading of the file rests on weak evidence."); }
 
     // ---- the result for every signal and step

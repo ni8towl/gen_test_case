@@ -78,6 +78,13 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
     // two neighbouring LEDs both inverted can be paired across: the report is never clean
     const two = V.compare(rec, flip(/ZONE-[12] OPTD$/));
     report("aView, two inverted LEDs never give a clean report", two.count.wrong + two.count.missing + two.count.unexpected >= 4 + 7, JSON.stringify(two.count));
+    // the whole test in the list twice, the second copy 5 minutes later with up to 0.9 s of jitter: still "almost as good"
+    const shift = (cell, ms) => { const m = /^(\d{4})\/(\d{2})\/(\d{2}) (\d{2}):(\d{2}):(\d{2})\.(\d{3})$/.exec(cell); if (!m) return cell;
+      const t = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6], +m[7]) + ms), p = (n, w = 2) => String(n).padStart(w, "0");
+      return `${t.getUTCFullYear()}/${p(t.getUTCMonth() + 1)}/${p(t.getUTCDate())} ${p(t.getUTCHours())}:${p(t.getUTCMinutes())}:${p(t.getUTCSeconds())}.${p(t.getUTCMilliseconds(), 3)}`; };
+    const twice = { ...hmi, rows: hmi.rows.concat(hmi.rows.filter((r) => /\.\d{3}$/.test(r[1])).map((r, i) => r.map((c, k) => (k === 1 ? shift(c, 300e3 + ((i * 37) % 19 - 9) * 100) : c)))) };
+    const tw = V.compare(rec, twice);
+    report("aView, test twice with jitter: a second offset is named", !tw.sure && tw.notes.some((n) => /second clock offset/.test(n)), tw.notes.join(" | "));
     // damaged files end with an error, quickly: a loop in the sector chains, huge counts and sizes, random bytes
     const good = bytes(...A, "hmi_event_list_ds_agile_aview.xls"), dv = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
     const bad = [];
