@@ -323,7 +323,7 @@ export function generate(state, doc, read, { windows = false } = {}) {
  * @param {XMLDocument} logicDoc  the logic file @param {string} logicName  its file name
  * @param {string[]} ids  the functions chosen (BehaviorDescription ids)
  * @param {{method?: string, testType?: string, name?: string, windows?: boolean}} [options]
- * @returns {{fileName: string, text: string, steps: number, made: string[], skipped: {name: string, why: string}[], problems: string[]}}
+ * @returns {{fileName: string, text: string, steps: number, made: string[], skipped: {name: string, why: string}[], notes: string[], problems: string[]}}
  */
 export function generateMany(doc, read, logicDoc, logicName, ids, { method = "every combination", testType = "switchgear", name = "Functions", windows = false } = {}) {
   if (!read.open) throw new Engine.PlanError("No document is open. Open the SCL file of the substation in the editor first.");
@@ -331,19 +331,37 @@ export function generateMany(doc, read, logicDoc, logicName, ids, { method = "ev
   const fileName = String(name).trim();
   if (!fileName || NAME_RULE.test(fileName)) throw new Engine.PlanError('Give the test plan a name without these characters: \\ / : * ? " < > |');
   const items = functionItems(read, Engine.readPlcAll(logicDoc)).flatMap((g) => g.bays.flatMap((b) => b.items.map((it) => ({ ...it, voltageLevel: g.voltageLevel, bay: b.bay }))));
-  const chosen = ids.map((id) => items.find((it) => it.id === id)).filter(Boolean);
-  const count = (f) => { const m = new Map(); chosen.forEach((it) => m.set(f(it), (m.get(f(it)) || 0) + 1)); return m; };
-  const byName = count((it) => it.name.toLowerCase()), byBay = count((it) => `${it.bay}_${it.name}`.toLowerCase());
-  const caseName = (it) => byName.get(it.name.toLowerCase()) < 2 ? it.name : byBay.get(`${it.bay}_${it.name}`.toLowerCase()) < 2 ? `${it.bay}_${it.name}` : `${it.voltageLevel}_${it.bay}_${it.name}`;
-  const plans = [], made = [], skipped = [];
+  const chosen = [...new Set(ids)].map((id) => items.find((it) => it.id === id)).filter(Boolean);
+  // Test case names: the function's name; on a clash the bay, then the voltage level, is put in front (empty parts
+  // left out), and a number at the end when even that is not unique. Names are made safe before they are compared.
+  const safe = (t) => t.replace(NAME_RULE_ALL, "_"), join = (...parts) => safe(parts.filter(Boolean).join("_")).toLowerCase();
+  const levels = [(it) => join(it.name), (it) => join(it.bay, it.name), (it) => join(it.voltageLevel, it.bay, it.name)];
+  const tally = levels.map((f) => { const m = new Map(); chosen.forEach((it) => m.set(f(it), (m.get(f(it)) || 0) + 1)); return m; });
+  const used = new Set();
+  const caseName = (it) => {
+    const shown = [safe(it.name), safe([it.bay, it.name].filter(Boolean).join("_")), safe([it.voltageLevel, it.bay, it.name].filter(Boolean).join("_"))];
+    let base = shown[2];
+    for (let k = 0; k < levels.length; k++) if (tally[k].get(levels[k](it)) < 2 && !used.has(shown[k].toLowerCase())) { base = shown[k]; break; }
+    let label = base;
+    for (let n = 2; used.has(label.toLowerCase()); n++) label = `${base}_${n}`;
+    used.add(label.toLowerCase()); return label;
+  };
+  const plans = [], made = [], skipped = [], notes = [];
   for (const it of chosen) {
     const label = caseName(it);
     if (!it.block) { skipped.push({ name: label, why: it.note || "No logic block of the logic file fits it." }); continue; }
     try {
       let st = loadLogic(newState(), logicDoc, logicName, read, it.block, it.id);
       if (!st.bd || st.bd.key !== it.id) { skipped.push({ name: label, why: `Its logic block ${it.block} does not bind to it.` }); continue; }
-      st = setName(setMethod(setTestType(st, testType), method), label.replace(NAME_RULE_ALL, "_"));
-      st = applyScl(st, read);
+      st = applyScl(setName(setMethod(setTestType(st, testType), method), label), read);
+      let check = checkState(st, doc, read);
+      // a suggested command that the document does not hold is left out, so the function is still planned
+      const bad = () => check.results.filter((r) => !r.ok);
+      if (bad().length && bad().every((r) => r.key === "cmd") && st.command.source === "scl") {
+        notes.push(`${label}: the suggested command ${st.command.address} is not in the SCD file, so the test case has no command.`);
+        st = setAddress(st, "cmd", ""); check = checkState(st, doc, read);
+      }
+      if (bad().length) { const r = bad()[0]; skipped.push({ name: label, why: `${r.name} ${r.address}: ${r.problem}` }); continue; }
       const g = generate(st, doc, read);
       plans.push(g.plan); made.push(st.name);
     } catch (e) {
@@ -353,5 +371,5 @@ export function generateMany(doc, read, logicDoc, logicName, ids, { method = "ev
   }
   if (!plans.length) throw new Engine.PlanError("None of the chosen functions can be planned." + (skipped.length ? ` ${skipped[0].name}: ${skipped[0].why}` : ""));
   const r = Engine.exportStationScoutMany(plans);
-  return { fileName: fileName + ".json", text: windows ? r.text.replace(/\n/g, "\r\n") : r.text, steps: r.steps, made, skipped, problems: r.problems };
+  return { fileName: fileName + ".json", text: windows ? r.text.replace(/\n/g, "\r\n") : r.text, steps: r.steps, made, skipped, notes, problems: r.problems };
 }

@@ -3,7 +3,7 @@
 // The file, as this tool writes it:
 //   {
 //     "version": "1.2",                      the version of the file format, as text
-//     "testCases": [ {                       always one test case
+//     "testCases": [ {                       one test case for each plan (one, or many: see exportStationScoutMany)
 //       "name":   the plan name
 //       "parent": the device under test (an IED name), or null
 //       "autoSetControlValues": true, "autoAssess": true,
@@ -34,8 +34,8 @@
 // The text has two spaces of indent, line feeds between lines, no line feed at the end, and every character
 // outside ASCII written as \uXXXX.
 
-const FORMAT_VERSION = "1.2";
 import { PlanError } from "../errors.js";
+const FORMAT_VERSION = "1.2";
 const COMMAND_RESULT = { executed: "CAR_POSITION_CHANGED", blocked: "CAR_BLOCKED_BY_INTERLOCKING", none: "CAR_NO_OPERATION" };
 
 /**

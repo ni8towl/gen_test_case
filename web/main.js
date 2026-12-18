@@ -92,7 +92,7 @@ async function loadPlc(file) {
     status("plcSt", "✕ not readable", true); LOGIC_FILE = null; blockList(); fnList();
     return say((r && r.problem) || "This file is not a PLCopen XML export.");
   }
-  LOGIC_FILE = { name: file.name, doc: parsed.ok, names, all: call(() => Engine.readPlcAll(parsed.ok)).ok || [] };
+  LOGIC_FILE = { name: file.name, doc: parsed.ok, names, all: call(() => Engine.readPlcAll(parsed.ok)).ok || [] }; FN_SEL.clear();
   // the first block that fits a BehaviorDescription of the SCD file, else the first block of the file
   // that can be tested; a broken block is shown first only when no block of the file can be tested
   // the function chosen in the list before the file came keeps its place, when a block of the file fits it
@@ -408,7 +408,7 @@ function goSignal(sig) {
 // ---------------------------------------------------------------- 2 substation file: every signal is checked
 async function loadScd(file) {
   const text = await xmlText(file), r = call(() => Engine.parse(text));
-  S.scd = r.ok || null; S.hasScd = true; S.plan = null; S.free = false; S.cmdOff = false; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
+  S.scd = r.ok || null; S.hasScd = true; S.plan = null; S.free = false; S.cmdOff = false; FN_SEL.clear(); $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
   if (S.step === 0) { draw(); S.bd ? say(`SCD file read. The signals come from its BehaviorDescription ${S.bd.name}.`, "ok") : say(); }
 }
 // The line under the first toolbar: what the SCD file says about the logic, so the user sees it while drawing or
@@ -485,20 +485,24 @@ function fnList() {
 const FN_SEL = new Set();
 const readyIds = (groups) => (LOGIC_FILE ? groups.flatMap((g) => g.bays.flatMap((b) => b.items)).filter((it) => it.state === "ready").map((it) => it.id) : []);
 function fnBar(groups = fnItems()) {
-  const ready = readyIds(groups), n = ready.filter((id) => FN_SEL.has(id)).length;
+  // a tick on a function that is no longer ready (the file in the editor changed) goes
+  const ready = readyIds(groups); for (const id of [...FN_SEL]) if (!ready.includes(id)) FN_SEL.delete(id);
+  const n = FN_SEL.size;
   $("fnAll").checked = !!ready.length && n === ready.length; $("fnAll").indeterminate = n > 0 && n < ready.length; $("fnAll").disabled = !ready.length;
   $("fnPlan").disabled = !n;
-  $("fnSelText").textContent = !LOGIC_FILE ? "To plan many functions at once, import the logic file." : !ready.length ? "No function is ready to test." : `${n} of ${ready.length} ready function${ready.length !== 1 ? "s" : ""} ticked`;
+  const shown = new Set(Array.from($("fnList").querySelectorAll("[data-sel]"), (c) => c.dataset.sel)), hidden = [...FN_SEL].filter((id) => !shown.has(id)).length;
+  $("fnSelText").textContent = !LOGIC_FILE ? "To plan many functions at once, import the logic file." : !ready.length ? "No function is ready to test." : `${n} of ${ready.length} ready function${ready.length !== 1 ? "s" : ""} ticked` + (hidden ? `, ${hidden} of them hidden by the search` : "");
 }
 function planMany() {
   const ids = readyIds(fnItems()).filter((id) => FN_SEL.has(id));
   const r = call(() => Model.generateMany(S.scd, Model.readDocument(S.scd), LOGIC_FILE.doc, LOGIC_FILE.name, ids,
-    { method: S.smart ? "smart reduction" : "every combination", testType: S.type === 2 ? "switchgear" : "single point", name: $("fnPlanName").value }));
+    { method: S.smart ? "smart reduction" : "every combination", testType: S.type === 2 ? "switchgear" : "single point", name: $("fnPlanName").value, windows: /Win/.test(navigator.platform) }));
   if (!r.ok) return say(r.problem || r.error, "bad");
   const g = r.ok, a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([g.text], { type: "application/json" })); a.download = g.fileName; document.body.appendChild(a); a.click(); a.remove();
+  const url = URL.createObjectURL(new Blob([g.text], { type: "application/json" }));
+  a.href = url; a.download = g.fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   const left = g.skipped.length ? ` Left out: ${g.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}` : "";
-  say(`${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps, ${S.smart ? "smart reduction" : "every combination"}. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}`, g.problems.length || left ? "bad" : "ok");
+  say(`${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps, ${S.smart ? "smart reduction" : "every combination"}. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}${g.notes.length ? " " + g.notes.join(" ") : ""}`, g.problems.length || left ? "bad" : "ok");
 }
 // a fresh start for another function: no gates, no addresses
 function freshLogic() {
@@ -938,7 +942,8 @@ $("dl").onclick = download; $("ex").onclick = example;
 $("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
 $("fnList").onclick = (e) => { const b = e.target.closest("[data-fn]"); if (b) pickFunction(b.dataset.fn); };
 $("fnList").onchange = (e) => { const c = e.target.closest("[data-sel]"); if (!c) return; if (c.checked) FN_SEL.add(c.dataset.sel); else FN_SEL.delete(c.dataset.sel); fnBar(); };
-$("fnAll").onchange = (e) => { const ids = readyIds(fnItems()); ids.forEach((id) => (e.target.checked ? FN_SEL.add(id) : FN_SEL.delete(id))); fnList(); };
+// "Tick every ready function" ticks the ready functions the list shows: a search hides the others, and they stay as they are
+$("fnAll").onchange = (e) => { $("fnList").querySelectorAll("[data-sel]:not(:disabled)").forEach((c) => (e.target.checked ? FN_SEL.add(c.dataset.sel) : FN_SEL.delete(c.dataset.sel))); fnList(); };
 $("fnPlan").onclick = planMany;
 let FN_TIMER = 0;
 $("fnFind").oninput = () => { clearTimeout(FN_TIMER); FN_TIMER = setTimeout(fnList, 120); };

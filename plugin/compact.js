@@ -320,12 +320,12 @@ export class CompactScreen {
     try {
       if (!ready.length) throw new Engine.PlanError(this.#logic ? "No function is ready to test." : "Open the logic file first: each function needs its logic block.");
       const s = this.#state, g = Model.generateMany(this.#doc, this.#read(), this.#logic.doc, this.#logic.name, ready,
-        { method: s.method, testType: s.testType, name: s.name.trim() || "Functions", windows: /Win/.test(navigator.platform) });
+        { method: s.method, testType: s.testType, name: !s.name.trim() || s.name.trim() === Model.DEFAULT_NAME ? "Functions" : s.name.trim(), windows: /Win/.test(navigator.platform) });
       const a = document.createElement("a"), url = URL.createObjectURL(new Blob([g.text], { type: "application/json" }));
       a.href = url; a.download = g.fileName; a.hidden = true; this.#root.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       const left = g.skipped.length ? ` Left out: ${g.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}` : "";
-      this.#note = { text: `${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}`, kind: g.problems.length || left ? "bad" : "ok" };
+      this.#note = { text: `${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}${g.notes.length ? " " + g.notes.join(" ") : ""}`, kind: g.problems.length || left ? "bad" : "ok" };
     } catch (e) {
       this.#note = { text: isPlanError(e) ? e.message : "The test plan could not be made: " + e.message, kind: "bad" };
     }

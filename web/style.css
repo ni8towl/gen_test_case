@@ -202,6 +202,6 @@ body.verify .kpis,body.verify .head{grid-template-columns:repeat(3,1fr)}}
 .fns.ok{border-color:var(--good)}.fns.warn{border-color:var(--warn)}.fns.bad{border-color:var(--alarm)}.fns.none{border-color:var(--line)}
 .fnnew{grid-template-columns:minmax(120px,1fr) minmax(140px,2fr);margin-top:6px;padding-left:10px}
 .fnnew .fnn{color:var(--accent)}
-.fnline{display:flex;align-items:center;gap:4px}.fnline .fnrow{flex:1;padding-left:8px}.fnsel{margin-left:12px;width:16px;height:16px;accent-color:var(--accent)}
+.fnline{display:flex;align-items:center;gap:4px}.fnline .fnrow{flex:1;padding-left:8px}.fnsel{margin-left:8px;width:22px;height:22px;flex:0 0 22px;accent-color:var(--accent);cursor:pointer}
 .fnbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px;margin-top:6px}
 .fnall{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text)}.fnbar .inp.sm{flex:0 1 200px;min-height:32px;padding:6px 10px;font-size:13px}

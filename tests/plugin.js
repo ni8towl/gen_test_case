@@ -177,6 +177,50 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     const gone = Model.applyScl(Model.setAddress(bound, "out", "DEMO1CTRL/XSWI1.Pos.stVal"), cread);
     check("command: the suggestion goes when Output1 is no interlocking node", gone.command.address === "" && gone.command.source !== "scl");
   }
+  // ------------------------------------------------------------------ one plan file for many functions
+  {
+    const B1 = "S1/V1/B1/Interlocking/BayInterlock", PEND = "S1/V1/B2/Pending/PendingInterlock";
+    const fx = read("tests", "fixtures", "synthetic_behavior.scd");
+    // a CSWI next to the CILO, with its LNode, so the command is suggested and found
+    const withCmd = (t) => t.replace('<LN lnClass="CILO" inst="1" lnType="CILO_T"/>', '<LN lnClass="CILO" inst="1" lnType="CILO_T"/><LN lnClass="CSWI" inst="1" lnType="CSWI_T"/>')
+      .replace('<LNode iedName="DEMO1" ldInst="CTRL" lnClass="CILO" lnInst="1"/>', '<LNode iedName="DEMO1" ldInst="CTRL" lnClass="CILO" lnInst="1"/><LNode iedName="DEMO1" ldInst="CTRL" lnClass="CSWI" lnInst="1"/>')
+      .replace('<LNodeType id="CILO_T"', '<LNodeType id="CSWI_T" lnClass="CSWI"><DO name="Pos" type="DPC_T"/></LNodeType><LNodeType id="CILO_T"');
+    const many = (text, ids, opts) => { const d = parse(text); return Model.generateMany(d, Model.readDocument(d), setLogic(), "BayInterlock.xml", ids, opts); };
+    const single = (text, testType) => { const d = parse(text), r = Model.readDocument(d);
+      return Model.generate(Model.applyScl(Model.setName(Model.setTestType(Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", r, null, B1), testType), "BayInterlock"), r), d, r); };
+    for (const testType of ["switchgear", "single point"]) {
+      const g = many(withCmd(fx), [B1, PEND], { testType, name: "Functions" }), one = single(withCmd(fx), testType);
+      const caseOf = (t) => JSON.parse(t).testCases;
+      check(`many: ${testType}, made, left out with its reason, the test case equal to the single plan`, g.fileName === "Functions.json" && g.made.join() === "BayInterlock"
+        && g.skipped.length === 1 && g.skipped[0].why === "No logic block of the logic file fits it." && !g.problems.length
+        && JSON.stringify(caseOf(g.text)) === JSON.stringify(caseOf(one.text)) && (testType === "single point" || caseOf(g.text)[0].signalGroups[2].signalRefs[0] === "DEMO1CTRL/CSWI1.Pos"), JSON.stringify(g.skipped));
+    }
+    // names: the same function in two bays, twice in one bay, characters made safe
+    const twoBays = fx.replace(/(<Bay name="B1">[\s\S]*?<\/Bay>)/, (b) => b + b.replace('name="B1"', 'name="B3"').replace(/uuid="([^"]+)"/g, 'uuid="$1-b3"').replace(/lnodeUuid="([^"]+)"/g, 'lnodeUuid="$1-b3"'));
+    const tb = many(twoBays, [B1, "S1/V1/B3/Interlocking/BayInterlock"]);
+    check("many: the same function in two bays gets the bay in front", tb.made.join() === "B1_BayInterlock,B3_BayInterlock", tb.made.join() + JSON.stringify(tb.skipped));
+    const sameBay = fx.replace(/(<Function name="Interlocking">[\s\S]*?<\/Function>)/, (f) => f + f.replace(/uuid="([^"]+)"/g, 'uuid="$1-2"').replace(/lnodeUuid="([^"]+)"/g, 'lnodeUuid="$1-2"'));
+    const sids = Model.readDocument(parse(sameBay)).behaviors.filter((b) => b.name === "BayInterlock").map((b) => b.id), sb = many(sameBay, sids);
+    check("many: the same name twice in one bay still gives a file, with a number", sids.length === 2 && sb.made.join() === "V1_B1_BayInterlock,V1_B1_BayInterlock_2", sids.join() + " " + sb.made.join() + JSON.stringify(sb.skipped));
+    check("many: an id given twice is planned once", many(twoBays, [B1, B1]).made.join() === "BayInterlock");
+    const colon = many(fx.replace(/name="BayInterlock"/, 'name="Bay:Interlock"'), ["S1/V1/B1/Interlocking/Bay:Interlock"]);
+    check("many: characters a file name cannot hold are replaced", colon.made.join() === "Bay_Interlock", colon.made.join() + JSON.stringify(colon.skipped));
+    // a suggested command the document does not hold: left out with a note, the function is still planned
+    const noLNode = withCmd(fx).replace('<LNode iedName="DEMO1" ldInst="CTRL" lnClass="CSWI" lnInst="1"/>', "");
+    const nl = many(noLNode, [B1]);
+    check("many: a suggested command not in the document is left out, with a note", nl.made.join() === "BayInterlock" && nl.notes.length === 1 && /no command/.test(nl.notes[0])
+      && JSON.parse(nl.text).testCases[0].signalGroups[2].signalRefs.length === 0, JSON.stringify(nl.notes) + JSON.stringify(nl.skipped));
+    // nothing to plan, or nothing chosen
+    const none = (list) => { try { many(fx, list); return ""; } catch (e) { return e instanceof Engine.PlanError ? e.message : "other " + e.message; } };
+    check("many: nothing that can be planned, or nothing chosen, is refused with a reason", none([PEND]).startsWith("None of the chosen functions can be planned.") && none([PEND]).includes("No logic block")
+      && none([]).startsWith("None of the chosen functions can be planned.") && none(["no such id"]).startsWith("None of the chosen"));
+    // the export of many plans
+    const plan = single(withCmd(fx), "switchgear").plan, renamed = (n) => ({ ...plan, name: n });
+    const exp = Engine.exportStationScoutMany([renamed("A"), renamed("B")]);
+    const refusedMany = (list) => { try { Engine.exportStationScoutMany(list); return ""; } catch (e) { return e.message; } };
+    check("export of many: cases and steps summed, empty and same names refused", JSON.parse(exp.text).testCases.length === 2 && exp.steps === 2 * plan.steps.length && !exp.problems.length
+      && refusedMany([]).startsWith("Choose at least one") && refusedMany([renamed("A"), renamed("a")]).includes("Two test cases are named"));
+  }
   const without = Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", Model.readDocument(null));
   check("scl: no document, no address yet", !without.bd && without.control.every((x) => x.address === "") && without.origin === "plcopen file");
   check("scl: the document arrives later", Model.applyScl(without, bread).control[1].address === "DEMO1CTRL/XSWI2.Pos.stVal");

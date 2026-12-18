@@ -364,6 +364,12 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await shortPage.evaluate(() => { const sel = window.host.element.shadowRoot.getElementById("blocks"); sel.value = "OtherBay"; sel.dispatchEvent(new Event("change")); });
     await new Promise((r) => setTimeout(r, 300));
     check("many blocks, short screen: the chosen block is read", await shortPage.evaluate(() => window.host.element.shadowRoot.getElementById("msg").textContent.includes("This is OtherBay")));
+    // the short screen plans every ready function in one file
+    const shortBefore = await shortPage.evaluate(() => window.madeFiles.length);
+    await shortPage.evaluate(() => window.host.element.shadowRoot.getElementById("planAll").click());
+    const shortMany = JSON.parse(await lastFile(shortPage, shortBefore + 1));
+    check("many, short screen: every ready function in one file", shortMany.testCases.length >= 1 && await shortPage.evaluate(() => /^Functions\.json: \d+ test cases?,/.test(window.host.element.shadowRoot.getElementById("msg").textContent)),
+      await shortPage.evaluate(() => window.host.element.shadowRoot.getElementById("msg").textContent));
     // the function list of the short screen: grouped by voltage level and bay, a function, and new logic
     const fnOpts = await shortPage.evaluate(() => { const sel = window.host.element.shadowRoot.getElementById("fnSel");
       return { hidden: window.host.element.shadowRoot.getElementById("fnRow").hidden, groups: Array.from(sel.querySelectorAll("optgroup")).map((g) => g.label), opts: Array.from(sel.options).map((o) => o.textContent) }; });
@@ -515,6 +521,16 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await fnPage.waitForFunction(() => document.getElementById("formula").value === "(Input1 and Input2)");
     check("functions, page: the logic file then gives the block, the function stays chosen, it is ready", await fnPage.evaluate(() => document.querySelector("#fnList .fnrow.on .fnn").textContent === "Interlocking"
       && document.querySelector("#fnList .fnrow.on .fns").textContent === "Ready" && document.getElementById("fnCount").textContent === "2 functions, 1 ready to test"));
+    // one plan for the ticked functions: only ready ones can be ticked; the file holds a test case for each
+    check("many, page: only the ready function can be ticked", await fnPage.evaluate(() => document.querySelectorAll("#fnList [data-sel]:not(:disabled)").length === 1
+      && document.querySelector("#fnPlan").disabled && document.getElementById("fnSelText").textContent === "0 of 1 ready function ticked"));
+    await fnPage.evaluate(() => document.getElementById("fnAll").click());
+    const before = await fnPage.evaluate(() => window.madeFiles.length);
+    await fnPage.evaluate(() => document.getElementById("fnPlan").click());
+    const manyFile = JSON.parse(await lastFile(fnPage, before + 1));
+    check("many, page: tick every ready function, plan them, one file", manyFile.testCases.length === 1 && manyFile.testCases[0].name === "BayInterlock"
+      && await fnPage.evaluate(() => document.getElementById("m0").textContent.startsWith("Functions.json: 1 test case,") && document.getElementById("fnSelText").textContent === "1 of 1 ready function ticked"));
+    await fnPage.evaluate(() => document.getElementById("fnAll").click());
     await fnPage.evaluate(() => document.querySelector("#fnList .fnnew").click());
     check("functions, page: new logic keeps the logic file's logic, unbound, its addresses now the user's", await fnPage.evaluate(() => document.getElementById("formula").value === "(Input1 and Input2)"
       && document.querySelector("#fnList .fnrow.on").classList.contains("fnnew") && document.getElementById("scdLine").textContent.includes("New logic, not in the SCD file")
