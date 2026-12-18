@@ -129,7 +129,7 @@ function useBlock(name, pick = null) {
   S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, outputs: (plc.outputs || [plc.output]).map((d) => d.name), format: plc.format || "PLCopen XML" }; S.bdPick = pick; S.bind = null; S.free = false;
   LOGIC_FILE.loaded = true; applyScl(); blockList(); fnList();
   say((many ? `The file holds ${LOGIC_FILE.names.length} logic blocks. This is ${plc.program}; choose another in the list. ` : "Logic read from the file. ") + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. `
-    : S.bdChoices.length > 1 ? `${S.bdChoices.length} BehaviorDescriptions of the SCD file fit it: choose one in the next step. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
+    : S.bdChoices.length > 1 ? `${S.bdChoices.length} functions of the SCD file fit it: choose the one to test in the list of functions. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
     + "You can change the logic in the diagram, then choose Validate.", "ok"); fit();
 }
 // turns the graph read from the file into editor gates and wires, with a first layout
@@ -423,8 +423,22 @@ const optionText = (id) => { const b = S.scd && behaviorsOf(S.scd).find((x) => x
 // when the logic file holds a block that fits it, that block. A function with no block is drawn by the user.
 // "New logic, not in the SCD file" binds nothing: the user draws the logic and types the addresses.
 const FN_STATE = { ready: ["Ready", "ok"], addresses: ["Addresses missing", "warn"], problem: ["Cannot be tested", "bad"], nologic: ["No logic block", "none"] };
+// the blocks behind the list: those of the logic file, or, when the work was taken up again in an editor (the logic
+// file itself is not kept), the logic in use, so its function is not shown without its block
+function fnBlocks() {
+  if (LOGIC_FILE) return LOGIC_FILE.all;
+  const lg = S.logic;
+  return lg ? [{ program: lg.program, problem: "", logic: { program: lg.program, inputs: lg.inputs.map((name) => ({ name })), output: { name: lg.output },
+    outputs: (lg.outputs || [lg.output]).map((name) => ({ name })), unsupported: [] } }] : [];
+}
+// worked out again only when the SCD file, the logic file or the logic in use changes, not on every edit
+let FN_CACHE = { key: null, value: [] };
 function fnItems() {
-  return S.scd ? call(() => Engine.functionList(behaviorsOf(S.scd), LOGIC_FILE ? LOGIC_FILE.all : [])).ok || [] : [];
+  if (!S.scd) return [];
+  const blocks = fnBlocks(), key = [S.scd, LOGIC_FILE, LOGIC_FILE ? "" : JSON.stringify(S.logic)];
+  if (FN_CACHE.key && FN_CACHE.key.every((k, i) => k === key[i])) return FN_CACHE.value;
+  FN_CACHE = { key, value: call(() => Engine.functionList(behaviorsOf(S.scd), blocks)).ok || [] };
+  return FN_CACHE.value;
 }
 function fnList() {
   const card = $("fnCard"), groups = fnItems(), count = groups.reduce((n, g) => n + g.bays.reduce((m, b) => m + b.items.length, 0), 0);
@@ -441,14 +455,14 @@ function fnList() {
       shown += rows.length;
       part += `<div class="fnbay">${esc(b.bay ? "Bay " + b.bay : "Not in a bay")}</div>` + rows.map((it) => {
         const [label, kind] = FN_STATE[it.state];
-        return `<button class="fnrow${it.id === cur ? " on" : ""}" data-fn="${esc(it.id)}" title="${esc(it.note || it.id)}"><span class="fnn">${esc(it.where || it.name)}</span>`
+        return `<button class="fnrow${it.id === cur ? " on" : ""}" aria-pressed="${it.id === cur}" data-fn="${esc(it.id)}" title="${esc(it.note || it.id)}"><span class="fnn">${esc(it.where || it.name)}</span>`
           + `<span class="fnb">${esc(it.name)}${it.block && it.block !== it.name ? ` · logic block ${esc(it.block)}` : ""}</span><span class="fns ${kind}">${label}</span></button>`;
       }).join("");
     }
     if (part) html += `<div class="fnvl">${esc(g.voltageLevel ? "Voltage level " + g.voltageLevel : "Not in a voltage level")}</div>` + part;
   }
   if (!shown) html = `<div class="hint">No function matches "${esc(find)}".</div>`;
-  html += `<button class="fnrow fnnew${S.free ? " on" : ""}" data-fn=""><span class="fnn">New logic, not in the SCD file</span><span class="fnb">Draw it and type the addresses. The SCD file still checks them.</span></button>`;
+  html += `<button class="fnrow fnnew${S.free ? " on" : ""}" aria-pressed="${S.free}" data-fn=""><span class="fnn">New logic, not in the SCD file</span><span class="fnb">Draw it and type the addresses. The SCD file still checks them.</span></button>`;
   const list = $("fnList"), keep = list.scrollTop; list.innerHTML = html; list.scrollTop = keep;
   // the chosen function is in view in the list, without moving the page
   const on = list.querySelector(".fnrow.on:not(.fnnew)");
@@ -463,14 +477,35 @@ function freshLogic() {
   S.addr = S.addr.map(() => ""); S.src.in = S.src.in.map(() => "manual"); S.out = ""; S.src.out = "manual"; S.more = []; S.src.more = [];
   S.bind = null; S.bdPick = null; S.plan = null; S.origin = "drawn"; S.logicFile = null; status("plcSt", "");
 }
+// Choosing a function keeps the work in hand when it fits that function: the logic of the logic file, the drawing or
+// the typed formula is only bound to the function's signals. A logic block that fits the function better is read.
+// Only work that does not fit is replaced, and drawn or typed work only on a second click, so nothing is lost unseen.
+let FN_CONFIRM = null;
 function pickFunction(id) {
+  const again = FN_CONFIRM === id; FN_CONFIRM = null;
   if (!id) {
     freshLogic(); S.free = true; applyScl(); blockList(); draw(); checkSignals(); fit();
     return say("New logic, not in the SCD file. Draw the gates and type the address in each signal tile.", "ok");
   }
   const it = fnItems().flatMap((g) => g.bays.flatMap((b) => b.items)).find((x) => x.id === id);
   if (!it) return;
-  if (it.block && LOGIC_FILE) { useBlock(it.block, id); draw(); checkSignals(); return; }
+  const all = behaviorsOf(S.scd), b = all.find((x) => x.id === id);
+  const drawn = E.typed ? !!$("formula").value.trim() : !!(Object.keys(E.gates).length || E.wires.length);
+  // a block of the logic file for it, other than the one in use: read it, unless that replaces work drawn or typed here
+  const block = it.block && LOGIC_FILE && !(S.logic && S.logicFile === LOGIC_FILE.name && S.logic.program === it.block);
+  if (block && (S.logic || !drawn || again)) { useBlock(it.block, id); draw(); checkSignals(); return; }
+  const logic = S.logic && { program: S.logic.program, inputs: S.logic.inputs.map((name) => ({ name })), output: { name: S.logic.output }, outputs: (S.logic.outputs || [S.logic.output]).map((name) => ({ name })) };
+  const fits = logic ? Engine.fittingBehaviors(all, logic).some((x) => x.id === id) : !drawn || Engine.shapedBehaviors(all, S.n).some((x) => x.id === id);
+  if (fits) {
+    // bound to the work in hand, as the choice in the line above does
+    S.free = false; S.bdPick = id; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); fit();
+    if (block) FN_CONFIRM = id;
+    return say(`${it.name}: its signals fill the tiles.${S.logic ? "" : drawn ? ` Your logic stays.${block ? ` Choose it again to read its logic block ${it.block} instead.` : ""}` : " Draw its gates, or import its logic file."}`, "ok");
+  }
+  if (drawn && !S.logic && !again) {
+    FN_CONFIRM = id;
+    return say(`${it.name} has ${b.inputs.length} input${b.inputs.length !== 1 ? "s" : ""}, and your logic has ${S.n}. Choose it again to ${block ? `read its logic block ${it.block} in place of your logic` : `clear your logic and start ${it.name}`}.`, "bad");
+  }
   freshLogic(); S.free = false; S.bdPick = id; applyScl(); blockList(); draw(); checkSignals(); fit();
   say(`${it.name}: ${it.note} Its signals come from the SCD file. Draw its gates, or import its logic file.`, "ok");
 }
@@ -841,7 +876,8 @@ $("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
 $("dl").onclick = download; $("ex").onclick = example;
 $("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
 $("fnList").onclick = (e) => { const b = e.target.closest("[data-fn]"); if (b) pickFunction(b.dataset.fn); };
-$("fnFind").oninput = () => fnList();
+let FN_TIMER = 0;
+$("fnFind").oninput = () => { clearTimeout(FN_TIMER); FN_TIMER = setTimeout(fnList, 120); };
 $("scdLine").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; S.free = false; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); } };
 $("chk").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); } };
 $("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); else if (e.target.dataset.alt) useScl(e.target.dataset.alt); };

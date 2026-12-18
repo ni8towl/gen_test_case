@@ -189,7 +189,9 @@ export function functionList(behaviors, blocks) {
     const fit = pickFrom[0] || null, broken = !fit && blocks.find((x) => same(x.program, b.name));
     const vars = b.inputs.concat(b.outputs), open = vars.filter((v) => !v.address);
     let state = "nologic", note = blocks.length ? "No logic block of the logic file fits it." : "No logic file loaded.";
-    if (broken) { state = "problem"; note = broken.problem || "Its logic block cannot be read."; }
+    // a block of its name that cannot be read, or that reads but has other variables than the function
+    if (broken && !broken.logic) { state = "problem"; note = broken.problem || "Its logic block cannot be read."; }
+    else if (broken) note = `The logic block ${broken.program} has other variables than the function.`;
     if (fit && fit.logic.unsupported.length) { state = "problem"; note = `Its logic block uses parts the tool cannot test: ${fit.logic.unsupported.join(", ")}.`; }
     else if (fit && open.length) { state = "addresses"; note = `${open.length} of ${vars.length} signals have no address yet.`; }
     else if (fit) { state = "ready"; note = ""; }

@@ -218,6 +218,8 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     check("functions: the block with the function's name comes first, case ignored", named[0].block === "bayinterlock" && named[1].block === "Generic");
     const broken = flat(E.functionList(bs, [{ program: "BayInterlock", logic: null, problem: "The output of the logic is not connected." }]));
     check("functions: a block of its name that cannot be read is named", broken[0].state === "problem" && broken[0].note === "The output of the logic is not connected." && broken[1].state === "nologic" && broken[1].note === "No logic block of the logic file fits it.");
+    const other = flat(E.functionList(bs, [blk("BayInterlock", ["Z"], "EnaCls")]));
+    check("functions: a block of its name with other variables is not called unreadable", other[0].state === "nologic" && other[0].note === "The logic block BayInterlock has other variables than the function.", other[0].note);
     const timer = flat(E.functionList(bs, [blk("BayInterlock", ["QB1_Pos"], "EnaCls", ["TON"])]));
     check("functions: a block with parts the tool cannot test", timer[0].state === "problem" && timer[0].note.includes("TON"));
     const both = flat(E.functionList(bs, [blk("BayInterlock", ["QB1_Pos"], "EnaCls", ["TON"]), blk("Generic", ["QB1_Pos", "QB2_Pos"], "EnaCls")]));

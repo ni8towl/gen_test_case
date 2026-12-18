@@ -277,6 +277,8 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await frame2.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
     check("full screen, plugin put back: the diagram and the addresses are there", await frame2.evaluate(() => document.querySelectorAll('#draw [data-sig^="in"]').length === 6 && document.querySelector('#draw [data-sig="in0"]').value !== ""));
 
+    check("full screen, plugin put back: the function in use is marked with its block, not as without one", await frame2.evaluate(() => { const on = document.querySelector("#fnList .fnrow.on");
+      return !!on && on.querySelector(".fns").textContent === "Ready"; }), await frame2.evaluate(() => document.getElementById("fnList").textContent.slice(0, 200)));
     check("full screen, plugin put back: no false message about a changed file", await frame2.evaluate(() => { document.querySelector('#nav .step[data-k="2"]').click(); return !document.getElementById("m2").className.includes("bad"); }));
     // a damaged or hostile record of kept work: the page starts empty, and nothing from the record reaches the page
     for (const [what, record] of [["damaged", { v: 1, S: { n: 2, addr: null }, E: { gates: null } }],
@@ -462,7 +464,7 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await (await fnPage.$("#scdFile0")).uploadFile(scdFirst); await fnPage.waitForFunction(() => !document.getElementById("fnCard").hidden);
     await fnPage.evaluate(() => document.querySelector('#fnList [data-fn="S1/V1/B1/Interlocking/BayInterlock"]').click());
     check("functions, page: a function with no logic file takes its signals, the row is marked", await fnPage.evaluate(() => document.getElementById("nSel").value === "3"
-      && document.querySelector("#fnList .fnrow.on .fnn").textContent === "Interlocking" && document.getElementById("m0").textContent.startsWith("BayInterlock: No logic file loaded.")
+      && document.querySelector("#fnList .fnrow.on .fnn").textContent === "Interlocking" && document.getElementById("m0").textContent.startsWith("BayInterlock: its signals fill the tiles. Draw its gates, or import its logic file.")
       && document.querySelectorAll("#draw input.ti")[1].value === "DEMO1CTRL/XSWI1.Pos.stVal"), await fnPage.evaluate(() => [document.getElementById("nSel").value, (document.querySelector("#fnList .fnrow.on .fnn") || {}).textContent, document.getElementById("m0").textContent, Array.from(document.querySelectorAll("#draw input.ti")).map((t) => t.value).join()].join(" | ")));
     await (await fnPage.$("#plcFile")).uploadFile(logicFile);
     await fnPage.waitForFunction(() => document.getElementById("formula").value === "(Input1 and Input2)");
@@ -474,9 +476,26 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await fnPage.select("#nSel", "2"); await fnPage.evaluate(() => document.getElementById("nSel").dispatchEvent(new Event("change")));
     check("functions, page: new logic stays unbound when the inputs change", await fnPage.evaluate(() => document.getElementById("scdLine").textContent.includes("New logic, not in the SCD file")
       && Array.from(document.querySelectorAll("#draw input.ti")).every((t) => t.value === "")));
-    await fnPage.type("#fnFind", "pending");
+    await fnPage.type("#fnFind", "pending"); await new Promise((r) => setTimeout(r, 300));
     check("functions, page: the search keeps the matching functions", await fnPage.evaluate(() => Array.from(document.querySelectorAll("#fnList .fnrow:not(.fnnew)")).map((b) => b.querySelector(".fnn").textContent).join() === "Pending")
       && fnPage.errors.length === 0, fnPage.errors.join(" | "));
+    // work in hand that fits a function is bound, not cleared; work that does not fit is cleared only on a second click
+    await fnPage.evaluate(() => { const f = document.getElementById("fnFind"); f.value = ""; f.dispatchEvent(new Event("input")); });
+    await fnPage.evaluate(() => document.getElementById("manual").click());
+    await fnPage.select("#nSel", "3"); await fnPage.evaluate(() => document.getElementById("nSel").dispatchEvent(new Event("change")));
+    await fnPage.evaluate(() => { const f = document.getElementById("formula"); f.value = "Input1 and (Input2 or Input3)"; f.dispatchEvent(new Event("input")); });
+    await new Promise((r) => setTimeout(r, 400));
+    await fnPage.evaluate(() => document.querySelector('#fnList [data-fn="S1/V1/B1/Interlocking/BayInterlock"]').click());
+    check("functions, page: a typed formula that fits is kept and bound", await fnPage.evaluate(() => document.getElementById("formula").value === "Input1 and (Input2 or Input3)"
+      && document.querySelector("#fnList .fnrow.on").getAttribute("aria-pressed") === "true" && document.getElementById("scdLine").textContent.includes("Signals from the BehaviorDescription BayInterlock")),
+      await fnPage.evaluate(() => document.getElementById("formula").value + " | " + document.getElementById("m0").textContent));
+    check("functions, page: the message offers the function's block on a second click", (await fnPage.evaluate(() => document.getElementById("m0").textContent)).endsWith("Choose it again to read its logic block BayInterlock instead."));
+    await fnPage.evaluate(() => document.querySelector('#fnList [data-fn="S1/V1/B2/Pending/PendingInterlock"]').click());
+    check("functions, page: a formula that does not fit is not cleared on the first click", await fnPage.evaluate(() => document.getElementById("formula").value === "Input1 and (Input2 or Input3)"
+      && document.getElementById("m0").textContent.startsWith("PendingInterlock has 2 inputs, and your logic has 3. Choose it again")), await fnPage.evaluate(() => document.getElementById("m0").textContent));
+    await fnPage.evaluate(() => document.querySelector('#fnList [data-fn="S1/V1/B2/Pending/PendingInterlock"]').click());
+    check("functions, page: the second click starts the function", await fnPage.evaluate(() => document.getElementById("formula").value === "" && document.getElementById("nSel").value === "2"
+      && document.querySelector("#fnList .fnrow.on .fnn").textContent === "Pending") && fnPage.errors.length === 0, fnPage.errors.join(" | "));
     await fnPage.close();
     // EnaOpn and EnaCls written by one result: the page shows Output2, binds it from the SCD file and checks it
     const twoScdText = implemented.replace('<e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaCls" daName="stVal" dataName="CILO1.EnaCls.stVal"/>',

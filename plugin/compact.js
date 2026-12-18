@@ -194,7 +194,7 @@ export class CompactScreen {
     let doc = null, names = [], problem = null;
     try { doc = Engine.parse(text); names = Engine.logicBlocks(doc); } catch (e) { names = []; if (isPlanError(e)) problem = e.message; }
     if (problem) { this.#logic = null; this.#el("blocks").hidden = true; this.#status("✕ not readable", true); this.#note = { text: problem, kind: "bad" }; return this.#refresh(); }
-    this.#logic = doc && names.length ? { doc, name: file.name, names, all: Engine.readPlcAll(doc) } : null; this.#shown = null;
+    this.#logic = doc && names.length ? { doc, name: file.name, names, all: (() => { try { return Engine.readPlcAll(doc); } catch (e) { return []; } })() } : null; this.#shown = null;
     // the function chosen before the file came keeps its place, when a block of the file fits it
     const chosen = this.#chosenFunction(), item = chosen && this.#functionItems().find((x) => x.id === chosen);
     if (item && item.block) return this.#useBlock(item.block, doc, file.name, item.id);
