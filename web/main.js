@@ -480,12 +480,18 @@ function freshLogic() {
 // Choosing a function keeps the work in hand when it fits that function: the logic of the logic file, the drawing or
 // the typed formula is only bound to the function's signals. A logic block that fits the function better is read.
 // Only work that does not fit is replaced, and drawn or typed work only on a second click, so nothing is lost unseen.
+// A second click counts only for the same function and the same work: any edit, file or input count in between asks again.
 let FN_CONFIRM = null;
+const workPrint = () => JSON.stringify([E.typed, $("formula").value, E.gates, E.wires, S.n, S.logicFile, S.logic && S.logic.program, S.addr, S.out]);
 function pickFunction(id) {
-  const again = FN_CONFIRM === id; FN_CONFIRM = null;
+  const again = !!FN_CONFIRM && FN_CONFIRM.id === id && FN_CONFIRM.work === workPrint() && FN_CONFIRM.scd === S.scd; FN_CONFIRM = null;
+  const confirm = (fid) => { FN_CONFIRM = { id: fid, work: workPrint(), scd: S.scd }; };
   if (!id) {
-    freshLogic(); S.free = true; applyScl(); blockList(); draw(); checkSignals(); fit();
-    return say("New logic, not in the SCD file. Draw the gates and type the address in each signal tile.", "ok");
+    // the work in hand stays, now unbound: its addresses are the user's to change; only an empty page starts fresh
+    const kept = S.logic || (E.typed ? !!$("formula").value.trim() : !!(Object.keys(E.gates).length || E.wires.length));
+    if (kept) { dropLogicLink(); S.origin = "drawn"; S.logicFile = null; S.bind = null; S.bdPick = null; S.plan = null; } else freshLogic();
+    S.free = true; applyScl(); blockList(); draw(); checkSignals(); fit();
+    return say(kept ? "New logic, not in the SCD file. Your logic and its addresses stay, no longer bound to a function: change them as you need." : "New logic, not in the SCD file. Draw the gates and type the address in each signal tile.", "ok");
   }
   const it = fnItems().flatMap((g) => g.bays.flatMap((b) => b.items)).find((x) => x.id === id);
   if (!it) return;
@@ -499,11 +505,11 @@ function pickFunction(id) {
   if (fits) {
     // bound to the work in hand, as the choice in the line above does
     S.free = false; S.bdPick = id; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); fit();
-    if (block) FN_CONFIRM = id;
+    if (block) confirm(id);
     return say(`${it.name}: its signals fill the tiles.${S.logic ? "" : drawn ? ` Your logic stays.${block ? ` Choose it again to read its logic block ${it.block} instead.` : ""}` : " Draw its gates, or import its logic file."}`, "ok");
   }
   if (drawn && !S.logic && !again) {
-    FN_CONFIRM = id;
+    confirm(id);
     return say(`${it.name} has ${b.inputs.length} input${b.inputs.length !== 1 ? "s" : ""}, and your logic has ${S.n}. Choose it again to ${block ? `read its logic block ${it.block} in place of your logic` : `clear your logic and start ${it.name}`}.`, "bad");
   }
   freshLogic(); S.free = false; S.bdPick = id; applyScl(); blockList(); draw(); checkSignals(); fit();
