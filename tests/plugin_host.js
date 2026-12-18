@@ -475,6 +475,10 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
       && document.querySelector("#fnList .fnrow.on").classList.contains("fnnew") && document.getElementById("scdLine").textContent.includes("New logic, not in the SCD file")
       && document.querySelectorAll("#draw input.ti")[1].value === "DEMO1CTRL/XSWI1.Pos.stVal" && !Array.from(document.querySelectorAll("#draw text")).some((t) => / · SCD file$/.test(t.textContent))),
       await fnPage.evaluate(() => document.getElementById("formula").value + " | " + document.getElementById("scdLine").textContent));
+    await fnPage.evaluate(() => document.querySelector('#fnList [data-fn="S1/V1/B1/Interlocking/BayInterlock"]').click());
+    check("functions, page: an unchanged logic kept from a block is that block again in one click", await fnPage.evaluate(() => document.querySelector("#fnList .fnrow.on .fnn").textContent === "Interlocking"
+      && document.getElementById("scdLine").textContent.includes("Signals from the BehaviorDescription BayInterlock")), await fnPage.evaluate(() => document.getElementById("m0").textContent));
+    await fnPage.evaluate(() => document.querySelector("#fnList .fnnew").click());
     await fnPage.select("#nSel", "3"); await fnPage.evaluate(() => document.getElementById("nSel").dispatchEvent(new Event("change")));
     check("functions, page: new logic stays unbound when the inputs change", await fnPage.evaluate(() => document.getElementById("scdLine").textContent.includes("New logic, not in the SCD file")
       && !Array.from(document.querySelectorAll("#draw text")).some((t) => / · SCD file$/.test(t.textContent))));

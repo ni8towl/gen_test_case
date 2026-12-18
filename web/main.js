@@ -481,7 +481,7 @@ function freshLogic() {
 // the typed formula is only bound to the function's signals. A logic block that fits the function better is read.
 // Only work that does not fit is replaced, and drawn or typed work only on a second click, so nothing is lost unseen.
 // A second click counts only for the same function and the same work: any edit, file or input count in between asks again.
-let FN_CONFIRM = null;
+let FN_CONFIRM = null, FN_FROM = null;   // FN_FROM: the block a kept logic came from, while it is unchanged
 const workPrint = () => JSON.stringify([E.typed, $("formula").value, E.gates, E.wires, S.n, S.logicFile, S.logic && S.logic.program, S.addr, S.out]);
 function pickFunction(id) {
   const again = !!FN_CONFIRM && FN_CONFIRM.id === id && FN_CONFIRM.work === workPrint() && FN_CONFIRM.scd === S.scd; FN_CONFIRM = null;
@@ -489,8 +489,10 @@ function pickFunction(id) {
   if (!id) {
     // the work in hand stays, now unbound: its addresses are the user's to change; only an empty page starts fresh
     const kept = S.logic || (E.typed ? !!$("formula").value.trim() : !!(Object.keys(E.gates).length || E.wires.length));
+    const from = S.logic && LOGIC_FILE && S.logicFile === LOGIC_FILE.name ? S.logic.program : null;
     if (kept) { dropLogicLink(); S.origin = "drawn"; S.logicFile = null; S.bind = null; S.bdPick = null; S.plan = null; } else freshLogic();
     S.free = true; applyScl(); blockList(); draw(); checkSignals(); fit();
+    FN_FROM = from ? { program: from, work: workPrint(), file: LOGIC_FILE } : null;
     return say(kept ? "New logic, not in the SCD file. Your logic and its addresses stay, no longer bound to a function: change them as you need." : "New logic, not in the SCD file. Draw the gates and type the address in each signal tile.", "ok");
   }
   const it = fnItems().flatMap((g) => g.bays.flatMap((b) => b.items)).find((x) => x.id === id);
@@ -499,7 +501,9 @@ function pickFunction(id) {
   const drawn = E.typed ? !!$("formula").value.trim() : !!(Object.keys(E.gates).length || E.wires.length);
   // a block of the logic file for it, other than the one in use: read it, unless that replaces work drawn or typed here
   const block = it.block && LOGIC_FILE && !(S.logic && S.logicFile === LOGIC_FILE.name && S.logic.program === it.block);
-  if (block && (S.logic || !drawn || again)) { useBlock(it.block, id); draw(); checkSignals(); return; }
+  // a logic kept from that very block and not changed since is still that block: nothing of the user's is replaced
+  const same = !!FN_FROM && FN_FROM.file === LOGIC_FILE && FN_FROM.program === it.block && FN_FROM.work === workPrint();
+  if (block && (S.logic || !drawn || again || same)) { useBlock(it.block, id); draw(); checkSignals(); return; }
   const logic = S.logic && { program: S.logic.program, inputs: S.logic.inputs.map((name) => ({ name })), output: { name: S.logic.output }, outputs: (S.logic.outputs || [S.logic.output]).map((name) => ({ name })) };
   const fits = logic ? Engine.fittingBehaviors(all, logic).some((x) => x.id === id) : !drawn || Engine.shapedBehaviors(all, S.n).some((x) => x.id === id);
   if (fits) {
