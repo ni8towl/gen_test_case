@@ -29,7 +29,9 @@ const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", typ
   // when several BehaviorDescriptions fit the logic (the same interlocking in several bays): their paths, and the one the user chose
   bdChoices: [], bdPick: null, bind: null, bindNeed: 0,
   // free: the user chose "New logic, not in the SCD file": no BehaviorDescription is bound, the addresses are typed
-  free: false };
+  free: false,
+  // cmdOff: the user emptied the command on purpose (no command): no suggestion fills it
+  cmdOff: false };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
@@ -126,7 +128,7 @@ function useBlock(name, pick = null) {
   status("plcSt", `✓ ${file.name}`);
   fromGraph(plc);
   $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
-  S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, outputs: (plc.outputs || [plc.output]).map((d) => d.name), format: plc.format || "PLCopen XML" }; S.bdPick = pick; S.bind = null; S.free = false;
+  S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, outputs: (plc.outputs || [plc.output]).map((d) => d.name), format: plc.format || "PLCopen XML" }; S.bdPick = pick; S.bind = null; S.free = false; S.cmdOff = false;
   LOGIC_FILE.loaded = true; applyScl(); blockList(); fnList();
   say((many ? `The file holds ${LOGIC_FILE.names.length} logic blocks. This is ${plc.program}; choose another in the list. ` : "Logic read from the file. ") + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. `
     : S.bdChoices.length > 1 ? `${S.bdChoices.length} functions of the SCD file fit it: choose the one to test in the list of functions. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
@@ -245,7 +247,7 @@ function tile(sig, x, y, name, role, col, value, off) {
   const gate = css("--gate"), strong = css("--strong"), text = css("--text"), line = css("--line");
   return `<g${sig === "out" ? ' data-node="out" class="outtile"' : ""}><rect x="${x}" y="${y - TH / 2}" width="${TW}" height="${TH}" rx="8" fill="${gate}" stroke="${line}"/>
 <rect x="${x}" y="${y - TH / 2}" width="6" height="${TH}" rx="3" fill="${col}"/>
-<text x="${x + 16}" y="${y - 11}" font-size="12" font-weight="700" fill="${strong}">${name}</text><text x="${x + TW - 10}" y="${y - 11}" text-anchor="end" font-size="11" fill="${text}">${role}</text>
+<text x="${x + 16}" y="${y - 11}" font-size="12" font-weight="700" fill="${strong}">${name}</text><text x="${x + TW - 10}" y="${y - 11}" text-anchor="end" font-size="11" fill="${text}" data-role="${sig}">${role}</text>
 <foreignObject x="${x + 14}" y="${y - 5}" width="${TW - 24}" height="26"><input xmlns="http://www.w3.org/1999/xhtml" class="ti" data-sig="${sig}" value="${esc(value)}" spellcheck="false" placeholder="${off ? "not used" : specOf(sig) ? esc(specOf(sig)) + " · not in an IED yet" : "type the IEC 61850 address"}"${off ? " disabled" : ""}></foreignObject></g>`;
 }
 function draw() {
@@ -258,7 +260,7 @@ function draw() {
   // command lane
   s += `<rect x="8" y="10" width="${wd.w - 16}" height="64" rx="10" fill="${css("--side")}"/><text x="24" y="38" font-size="12" font-weight="700" fill="${strong}">Command signal (optional)</text>
 <text x="24" y="56" font-size="11.5" fill="${text}">${S.type === 2 ? "Type the address in the Send1 tile. Leave it empty for no command." : "Not used for the single point signal type."}</text>`;
-  s += tile("cmd", wd.w - TW - 16, 42, "Send1", "Command" + (S.cmd.trim() && S.src.cmd === "scl" ? " · suggested by the SCD file" : FROM(S.cmd, S.src.cmd)), css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
+  s += tile("cmd", wd.w - TW - 16, 42, "Send1", cmdRole(), css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
   s += `<circle cx="${TX + 6}" cy="92" r="5" fill="${css("--in")}"/><text x="${TX + 18}" y="96" font-size="12" font-weight="700" fill="${strong}">Control signals</text><text x="${TX + 118}" y="96" font-size="11.5" fill="${text}">the tool changes these</text>`;
   s += `<circle cx="${X + 6}" cy="${Y - 44}" r="5" fill="#10B981"/><text x="${X + 18}" y="${Y - 40}" font-size="12" font-weight="700" fill="${strong}">Assess signal</text><text x="${X + 106}" y="${Y - 40}" font-size="11.5" fill="${text}">the tool checks this</text>`;
   if (!E.typed) E.wires.forEach((w, i) => {
@@ -318,8 +320,11 @@ function removeSelected() {
   else { E.wires = E.wires.filter((w) => w.from !== E.sel && w.to !== E.sel); delete E.gates[E.sel]; }
   E.sel = null; say(); changed();
 }
+const cmdRole = () => "Command" + (S.cmd.trim() && S.src.cmd === "scl" ? " · suggested by the SCD file" : FROM(S.cmd, S.src.cmd));
 function setSignal(sig, value) {
-  if (sig === "out") { S.out = value; S.src.out = "manual"; suggestCmd(); } else if (sig === "cmd") { S.cmd = value; S.src.cmd = "manual"; }
+  if (sig === "out") { S.out = value; S.src.out = "manual"; suggestCmd(); showCmd(); }
+  // an empty command typed by the user is the user's choice: no command, and nothing is suggested in its place
+  else if (sig === "cmd") { S.cmd = value; S.src.cmd = "manual"; S.cmdOff = !value.trim(); }
   else if (isMore(sig)) { S.more[moreAt(sig)] = value; S.src.more[moreAt(sig)] = "manual"; }
   else { S.addr[+sig.slice(2)] = value; S.src.in[+sig.slice(2)] = "manual"; }
   S.plan = null;
@@ -402,7 +407,7 @@ function goSignal(sig) {
 // ---------------------------------------------------------------- 2 substation file: every signal is checked
 async function loadScd(file) {
   const text = await xmlText(file), r = call(() => Engine.parse(text));
-  S.scd = r.ok || null; S.hasScd = true; S.plan = null; S.free = false; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
+  S.scd = r.ok || null; S.hasScd = true; S.plan = null; S.free = false; S.cmdOff = false; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
   if (S.step === 0) { draw(); S.bd ? say(`SCD file read. The signals come from its BehaviorDescription ${S.bd.name}.`, "ok") : say(); }
 }
 // The line under the first toolbar: what the SCD file says about the logic, so the user sees it while drawing or
@@ -475,7 +480,7 @@ function freshLogic() {
   setTyped(false); $("formula").value = "";
   E.gates = {}; E.wires = []; E.out = null; E.sel = null; E.seq = 0; E.valid = false;
   S.addr = S.addr.map(() => ""); S.src.in = S.src.in.map(() => "manual"); S.out = ""; S.src.out = "manual"; S.more = []; S.src.more = [];
-  S.bind = null; S.bdPick = null; S.plan = null; S.origin = "drawn"; S.logicFile = null; status("plcSt", "");
+  S.bind = null; S.bdPick = null; S.plan = null; S.origin = "drawn"; S.logicFile = null; status("plcSt", ""); S.cmdOff = false;
 }
 // Choosing a function keeps the work in hand when it fits that function: the logic of the logic file, the drawing or
 // the typed formula is only bound to the function's signals. A logic block that fits the function better is read.
@@ -575,7 +580,7 @@ const KEEP = "stt-embed-work";
 function keepWork() {
   try {
     sessionStorage.setItem(KEEP, JSON.stringify({ v: 1,
-      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, more: S.more, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: S.logic, bdPick: S.bdPick, bind: S.bind, free: S.free },
+      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, more: S.more, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: S.logic, bdPick: S.bdPick, bind: S.bind, free: S.free, cmdOff: S.cmdOff },
       E: { gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted },
       formula: $("formula").value, name: $("name").value, plc: $("plcSt").textContent }));
   } catch (e) { /* no session storage: the work is not kept */ }
@@ -613,7 +618,7 @@ function checkedWork(w) {
       bind: s.bind && str(s.bind.key) && str(s.bind.out) && Array.isArray(s.bind.ins) && s.bind.ins.length === n && s.bind.ins.every(str)
         && (s.bind.outs === undefined || (Array.isArray(s.bind.outs) && s.bind.outs.length >= 1 && s.bind.outs.every(str)))
         ? { key: s.bind.key, ins: s.bind.ins.slice(), out: s.bind.out, ...(s.bind.outs ? { outs: s.bind.outs.slice() } : {}) } : null,
-      free: s.free === true },
+      free: s.free === true, cmdOff: s.cmdOff === true },
     E: { gates, wires: e.wires.map((x) => ({ from: x.from, to: x.to })), out: e.out ? { x: e.out.x, y: e.out.y } : null, seq: e.seq, typed: e.typed === true, valid: e.valid === true, v: { x: e.v.x, y: e.v.y, k: e.v.k }, fitted: e.fitted === true },
     formula: str(w.formula) ? w.formula : "", name: str(w.name) ? w.name : "", plc: str(w.plc) ? w.plc : "",
   };
@@ -674,8 +679,16 @@ function applyScl() { applyScl0(); suggestCmd(); scdLine(); fnList(); }
 // The command of a switchgear test is not in a BehaviorDescription. When Output1 is an interlocking node (CILO),
 // the SCD file suggests the CSWI of the same switch. Only an empty command, or one suggested before, is filled.
 const CMD_NODES = new WeakMap();
+// the Send1 tile shows the command without drawing the diagram again, so the field being typed in keeps its focus
+function showCmd() {
+  const i = document.querySelector('#draw [data-sig="cmd"]'), r = document.querySelector('#draw [data-role="cmd"]');
+  if (i && document.activeElement !== i) i.value = S.type === 2 ? S.cmd : "";
+  if (r) r.textContent = cmdRole();
+}
 function suggestCmd() {
-  if (S.type !== 2 || !S.scd || !(S.src.cmd === "scl" || !S.cmd.trim())) return;
+  // with no readable SCD file a suggestion has nothing behind it
+  if (!S.scd) { if (S.src.cmd === "scl") { S.cmd = ""; S.src.cmd = "manual"; } return; }
+  if (S.type !== 2 || !(S.src.cmd === "scl" || (!S.cmd.trim() && !S.cmdOff))) return;
   if (!CMD_NODES.has(S.scd)) CMD_NODES.set(S.scd, call(() => Engine.commandNodes(S.scd)).ok || new Map());
   const c = Engine.suggestCommand(CMD_NODES.get(S.scd), S.out);
   S.cmd = c || ""; S.src.cmd = c ? "scl" : "manual";

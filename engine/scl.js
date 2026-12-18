@@ -99,7 +99,9 @@ function signalProblem(name, address, seen, nodes, { lnTypes, kinds }) {
 }
 /**
  * The control logical nodes (CSWI) of the SCD file, by device part (IED name and logical device instance).
- * @param {XMLDocument} doc @returns {Map<string, {prefix: string, inst: string}[]>}
+ * Two IEDs can give the same device part (IED AA1 with logical device D1Q01, and IED AA1D1 with Q01): each entry
+ * keeps its IED and logical device, so such a device part can be seen as unclear.
+ * @param {XMLDocument} doc @returns {Map<string, {prefix: string, inst: string, ied: string, ld: string}[]>}
  */
 export function commandNodes(doc) {
   const ns = doc.documentElement.namespaceURI || null, out = new Map();
@@ -108,22 +110,25 @@ export function commandNodes(doc) {
     if (ln.localName !== "LN" || attr(ln, "lnClass") !== "CSWI") continue;
     const key = `${attr(ied, "name")}${attr(ld, "inst")}`;
     if (!out.has(key)) out.set(key, []);
-    out.get(key).push({ prefix: attr(ln, "prefix"), inst: attr(ln, "inst") });
+    out.get(key).push({ prefix: attr(ln, "prefix"), inst: attr(ln, "inst"), ied: attr(ied, "name"), ld: attr(ld, "inst") });
   }
   return out;
 }
 /**
  * The command a switchgear interlocking test most likely sends: the CSWI that controls the switch whose
- * interlocking node (CILO) gives the assessed output. It sits in the same logical device; when there are several,
- * the one with the prefix and instance of the CILO, else none. Only a suggestion: the user can change it.
- * @param {Map<string, {prefix: string, inst: string}[]>} nodes  see commandNodes
+ * interlocking node (CILO) gives the assessed output. It sits in the same logical device and, when the CILO has a
+ * prefix, has that prefix too. Of several, the one with the instance of the CILO; else none. None either when the
+ * device part names more than one logical device. Only a suggestion: the user can change it.
+ * @param {Map<string, {prefix: string, inst: string, ied: string, ld: string}[]>} nodes  see commandNodes
  * @param {string} output  the address of Output1, for example AA1D1Q01Q1QB1/CILO1.EnaCls.stVal
  * @returns {string|null}  for example AA1D1Q01Q1QB1/CSWI1.Pos
  */
 export function suggestCommand(nodes, output) {
   const m = /^([^/]+)\/(\w*?)CILO(\d*)\./.exec(String(output || "").trim());
   if (!m) return null;
-  const [, device, prefix, inst] = m, list = nodes.get(device) || [];
+  const [, device, prefix, inst] = m, all = nodes.get(device) || [];
+  if (new Set(all.map((c) => c.ied + "\u0000" + c.ld)).size > 1) return null;
+  const list = prefix ? all.filter((c) => c.prefix === prefix) : all;
   const pick = list.find((c) => c.prefix === prefix && c.inst === inst) || (list.length === 1 ? list[0] : null);
   return pick ? `${device}/${pick.prefix}CSWI${pick.inst}.Pos` : null;
 }

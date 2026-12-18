@@ -166,6 +166,14 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     check("command: none suggested for a single point test", single.command.address === "");
     const edited = Model.applyScl(Model.setFormula(bound, "Input1 or Input2"), cread);
     check("command: the suggestion stays a suggestion when the formula changes", edited.command.address === "DEMO1CTRL/CSWI1.Pos" && edited.command.source === "scl");
+    const off = Model.applyScl(Model.setAddress(bound, "cmd", ""), cread);
+    check("command: an empty command typed by the user stays empty", off.command.address === "" && off.commandOff && Model.planSignals(off).command === null);
+    check("command: a new function may suggest again", Model.chooseFunction(off, "S1/V1/B1/Interlocking/BayInterlock", cread).command.address === "DEMO1CTRL/CSWI1.Pos");
+    check("command: with no document the suggestion goes", Model.suggestCommand(bound, Model.readDocument(null)).command.address === "");
+    const pfx = Engine.commandNodes(withCswi('<LN prefix="QA1" lnClass="CSWI" inst="1" lnType="CSWI_T"/>'));
+    check("command: a single CSWI with another prefix is not suggested", Engine.suggestCommand(pfx, "DEMO1CTRL/QB1CILO1.EnaCls.stVal") === null);
+    const clash = new Map([["AA1D1Q01", [{ prefix: "", inst: "1", ied: "AA1", ld: "D1Q01" }, { prefix: "", inst: "1", ied: "AA1D1", ld: "Q01" }]]]);
+    check("command: a device part of two logical devices gives none", Engine.suggestCommand(clash, "AA1D1Q01/CILO1.EnaCls.stVal") === null);
     const gone = Model.applyScl(Model.setAddress(bound, "out", "DEMO1CTRL/XSWI1.Pos.stVal"), cread);
     check("command: the suggestion goes when Output1 is no interlocking node", gone.command.address === "" && gone.command.source !== "scl");
   }

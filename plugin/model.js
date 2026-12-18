@@ -26,6 +26,7 @@ const NAME_RULE = /[\\/:*?"<>|]/;
 //   notes      why the open document gives no address for a signal, by key ("in0".., "out")
 //   choices    the paths of the BehaviorDescriptions that fit the logic, when there are several
 //   pick       the path the user chose among them, or null
+//   commandOff true when the user emptied the command on purpose: no command is suggested in its place
 //   free       true when the user chose "New logic, not in the SCD file": no BehaviorDescription is bound
 
 const controlSignal = (i, address = "", source = "manual") => Engine.makeSignal({ role: "control", variable: "Input" + (i + 1), address, source });
@@ -38,7 +39,7 @@ export function newState(n = 2) {
     assess: Engine.makeSignal({ role: "assess", variable: "Output1" }),
     command: Engine.makeSignal({ role: "command", variable: "Send1" }),
     more: [], moreNames: [],
-    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null, bind: null, need: 0, free: false,
+    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null, bind: null, need: 0, free: false, commandOff: false,
   };
 }
 /** The number of inputs a typed formula names: the highest Input number in it, 0 when there is none or too many. */
@@ -87,7 +88,7 @@ export function loadLogic(state, plcDoc, fileName, read = null, program = null, 
     names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
     control: plc.inputs.map(own), assess: own(plc.output), spare: [],
     more: (plc.outputs || []).slice(1).map(own), moreNames: (plc.outputs || []).slice(1).map((s) => s.name),
-    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", outputs: (plc.outputs || [plc.output]).map((s) => s.name), format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick, bind: null, free: false };
+    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", outputs: (plc.outputs || [plc.output]).map((s) => s.name), format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick, bind: null, free: false, commandOff: false };
   return read ? applyScl(next, read) : next;
 }
 /**
@@ -106,7 +107,10 @@ export const applyScl = (state, read) => suggestCommand(applyScl0(state, read), 
  */
 export function suggestCommand(state, read) {
   const cmd = state.command;
-  if (state.testType !== "switchgear" || !read || !read.scl || !(cmd.source === "scl" || !cmd.address.trim())) return state;
+  // with no document a suggestion has nothing behind it
+  if (!read || !read.scl) return cmd.source === "scl" ? { ...state, command: Engine.makeSignal({ role: cmd.role, variable: cmd.variable }) } : state;
+  // an empty command typed by the user is the user's choice (commandOff): no command, nothing suggested in its place
+  if (state.testType !== "switchgear" || !(cmd.source === "scl" || (!cmd.address.trim() && !state.commandOff))) return state;
   const c = Engine.suggestCommand(read.commands || new Map(), state.assess.address);
   const next = Engine.makeSignal({ role: cmd.role, variable: cmd.variable, address: c || "", source: c ? "scl" : "manual" });
   return next.address === cmd.address && next.source === cmd.source ? state : { ...state, command: next };
@@ -202,7 +206,8 @@ export function signalAt(state, key) {
 export const signalKeys = (state) => state.control.map((_, i) => "in" + i).concat(["out"], state.more.map((_, k) => "o" + (k + 2)), ["cmd"]);
 /** The state after the user typed or picked an address. Its source is then "manual". */
 export function setAddress(state, key, address) {
-  return withSignal(state, key, Engine.withAddress(signalAt(state, key), address, "manual"));
+  const next = withSignal(state, key, Engine.withAddress(signalAt(state, key), address, "manual"));
+  return key === "cmd" ? { ...next, commandOff: !String(address).trim() } : next;
 }
 export function setTestType(state, testType) {
   if (!Engine.TEST_TYPES.includes(testType)) throw new TypeError("Unknown test type: " + testType);

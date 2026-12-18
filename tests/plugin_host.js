@@ -96,6 +96,11 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await page.waitForFunction(() => window.host.element.shadowRoot.getElementById("doc").textContent.includes("mapped logical nodes"));
     const docBefore = await page.evaluate(() => window.host.text());
     check("document open: read", /16 IEDs, \d+ mapped logical nodes/.test(await text("doc")), await text("doc"));
+    // the short screen suggests the command of the switch whose interlocking gives Output1; an emptied command stays empty
+    check("command, short screen: suggested from the open document", await shadow((root) => root.querySelector('input[data-key="cmd"]').value === "AA1D1Q01Q1QB1/CSWI1.Pos" && root.querySelector('[data-src="cmd"]').textContent === "suggested"),
+      await shadow((root) => root.querySelector('input[data-key="cmd"]').value + " | " + root.querySelector('[data-src="cmd"]').textContent));
+    await type("cmd", ""); await new Promise((r) => setTimeout(r, 500));
+    check("command, short screen: a command emptied by the user stays empty", await shadow((root) => root.querySelector('input[data-key="cmd"]').value === "" && root.querySelector('[data-src="cmd"]').textContent === ""));
     await type("cmd", COMMAND);
     check("document open: every signal found", (await text("sum")).startsWith("All 8 signals are in the open document. Device under test: AA1D1Q01Q1")
       && await shadow((root) => Array.from(root.querySelectorAll("[data-res]")).every((r) => r.textContent === "✓ found")));
@@ -475,7 +480,27 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await cmdPage.evaluate(() => document.querySelector('#seg button[data-t="2"]').click());
     ct = await cmdTile();
     check("command, page: a command typed by the user stays", ct.value === "AA1D1Q01Q1QB1/CSWI2.Pos" && !ct.label.includes("suggested") && cmdPage.errors.length === 0, JSON.stringify(ct) + cmdPage.errors.join(" | "));
+    // emptied on purpose: no command, also after the signal check
+    await cmdPage.evaluate(() => { const i = document.querySelector('#draw [data-sig="cmd"]'); i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); });
+    await cmdPage.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
+    await cmdPage.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
+    check("command, page: a command emptied by the user stays empty", (await cmdTile()).value === "" && await cmdPage.evaluate(() => !document.getElementById("chk").textContent.includes("Send1")));
     await cmdPage.close();
+    // the suggestion follows Output1, and the tile shows it at once
+    const cmd2 = await browser.newPage();
+    await watch(cmd2);
+    await cmd2.goto(base + "/index.html");
+    await cmd2.waitForFunction(() => window.logicTestStarted);
+    await (await cmd2.$("#scdFile0")).uploadFile(path.join(ROOT, "examples", "20261217_NUCBX1.scd"));
+    await (await cmd2.$("#plcFile")).uploadFile(LOGIC);
+    await cmd2.waitForFunction(() => document.querySelector('#draw [data-sig="cmd"]').value !== "");
+    await cmd2.evaluate(() => { const i = document.querySelector('#draw [data-sig="out"]'); i.value = "AA1D1Q01Q1QB1/XSWI1.Pos.stVal"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+    check("command, page: the suggestion goes when Output1 is no interlocking node, the tile shows it", await cmd2.evaluate(() => document.querySelector('#draw [data-sig="cmd"]').value === ""
+      && document.querySelector('#draw [data-role="cmd"]').textContent === "Command"));
+    await cmd2.evaluate(() => { const i = document.querySelector('#draw [data-sig="out"]'); i.value = "AA1D1Q01Q1QB1/CILO1.EnaOpn.stVal"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+    check("command, page: and comes back with the interlocking node", await cmd2.evaluate(() => document.querySelector('#draw [data-sig="cmd"]').value === "AA1D1Q01Q1QB1/CSWI1.Pos"
+      && document.querySelector('#draw [data-role="cmd"]').textContent === "Command · suggested by the SCD file") && cmd2.errors.length === 0, cmd2.errors.join(" | "));
+    await cmd2.close();
     // the function list of the page: a function chosen first keeps its place when the logic file comes, new logic binds nothing
     const fnPage = await browser.newPage();
     await watch(fnPage);
