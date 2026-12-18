@@ -217,6 +217,11 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     check("many blocks (PLCopen): a name that is not there is said", missing === "The file has no logic block named Nope.", missing);
     const fb = base10.match(/<FunctionBlock [\s\S]*?<\/FunctionBlock>/)[0], fbName = fb.match(/<FunctionBlock [^>]*name="([^"]*)"/)[1];
     const fb2 = fb.replace(`name="${fbName}"`, 'name="OtherBay"'), doc10 = parse(base10.replace(fb, fb + fb2));
+    // a unit that writes no output is not a logic block, whatever else is wrong in it
+    const helper = '<FunctionBlock name="Helper"><Parameters><InputVars><Variable name="A"/></InputVars></Parameters></FunctionBlock>';
+    check("many blocks (IEC 61131-10): a unit that writes no output is not listed", E.logicBlocks(parse(base10.replace(fb, fb + helper))).join() === fbName);
+    let dup = ""; try { E.logicBlocks(parse(plc.replace(pou, pou + pou.replace(`name="${name}"`, `name="${name.toLowerCase()}"`)))); } catch (e) { dup = e.message; }
+    check("many blocks: two blocks of one name (case ignored) are refused", dup === `The file has two logic blocks named ${name} and ${name.toLowerCase()}. Give each block its own name.`, dup);
     check("many blocks (IEC 61131-10): both blocks named and read", E.logicBlocks(doc10).join() === `${fbName},OtherBay` && E.readPlcAll(doc10).every((x) => x.logic && x.logic.format === "IEC 61131-10") && E.readPlc(doc10, "otherbay").program === "OtherBay");
   }
 

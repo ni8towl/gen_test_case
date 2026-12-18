@@ -78,23 +78,27 @@ const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").repl
 // memory only (not with the saved work), so the list of blocks shows until the page is reloaded.
 let LOGIC_FILE = null;
 async function loadPlc(file) {
-  const text = await xmlText(file), parsed = call(() => Engine.parse(text));
-  const names = parsed.ok ? (call(() => Engine.logicBlocks(parsed.ok)).ok || []) : [];
+  const text = await xmlText(file), parsed = call(() => Engine.parse(text)), listed = parsed.ok ? call(() => Engine.logicBlocks(parsed.ok)) : parsed;
+  const names = listed.ok || [];
   if (!names.length) {
-    const r = parsed.ok ? call(() => Engine.readPlc(parsed.ok)) : parsed;
+    const r = !listed.ok ? listed : call(() => Engine.readPlc(parsed.ok));
     status("plcSt", "✕ not readable", true); LOGIC_FILE = null; blockList();
     return say((r && r.problem) || "This file is not a PLCopen XML export.");
   }
   LOGIC_FILE = { name: file.name, doc: parsed.ok, names };
   // the first block that fits a BehaviorDescription of the SCD file, else the first block of the file
-  const fits = S.scd ? names.find((n) => behaviorsOf(S.scd).some((b) => b.name.toUpperCase() === String(n).toUpperCase())) : null;
-  useBlock(fits || names[0]);
+  // that can be tested; a broken block is shown first only when no block of the file can be tested
+  const fits = S.scd ? names.filter((n) => behaviorsOf(S.scd).some((b) => b.name.toUpperCase() === String(n).toUpperCase())) : [];
+  const order = fits.concat(names.filter((n) => !fits.includes(n)));
+  useBlock(order.find((n) => { const r = call(() => Engine.readPlc(parsed.ok, n)); return r.ok && !r.ok.unsupported.length; }) || order[0]);
 }
 // the list of the blocks of the file, when it holds more than one
 function blockList() {
   const sel = $("blockSel"), many = LOGIC_FILE && LOGIC_FILE.names.length > 1;
   sel.hidden = !many; if (!many) return;
-  sel.innerHTML = (S.logic ? "" : '<option value="">Choose a logic block</option>') + LOGIC_FILE.names.map((n) => `<option value="${esc(n)}"${S.logic && S.logic.program === n ? " selected" : ""}>${esc(n)}</option>`).join("");
+  // the block shown is selected only when the diagram holds a block of this file; else the list asks for one
+  const cur = S.logic && S.logicFile === LOGIC_FILE.name && LOGIC_FILE.names.includes(S.logic.program) ? S.logic.program : null;
+  sel.innerHTML = (cur ? "" : '<option value="">Choose a logic block</option>') + LOGIC_FILE.names.map((n) => `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("");
   sel.setAttribute("aria-label", `Logic block (${LOGIC_FILE.names.length} in the file)`);
 }
 function useBlock(name) {

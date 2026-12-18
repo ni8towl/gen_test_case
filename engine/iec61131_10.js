@@ -149,15 +149,20 @@ export function read61131_10(doc, program = null) {
   throw new PlanError(program == null ? "No function block with a connected output variable was found in this file." : `The file has no logic block named ${program} with a connected output.`);
 }
 const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
+// a unit writes an output when a DataSink of its function block diagram names one of its output variables
+function writesOutput(unit) {
+  const params = kid(unit, "Parameters");
+  const outs = new Set((params ? all(params, "OutputVars").flatMap((g) => kids(g, "Variable").map((v) => String(attr(v, "name")).toUpperCase())) : []));
+  return all(unit, "BodyContent").some((body) => kindOf(body) === "FBD" && all(body, "FbdObject").some((o) => kindOf(o) === "DataSink"
+    && outs.has(String(attr(o, "identifier")).toUpperCase()) && !!sourceOf(kid(o, "ConnectionPointIn"))));
+}
 /**
- * The names of the function blocks and programs of the file that write an output variable, in the order of the file.
- * A block that writes one but cannot be read is still named: reading it on its own then gives its problem.
+ * The names of the function blocks and programs that write an output variable: the function blocks first, then the
+ * programs, each in the order of the file. A block that writes one but cannot be read is still named: reading it on
+ * its own then gives its problem.
  * @param {XMLDocument} doc
  * @returns {string[]}
  */
 export function blocks61131_10(doc) {
-  const NONE = /^The file has no logic block named /;
-  return all(doc, "FunctionBlock").concat(all(doc, "Program")).map((u) => attr(u, "name")).filter((name) => {
-    try { read61131_10(doc, name); return true; } catch (e) { return !(e instanceof PlanError && NONE.test(e.message)); }
-  });
+  return all(doc, "FunctionBlock").concat(all(doc, "Program")).filter(writesOutput).map((u) => attr(u, "name"));
 }

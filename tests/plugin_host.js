@@ -430,6 +430,11 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await pick("Broken"); await new Promise((r) => setTimeout(r, 300));
     check("many blocks, website: a block that cannot be read says so, by name", (await first.evaluate(() => document.getElementById("m0").textContent)).startsWith("The logic block Broken: "));
     await pick("Second"); await new Promise((r) => setTimeout(r, 300));
+    // a file whose first block cannot be read: the first block that can is shown
+    const brokenFirst = path.join(work, "BrokenFirst.xml"), threeText = fs.readFileSync(threeBlocks, "utf8"), bPou = threeText.match(/<pou name="Broken"[\s\S]*?<\/pou>/)[0];
+    fs.writeFileSync(brokenFirst, threeText.replace(bPou, "").replace(pouOne, bPou + pouOne));
+    await (await first.$("#plcFile")).uploadFile(brokenFirst); await new Promise((r) => setTimeout(r, 600));
+    check("many blocks, website: a broken first block is passed over", await first.evaluate(() => document.getElementById("blockSel").value === "SYNTHETIC" && document.getElementById("m0").textContent.startsWith("The file holds 3 logic blocks. This is SYNTHETIC")));
     await first.evaluate(() => document.getElementById("clear").click());
     check("many blocks, website: after an edit the list stays, and asks for a block", await first.evaluate(() => { const sel = document.getElementById("blockSel"); return !sel.hidden && sel.options[0].value === "" && sel.options.length === 4; }) && first.errors.length === 0, first.errors.join(" | "));
 

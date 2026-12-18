@@ -102,14 +102,18 @@ export function readPlc(doc, program = null) {
   return readPou(pou);
 }
 /**
- * The names of the logic blocks of a file (POUs that write an output, or for IEC 61131-10 function blocks and
- * programs that write one), in the order of the file. A file exported from a whole project holds many.
+ * The names of the logic blocks of a file: for PLCopen XML the POUs that write an output, in the order of the file;
+ * for IEC 61131-10 see blocks61131_10. A file exported from a whole project holds many. Two blocks with one name
+ * (case ignored) are refused, since a block is chosen by its name.
  * @param {XMLDocument} doc
  * @returns {string[]}
  */
 export function logicBlocks(doc) {
-  if (is61131_10(doc)) return blocks61131_10(doc);
-  return all(doc, "pou").filter((p) => all(p, "outVariable").length).map((p) => attr(p, "name"));
+  const names = is61131_10(doc) ? blocks61131_10(doc) : all(doc, "pou").filter((p) => all(p, "outVariable").length).map((p) => attr(p, "name"));
+  // a block is chosen by its name, case ignored as in IEC 61131-3: two blocks of one name cannot both be reached
+  const seen = new Map();
+  for (const n of names) { const k = String(n).toUpperCase(); if (seen.has(k)) throw new PlanError(`The file has two logic blocks named ${seen.get(k)} and ${n}. Give each block its own name.`); seen.set(k, n); }
+  return names;
 }
 /**
  * Every logic block of a file, each read on its own: one that cannot be read gives its problem, the others still come.
