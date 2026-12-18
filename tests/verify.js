@@ -56,6 +56,32 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
     report(".xls: another file is refused", refused);
   }
 
+  // ---- the aView pair in parts: a test of single points only, or of measured values only, is read just the same
+  {
+    const A = ["examples", "signal_verification", "ds_agile_aview"], av = V.SOURCES.hmi.find((x) => x.id === "ds_agile_aview");
+    const rec = await scout.readFile(bytes(...A, "test_record_stationscout.xlsx")), hmi = av.readFile(bytes(...A, "hmi_event_list_ds_agile_aview.xls"));
+    const part = (keep) => V.compare({ ...rec, steps: rec.steps.filter(keep) }, hmi);
+    const leds = part((st) => /^(true|false)$/i.test(st.value)), meas = part((st) => st.num !== null);
+    report("aView, single points only: found by ON and OFF", !leds.problem && leds.count.steps === 8 && leds.count.found === 8 && leds.count.wrong === 0, JSON.stringify(leds.count || leds.problem));
+    report("aView, measured values only: found by the number in brackets", !meas.problem && meas.count.steps === 18 && meas.count.found === 18 && meas.count.wrong === 0
+      && meas.findings.some((f) => f.title === "The HMI writes 18 measured values with a state word: NORM (17), LIML (1)."), JSON.stringify(meas.count || meas.problem));
+    // two switches shown the wrong way round: a swap, never "the HMI's own name for the state"
+    const swap = { ...hmi, rows: hmi.rows.map((r) => /\.89A?\.POSITION$/.test(r[3]) ? r.map((c) => c === "Open" ? "Closed" : c === "Closed" ? "Open" : c) : r) };
+    const sw = V.compare(rec, swap), titles = sw.findings.map((f) => f.title);
+    report("aView, swapped positions are named as a swap", titles.includes('Value "Open" appeared in the HMI as "Closed", another value of the same signal.') && titles.includes('Value "Closed" appeared in the HMI as "Open", another value of the same signal.')
+      && !sw.findings.some((f) => /Open|Closed/.test(f.title) && /own name/.test(f.detail)), titles.join(" | "));
+    // damaged files end with an error, quickly: a loop in the sector chains, huge counts and sizes, random bytes
+    const good = bytes(...A, "hmi_event_list_ds_agile_aview.xls"), dv = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
+    const bad = [];
+    { const b = good.slice(); dv(b).setUint32(0x44, 0, true); dv(b).setUint32(0x48, 0xFFFFFFFF, true); bad.push(b); }      // a DIFAT chain with a huge count
+    { const b = good.slice(); dv(b).setUint32(0x4C, 0xFFFFFFF0, true); bad.push(b); }                                          // a sector table outside the file
+    for (let k = 0; k < 300; k++) { const b = good.slice(); let seed = k * 7919 + 1; for (let j = 0; j < 8; j++) { seed = (seed * 1103515245 + 12345) % 2147483648; b[seed % b.length] = seed & 255; } bad.push(b); }
+    const t0 = Date.now(); let crashed = "";
+    for (const b of bad) { try { V.xlsRows(b); } catch (e) { if (!(e instanceof Error) || /Maximum call stack|Invalid array length|out of memory/i.test(e.message)) crashed = e.message; } }
+    report(".xls: damaged files end with an error, quickly", !crashed && Date.now() - t0 < 10000, (Date.now() - t0) + " ms " + crashed);
+    report(".xls: bracketed names are not numbers", V.innerNumber("Feeder (2)") === null && V.innerNumber("Pos (1)") === null && V.innerNumber("INVALID [400.00 kV]") === 400);
+  }
+
   // ---- the library of HMI examples: every folder must give its expected report, and every HMI in the drop-down must have a folder
   const library = path.join(ROOT, "examples", "signal_verification"), folders = fs.readdirSync(library).filter((d) => fs.existsSync(path.join(library, d, "expected.json")));
   for (const dir of folders) {

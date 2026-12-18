@@ -82,7 +82,7 @@
     const roleName = (role) => V.ROLES.find((x) => x[0] === role)[1];
     const used = r.roles ? r.roles.map((role, c) => (role ? `column ${c + 1} is ${roleName(role)}` : "")).filter(Boolean).join(", ") : "";
     el("vReadSum").innerHTML = (r.problem ? `<b class="warnt">${esc(r.problem)}</b>` : `<b>${r.sure || T.roles ? "The tool read the file like this:" : "Please check this reading:"}</b> ${esc(used)}.`) +
-      `<br>Encoding ${esc(t.encoding)}, separator ${esc(t.separator)}${r.order ? ", dates " + ORDERS[r.order] : ""}.` +
+      `<br>${t.excel ? "Read as an Excel file" : `Encoding ${esc(t.encoding)}, separator ${esc(t.separator)}`}${r.order ? ", dates " + ORDERS[r.order] : ""}.` +
       (T.stored ? "<br>The column choice you confirmed for an earlier file is used." : T.roles ? "<br>You set the columns by hand." : "") +
       ((r.notes || []).length ? `<ul class="ev">${r.notes.map((n) => `<li class="warnt">${esc(n)}</li>`).join("")}</ul>` : "");
     const open = T.open || !!r.problem || !(r.sure || T.roles);
@@ -96,8 +96,8 @@
     el("vRead").innerHTML = `<div class="tw"><table class="rt ct"><tr>${roles.map((role, c) => `<th><span class="cn">Column ${c + 1}</span><select data-c="${c}">${V.ROLES.map(([id, name]) => `<option value="${id}"${id === role ? " selected" : ""}>${name}</option>`).join("")}</select></th>`).join("")}</tr>` +
       pick.map((i) => `<tr>${t.rows[i].map((cell) => `<td>${shown(cell)}</td>`).join("")}</tr>`).join("") + "</table></div>" +
       `<div class="pick rd">${r.orders && r.orders.length > 1 ? `<span>Dates</span><select id="vOrder">${r.orders.map((o) => `<option value="${o}"${o === r.order ? " selected" : ""}>${ORDERS[o]}</option>`).join("")}</select>` : ""}` +
-      `<span>Encoding</span><select id="vEnc">${[["", "found by the tool"], ["utf-8", "UTF-8"], ["utf-16le", "UTF-16"], ["windows-1252", "Windows ANSI"]].map(([id, name]) => `<option value="${id}"${(T.forced.encoding || "") === id ? " selected" : ""}>${name}</option>`).join("")}</select>` +
-      `<span>Separator</span><select id="vSep">${["", "semicolon", "comma", "tab", "bar"].map((id) => `<option value="${id}"${(T.forced.separator || "") === id ? " selected" : ""}>${id || "found by the tool"}</option>`).join("")}</select>` +
+      (t.excel ? "" : `<span>Encoding</span><select id="vEnc">${[["", "found by the tool"], ["utf-8", "UTF-8"], ["utf-16le", "UTF-16"], ["windows-1252", "Windows ANSI"]].map(([id, name]) => `<option value="${id}"${(T.forced.encoding || "") === id ? " selected" : ""}>${name}</option>`).join("")}</select>` +
+      `<span>Separator</span><select id="vSep">${["", "semicolon", "comma", "tab", "bar"].map((id) => `<option value="${id}"${(T.forced.separator || "") === id ? " selected" : ""}>${id || "found by the tool"}</option>`).join("")}</select>`) +
       `<button class="btn sm" id="vAuto"${T.roles || T.forced.encoding || T.forced.separator ? "" : " hidden"}>Let the tool decide again</button><span class="hint">${plural(t.rows.length, "line")} in the file. A few are shown.</span></div>`;
   }
   // A text with its spaces at the start and the end made visible.
@@ -111,7 +111,7 @@
   const SIGN = { found: "✓", differs: "≈", wrong: "≠", missing: "✕" }, WORST = ["found", "differs", "wrong", "missing"];
   function readingLine() {
     const r = T.result, name = (role) => V.ROLES.find((x) => x[0] === role)[1];
-    return `Encoding ${T.table.encoding}, separator ${T.table.separator}, dates ${ORDERS[r.order]}. ` + r.roles.map((role, c) => (role ? `Column ${c + 1}: ${name(role)}` : "")).filter(Boolean).join(". ") + ".";
+    return `${T.table.excel ? "Read as an Excel file" : `Encoding ${T.table.encoding}, separator ${T.table.separator}`}, dates ${ORDERS[r.order]}. ` + r.roles.map((role, c) => (role ? `Column ${c + 1}: ${name(role)}` : "")).filter(Boolean).join(". ") + ".";
   }
   // bad: a step is missing or wrong. warn: a text differs, or the pairing is not certain. clean: nothing to look at.
   const state = (s) => (s.variable === null || s.rows.some((x) => x.verdict === "missing" || x.verdict === "wrong") ? "bad" : s.rows.some((x) => x.verdict === "differs" || x.step.failed) || s.unsure || s.weak ? "warn" : "clean");

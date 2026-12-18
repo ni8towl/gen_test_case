@@ -4,7 +4,7 @@
   "testFile": "test_record_stationscout.xlsx",
   "steps": 54,
   "found": 47,
-  "differs": 15,
+  "differs": 33,
   "missing": 0,
   "wrong": 7,
   "variables": [
@@ -27,5 +27,5 @@
     "STATION.400kV.B401_LINE1.METERING.Y-B VOLTAGE",
     "STATION.400kV.B401_LINE1.METERING.B-R VOLTAGE"
   ],
-  "verdicts": "fwdf fwdf fwdf fwdf fwdf fwdf fwdf dd dd dd dd fff fff fff fff ff ff ff"
+  "verdicts": "fwdf fwdf fwdf fwdf fwdf fwdf fwdf dd dd dd dd ddd ddd ddd ddd dd dd dd"
 }

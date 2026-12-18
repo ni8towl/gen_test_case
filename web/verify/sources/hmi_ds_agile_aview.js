@@ -11,7 +11,7 @@ Verify.register({
     if (bytes.length >= 8 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0) {
       const rows = Verify.xlsRows(bytes), width = Math.max(0, ...rows.map((r) => r.length));
       for (const r of rows) while (r.length < width) r.push("");
-      return { rows: rows.filter((r) => r.some((c) => String(c).trim() !== "")), separator: "none", width, encoding: "Excel 97-2003 workbook" };
+      return { rows: rows.filter((r) => r.some((c) => String(c).trim() !== "")), separator: "none", width, encoding: "Excel 97-2003 workbook", excel: true };
     }
     const { text, encoding } = Verify.decode(bytes, forced.encoding);
     return { ...Verify.delimited(text, forced.separator), encoding };

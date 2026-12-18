@@ -98,11 +98,21 @@ const Verify = (() => {
   }
   // The number in a text such as "NORM [400.00 kV]" or "LIML [0.00 Hz]": an HMI that writes a state word, then the
   // measured value and its unit in brackets. Only that form counts, so a name such as "Bay 2" is never read as a number.
-  const BRACKETED = /^[A-Za-z_]*(?:\s+[A-Za-z_]+)*\s*[[(]\s*([-+]?(?:\d[\d.,]*|[.,]\d+)(?:e[-+]?\d+)?)\s*[A-Za-z\u00b5\u03a9\u00b0%/]{0,6}\s*[\])]$/i;
-  function innerNumber(s) { const m = BRACKETED.exec(String(s).trim()); return m ? number(m[1]) : null; }
+  // Only square brackets count: "Feeder (2)" or "Pos (1)" are names. The state word is kept, so the report can show it.
+  const BRACKETED = /^([A-Za-z_]*(?:\s+[A-Za-z_]+)*)\s*\[\s*([-+]?(?:\d[\d.,]*|[.,]\d+)(?:e[-+]?\d+)?)\s*[A-Za-z\u00b5\u03a9\u00b0%/]{0,6}\s*\]$/i;
+  function innerNumber(s) { const m = BRACKETED.exec(String(s).trim()); return m ? number(m[2]) : null; }
+  const stateWord = (s) => { const m = BRACKETED.exec(String(s).trim()); return m ? m[1].trim() : ""; };
   // Words an HMI may write for a binary state the test set writes as True or False.
   const BOOLEAN = { true: ["on", "true"], false: ["off", "false"] };
   const sameState = (hmi, sent) => !!BOOLEAN[sent] && BOOLEAN[sent].includes(hmi);
+  // Whether an HMI cell shows a value the test set sent: the same text, an ON/OFF state word, the same number, or the
+  // number in brackets. Used to find the columns as well as to pair the steps, so the two never disagree.
+  const showsValue = (cell, stepNorm, stepNum, rel) => {
+    const n = norm(cell); if (n !== "" && (n === stepNorm || sameState(n, stepNorm))) return true;
+    if (stepNum === null) return false;
+    const x = number(cell) !== null ? number(cell) : innerNumber(cell);
+    return x !== null && numbersEqual(x, stepNum, rel);
+  };
   const numbersEqual = (a, b, rel) => Math.abs(a - b) <= rel * Math.max(Math.abs(a), Math.abs(b)) + 1e-12;
   const alnum = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
   // Says in words how two texts differ when they are the same apart from spaces and capital letters.
@@ -182,11 +192,11 @@ const Verify = (() => {
         const st = stamp(cell);
         if (!st && r === lead && lead < 2) lead++;          // up to two heading lines above the events
         if (st) { f.stamps++; if (!st.fixed) { f.open++; if (st.a > 12) f.aBig = true; if (st.b > 12) f.bBig = true; } if (st.frac) f.frac = true; continue; }
-        seen.add(norm(cell)); const n = number(cell); if (n !== null) { f.numbers++; seenNumbers.push(n); }
+        seen.add(norm(cell)); const n = number(cell); if (n !== null) { f.numbers++; seenNumbers.push(n); } else { const b = innerNumber(cell); if (b !== null) seenNumbers.push(b); }
         if (refs.length) { const a = alnum(cell); if (a.length >= 6 && refs.some((r) => a.includes(r) || r.includes(a))) f.refs++; }
       }
       f.isTime = f.stamps > 0 && f.filled >= table.rows.length / 2 && f.stamps >= (f.filled - lead) * 0.9;
-      for (const s of record.steps) { const n = number(s.value); if (seen.has(norm(s.value)) || (n !== null && seenNumbers.some((x) => numbersEqual(x, n, 0.001)))) f.found.add(s.n); }
+      for (const s of record.steps) { const n = number(s.value); if (seen.has(norm(s.value)) || (BOOLEAN[norm(s.value)] || []).some((w) => seen.has(w)) || (n !== null && seenNumbers.some((x) => numbersEqual(x, n, 0.001)))) f.found.add(s.n); }
       f.orders = !f.open ? ["ymd"] : f.aBig && !f.bBig ? ["dmy"] : f.bBig && !f.aBig ? ["mdy"] : ["mdy", "dmy"];
       facts.push(f);
     }
@@ -338,7 +348,7 @@ const Verify = (() => {
         const t = millis(st, order); if (isNaN(t)) return;
         const text = col("text") >= 0 ? row[col("text")] : "", value = col("value") >= 0 ? row[col("value")] : "";
         const variable = varCol >= 0 ? row[varCol].trim() : "";
-        const ev = { t, row: r, text, norm: norm(text), textNum: number(text) !== null ? number(text) : innerNumber(text), value, num: number(value), variable, ident: refCol >= 0 && refCol !== varCol ? row[refCol] : variable };
+        const ev = { t, row: r, text, norm: norm(text), textNum: number(text) !== null ? number(text) : innerNumber(text), value, num: number(value) !== null ? number(value) : innerNumber(value), variable, ident: refCol >= 0 && refCol !== varCol ? row[refCol] : variable };
         const f = col("field") >= 0 ? stamp(row[col("field")]) : null; ev.field = f ? millis(f, facts[col("field")].orders.includes(order) ? order : facts[col("field")].orders[0]) : NaN;
         if (varCol >= 0 && ev.variable === "") return;
         all.push(ev);
@@ -354,7 +364,7 @@ const Verify = (() => {
     let varCols;
     if (opts.roles) varCols = [col("variable")];
     else {
-      const relevant = table.rows.filter((row) => main >= 0 && row[main].trim() !== "" && record.steps.some((s) => norm(row[main]) === s.norm || (s.num !== null && number(row[main]) !== null && numbersEqual(number(row[main]), s.num, rel))));
+      const relevant = table.rows.filter((row) => main >= 0 && row[main].trim() !== "" && record.steps.some((s) => showsValue(row[main], s.norm, s.num, rel)));
       varCols = cols.filter((c) => roles[c] === "" && !facts[c].isTime && relevant.length && relevant.filter((row) => row[c].trim() !== "").length >= relevant.length * 0.6);
       if (!varCols.length) varCols = [-1];
     }
@@ -406,6 +416,9 @@ const Verify = (() => {
         if (l) {
           row.delta = l.ev.t - st.time - off; taken.add(l.ev.row);
           if (!l.byValue) { row.verdict = "wrong"; row.note = `The HMI shows "${l.ev.text.trim() || l.ev.value}" at this time.`; }
+          else if (st.num !== null && innerNumber(l.ev.text.trim() ? l.ev.text : l.ev.value) !== null && stateWord(l.ev.text.trim() ? l.ev.text : l.ev.value)) {
+            const shown = (l.ev.text.trim() ? l.ev.text : l.ev.value).trim();
+            row.verdict = "differs"; row.word = stateWord(shown); row.note = `The HMI writes the value as "${shown}".`; diffs.push(l.ev.t - st.time); }
           else if ((l.ev.norm === st.norm || sameState(l.ev.norm, st.norm)) && l.ev.text !== st.value) { row.verdict = "differs"; row.note = `The HMI text ${textDifference(l.ev.text, st.value)}.`; diffs.push(l.ev.t - st.time); }
           else { row.verdict = "found"; diffs.push(l.ev.t - st.time); }
         }
@@ -449,12 +462,21 @@ const Verify = (() => {
     const wrong = paired.filter((x) => x.verdict === "wrong"), byPair = new Map();
     for (const x of wrong) { const k = x.step.value + "\u0000" + (x.ev.text.trim() || x.ev.value); if (!byPair.has(k)) byPair.set(k, []); byPair.get(k).push(x); }
     let other = [];
+    // a text that is another value the test set sends for the same signal is a swap (wiring or mapping), never a name
+    const sentBy = (sig) => new Set(sig.rows.map((y) => y.step.norm));
     for (const list of byPair.values()) {
-      if (list.length > 1) f.push({ kind: "bad", title: `Value "${list[0].step.value}" appeared in the HMI as "${list[0].ev.text.trim() || list[0].ev.value}".`, detail: listed(list.map((x) => x.sig.short)) + `. ${plural(list.length, "test step")}: an event came at the right time with this text each time. If this is the HMI's own name for the state, it is expected; otherwise the HMI shows the wrong state.` });
-      else other = other.concat(list);
+      const shown = list[0].ev.text.trim() || list[0].ev.value, swapped = list.filter((x) => sentBy(x.sig).has(norm(x.ev.text.trim() || x.ev.value))), named = list.filter((x) => !swapped.includes(x));
+      if (swapped.length) f.push({ kind: "bad", title: `Value "${list[0].step.value}" appeared in the HMI as "${shown}", another value of the same signal.`, detail: listed(swapped.map((x) => x.sig.short)) + `. ${plural(swapped.length, "test step")}. The test set also sends "${shown}" for this signal, so this is not the HMI's name for the state: check the mapping or the wiring of the signal.` });
+      if (named.length > 1) f.push({ kind: "bad", title: `Value "${list[0].step.value}" appeared in the HMI as "${shown}".`, detail: listed(named.map((x) => x.sig.short)) + `. ${plural(named.length, "test step")}: an event came at the right time with this text each time. If this is the HMI's own name for the state, it is expected; otherwise the HMI shows the wrong state.` });
+      else other = other.concat(named);
     }
     if (other.length) f.push({ kind: "bad", title: `${plural(other.length, "test step")} appeared in the HMI with another text.`, detail: listed(other.map((x) => x.sig.short)) + ". An event came at the right time, and its text is not the value that was sent." });
-    const byText = new Map(); for (const x of paired.filter((y) => y.verdict === "differs")) { const k = x.ev.text + "\u0000" + x.step.value; if (!byText.has(k)) byText.set(k, []); byText.get(k).push(x); }
+    // measured values written with a state word: one finding that names each word, so a word such as INVALID stands out
+    const worded = paired.filter((y) => y.verdict === "differs" && y.word), words = new Map();
+    for (const x of worded) { if (!words.has(x.word)) words.set(x.word, []); words.get(x.word).push(x); }
+    if (worded.length) f.push({ kind: "warn", title: `The HMI writes ${plural(worded.length, "measured value")} with a state word: ${[...words].map(([w, l]) => `${w} (${l.length})`).join(", ")}.`,
+      detail: listed(worded.map((x) => x.sig.short)) + `. For example "${(worded[0].ev.text.trim() || worded[0].ev.value).trim()}". The number is the one that was sent. Check that each state word is the one you expect for that value.` });
+    const byText = new Map(); for (const x of paired.filter((y) => y.verdict === "differs" && !y.word)) { const k = x.ev.text + "\u0000" + x.step.value; if (!byText.has(k)) byText.set(k, []); byText.get(k).push(x); }
     for (const list of byText.values()) f.push({ kind: "warn", title: `HMI text "${list[0].ev.text}" ${textDifference(list[0].ev.text, list[0].step.value)}.`, raw: list[0].ev.text, detail: listed(list.map((x) => x.sig.short)) + `. The test set sent "${list[0].step.value}". The value arrived, and the text in the HMI is not identical.` });
     const failed = rows.filter((x) => x.step.failed);
     if (failed.length) f.push({ kind: "warn", title: `${plural(failed.length, "test step")} did not pass in the test set itself.`, detail: listed(failed.map((x) => x.sig.short)) + ". Check these steps in the test record first." });
@@ -552,31 +574,41 @@ const Verify = (() => {
   function xlsRows(bytes) {
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), u16 = (o) => dv.getUint16(o, true), u32 = (o) => dv.getUint32(o, true);
     if (bytes.length < 512 || u32(0) !== 0xE011CFD0 || u32(4) !== 0xE11AB1A1) throw new Error("not an .xls file");
-    const sec = 1 << u16(0x1E), mini = 1 << u16(0x20), cutoff = u32(0x38), END = 0xFFFFFFFE;
-    const at = (n) => 512 + n * sec;
+    // Every count and pointer in the file is checked against the file size, so a damaged or crafted file ends with
+    // an error, never with an endless loop or a huge allocation.
+    const shift = u16(0x1E), mshift = u16(0x20);
+    if ((shift !== 9 && shift !== 12) || mshift !== 6) throw new Error("not an .xls file");
+    const sec = 1 << shift, mini = 1 << mshift, cutoff = u32(0x38), END = 0xFFFFFFFE, sectors = Math.floor(bytes.length / sec);
+    const at = (n) => { if (n >= sectors - 1) throw new Error("the .xls file is damaged"); return (n + 1) * sec; };
     // the sector table: from the 109 entries in the header, then from the chained extra sectors
     const fatSecs = [];
     for (let i = 0; i < 109; i++) { const v = u32(0x4C + i * 4); if (v < END) fatSecs.push(v); }
-    for (let d = u32(0x44), n = u32(0x48); n > 0 && d < END; n--) { for (let i = 0; i < sec / 4 - 1; i++) { const v = u32(at(d) + i * 4); if (v < END) fatSecs.push(v); } d = u32(at(d) + sec - 4); }
+    const seenDifat = new Set();
+    for (let d = u32(0x44), n = Math.min(u32(0x48), sectors); n > 0 && d < END && !seenDifat.has(d); n--) {
+      seenDifat.add(d); for (let i = 0; i < sec / 4 - 1; i++) { const v = u32(at(d) + i * 4); if (v < END) fatSecs.push(v); } d = u32(at(d) + sec - 4);
+    }
+    if (fatSecs.length > sectors) throw new Error("the .xls file is damaged");
     const fat = []; for (const f of fatSecs) for (let i = 0; i < sec / 4; i++) fat.push(u32(at(f) + i * 4));
-    const chain = (start, table, size, base) => { const out = []; for (let s = start, guard = 0; s < END && guard < table.length + 1; s = table[s], guard++) out.push(base(s)); return out; };
-    const read = (start, len) => { const out = new Uint8Array(len); let o = 0; for (const p of chain(start, fat, sec, at)) { const n = Math.min(sec, len - o); if (n <= 0) break; out.set(bytes.subarray(p, p + n), o); o += n; } return out; };
+    // a chain of sectors; a loop or a pointer past the table ends it with an error
+    const chain = (start, table) => { const out = [], seen = new Set(); for (let s = start; s < END; s = table[s]) { if (s >= table.length || seen.has(s)) throw new Error("the .xls file is damaged"); seen.add(s); out.push(s); } return out; };
+    const read = (start, len) => { const list = chain(start, fat); len = Math.min(len, list.length * sec); const out = new Uint8Array(len); let o = 0; for (const s of list) { const n = Math.min(sec, len - o); if (n <= 0) break; out.set(bytes.subarray(at(s), at(s) + n), o); o += n; } return out; };
     // the directory: find the workbook stream
-    const dirBytes = read(u32(0x30), chain(u32(0x30), fat, sec, at).length * sec), dd = new DataView(dirBytes.buffer);
+    const dirBytes = read(u32(0x30), Infinity), dd = new DataView(dirBytes.buffer);
     const entries = [];
     for (let o = 0; o + 128 <= dirBytes.length; o += 128) {
       const nl = dd.getUint16(o + 64, true); if (!nl) continue;
       entries.push({ name: new TextDecoder("utf-16le").decode(dirBytes.subarray(o, o + nl - 2)), type: dirBytes[o + 66], start: dd.getUint32(o + 116, true), size: dd.getUint32(o + 120, true) });
     }
     const wb = entries.find((e) => e.type === 2 && /^(workbook|book)$/i.test(e.name)), root = entries.find((e) => e.type === 5);
-    if (!wb) throw new Error("no workbook in the .xls file");
+    if (!wb || !root) throw new Error("no workbook in the .xls file");
     let data;
     if (wb.size >= cutoff) data = read(wb.start, wb.size);
     else {
       const ministream = read(root.start, root.size), mfat = [];
-      const mf = read(u32(0x3C), u32(0x40) * sec), md = new DataView(mf.buffer); for (let i = 0; i < mf.length / 4; i++) mfat.push(md.getUint32(i * 4, true));
-      data = new Uint8Array(wb.size); let o = 0;
-      for (let s = wb.start; s < END && o < wb.size; s = mfat[s]) { const n = Math.min(mini, wb.size - o); data.set(ministream.subarray(s * mini, s * mini + n), o); o += n; }
+      const mf = read(u32(0x3C), Infinity), md = new DataView(mf.buffer); for (let i = 0; i < mf.length / 4; i++) mfat.push(md.getUint32(i * 4, true));
+      const list = chain(wb.start, mfat), size = Math.min(wb.size, list.length * mini);
+      data = new Uint8Array(size); let o = 0;
+      for (const s of list) { const n = Math.min(mini, size - o); if (n <= 0) break; if ((s + 1) * mini > ministream.length) throw new Error("the .xls file is damaged"); data.set(ministream.subarray(s * mini, s * mini + n), o); o += n; }
     }
     // the records: shared strings in the workbook part, then the cells of the first sheet
     const rd = new DataView(data.buffer, data.byteOffset, data.byteLength), recs = [];
@@ -596,6 +628,7 @@ const Verify = (() => {
         while (left > 0) {
           if (o >= endOf) { next(); flags = data[o++]; }      // a string that goes on: the next part has its own flags byte
           const wide = flags & 1, fit = Math.min(left, Math.floor((endOf - o) / (wide ? 2 : 1)));
+          if (fit <= 0) throw new Error("the shared strings of the .xls file are damaged");
           text += (wide ? u16le : cp1252).decode(data.subarray(o, o + fit * (wide ? 2 : 1))); o += fit * (wide ? 2 : 1); left -= fit;
         }
         let skip = runs * 4 + ext; while (skip > 0) { if (o >= endOf) next(); const s = Math.min(skip, endOf - o); o += s; skip -= s; }
@@ -610,7 +643,10 @@ const Verify = (() => {
     const put = (r, c, v) => { while (rows.length <= r) rows.push([]); const row = rows[r]; while (row.length < c) row.push(""); row[c] = v; };
     for (let i = 0; i < recs.length; i++) {
       const { type, o } = recs[i];
-      if (type === 0x0809) { sheets++; continue; }                  // BOF: 1 is the workbook part, 2 the first sheet
+      if (type === 0x0809) {                                        // BOF: 1 is the workbook part, 2 the first sheet
+        if (rd.getUint16(o, true) !== 0x0600) throw new Error("this .xls file is from Excel 95 or older. Save it in Excel as .xls (Excel 97-2003), .csv or .txt");
+        sheets++; continue;
+      }
       if (type === 0x000A && sheets >= 2) break;                    // EOF of the first sheet
       if (type === 0x00FC) { const parts = [recs[i]]; for (let j = i + 1; j < recs.length && recs[j].type === 0x003C; j++) parts.push(recs[j]); sst = strings(parts.map((p, k) => (k ? p : { o: p.o + 8, len: p.len - 8 })), rd.getUint32(o + 4, true)); continue; }
       if (sheets < 2) continue;
@@ -618,6 +654,13 @@ const Verify = (() => {
       else if (type === 0x0204) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), label(o + 6));
       else if (type === 0x0203) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), num(rd.getFloat64(o + 6, true)));
       else if (type === 0x027E) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), num(rk(rd.getInt32(o + 6, true))));
+      else if (type === 0x0006) {                                   // FORMULA: the result it holds; a text result comes in the STRING record after it
+        const r = rd.getUint16(o, true), c = rd.getUint16(o + 2, true);
+        if (rd.getUint16(o + 12, true) !== 0xFFFF) put(r, c, num(rd.getFloat64(o + 6, true)));
+        else if (data[o + 6] === 0 && recs[i + 1] && recs[i + 1].type === 0x0207) put(r, c, label(recs[i + 1].o));
+        else if (data[o + 6] === 1) put(r, c, data[o + 8] ? "TRUE" : "FALSE");
+      }
+      else if (type === 0x0205 && data[o + 7] === 0) put(rd.getUint16(o, true), rd.getUint16(o + 2, true), data[o + 6] ? "TRUE" : "FALSE");   // BOOLERR, a boolean
       else if (type === 0x00BD) { const r = rd.getUint16(o, true), first = rd.getUint16(o + 2, true), n = (recs[i].len - 6) / 6; for (let k = 0; k < n; k++) put(r, first + k, num(rk(rd.getInt32(o + 4 + k * 6 + 2, true)))); }
     }
     return rows;
