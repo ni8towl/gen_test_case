@@ -127,6 +127,11 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("review: PLCopen, an output read back only to show it is still the output", shown.output.name === "Output1" && !shown.unsupported.length && shown.formula === exPlain.formula, shown.unsupported.join());
   const latch = E.readPlc(parse(ex.replace("<expression>Input6</expression>", "<expression>Output1</expression>")));
   check("review: PLCopen, an output fed back into the logic is named as feedback", latch.output.name === "Output1" && latch.unsupported.join().includes("feedback through an output (Output1)"), latch.unsupported.join());
+  const global = ex.replace(/<outputVars>[\s\S]*?<\/outputVars>/, "");
+  const gShown = E.readPlc(parse(global.replace("</outVariable>", '</outVariable><inVariable localId="779"><position x="0" y="0" /><connectionPointOut /><expression>Output1</expression></inVariable>')));
+  check("review: PLCopen, nothing declared: an output read back only to show it is still the output", gShown.output.name === "Output1" && !gShown.unsupported.length, gShown.unsupported.join());
+  const gLatch = E.readPlc(parse(global.replace("<expression>Input6</expression>", "<expression>Output1</expression>")));
+  check("review: PLCopen, nothing declared: an output fed back is named as feedback", gLatch.output.name === "Output1" && gLatch.unsupported.join().includes("feedback through an output (Output1)"), gLatch.unsupported.join());
 
   // ------------------------------------------------------------------ the BehaviorDescriptions of the SCL file
   const bds = E.readBehaviors(scd);
