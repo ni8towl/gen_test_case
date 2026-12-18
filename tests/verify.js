@@ -70,6 +70,14 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
     const sw = V.compare(rec, swap), titles = sw.findings.map((f) => f.title);
     report("aView, swapped positions are named as a swap", titles.includes('Value "Open" appeared in the HMI as "Closed", another value of the same signal.') && titles.includes('Value "Closed" appeared in the HMI as "Open", another value of the same signal.')
       && !sw.findings.some((f) => /Open|Closed/.test(f.title) && /own name/.test(f.detail)), titles.join(" | "));
+    // one LED shown the wrong way round (True as OFF, False as ON, 1.6 s apart): found at the default tolerance, named as a swap
+    const flip = (re) => ({ ...hmi, rows: hmi.rows.map((r) => re.test(r[3]) ? r.map((c) => c === "ON" ? "OFF" : c === "OFF" ? "ON" : c) : r) });
+    const ls = V.compare(rec, flip(/ZONE-1 OPTD$/)), lt = ls.findings.map((f) => f.title);
+    report("aView, an inverted LED is found and named as a swap", ls.count.wrong === 7 + 2 && lt.includes('Value "True" appeared in the HMI as "OFF", another value of the same signal.')
+      && lt.includes('Value "False" appeared in the HMI as "ON", another value of the same signal.') && !ls.findings.some((f) => /"(ON|OFF)"/.test(f.title) && /own name/.test(f.detail)), JSON.stringify(ls.count) + " " + lt.join(" | "));
+    // two neighbouring LEDs both inverted can be paired across: the report is never clean
+    const two = V.compare(rec, flip(/ZONE-[12] OPTD$/));
+    report("aView, two inverted LEDs never give a clean report", two.count.wrong + two.count.missing + two.count.unexpected >= 4 + 7, JSON.stringify(two.count));
     // damaged files end with an error, quickly: a loop in the sector chains, huge counts and sizes, random bytes
     const good = bytes(...A, "hmi_event_list_ds_agile_aview.xls"), dv = (b) => new DataView(b.buffer, b.byteOffset, b.byteLength);
     const bad = [];

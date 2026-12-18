@@ -243,15 +243,21 @@ const Verify = (() => {
   }
   function firstAtOrAfter(evs, t) { let lo = 0, hi = evs.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (evs[mid].t < t) lo = mid + 1; else hi = mid; } return lo; }
   // Lines the steps of one signal up with the events of one HMI variable, for one clock offset.
+  // A value is taken only from an event that is about as close in time as any other: when a step finds its value
+  // only in an event clearly farther away than another one, the nearer event is its own, with another value. So a
+  // signal shown the wrong way round (True as OFF, False as ON, steps 1.6 s apart) is reported, not paired across.
   function line(steps, evs, off, tol, rel) {
-    const links = new Array(steps.length).fill(null), used = new Set(); let score = 0;
+    const links = new Array(steps.length).fill(null), used = new Set(), margin = tol / 4; let score = 0;
     for (const byValue of [true, false]) for (let k = 0; k < steps.length; k++) {
       if (links[k]) continue;
-      const want = steps[k].time + off; let best = -1;
+      const want = steps[k].time + off; let best = -1, near = -1;
       for (let i = firstAtOrAfter(evs, want - tol); i < evs.length && evs[i].t <= want + tol; i++) {
-        if (used.has(i) || (byValue && !sameValue(steps[k], evs[i], rel))) continue;
+        if (used.has(i)) continue;
+        if (near < 0 || Math.abs(evs[i].t - want) < Math.abs(evs[near].t - want)) near = i;
+        if (byValue && !sameValue(steps[k], evs[i], rel)) continue;
         if (best < 0 || Math.abs(evs[i].t - want) < Math.abs(evs[best].t - want)) best = i;
       }
+      if (byValue && best >= 0 && Math.abs(evs[near].t - want) + margin < Math.abs(evs[best].t - want)) best = -1;
       if (best >= 0) { used.add(best); links[k] = { ev: evs[best], byValue }; score += byValue ? 1 : TIME_ONLY; }
     }
     return { links, score, used };
@@ -463,7 +469,8 @@ const Verify = (() => {
     for (const x of wrong) { const k = x.step.value + "\u0000" + (x.ev.text.trim() || x.ev.value); if (!byPair.has(k)) byPair.set(k, []); byPair.get(k).push(x); }
     let other = [];
     // a text that is another value the test set sends for the same signal is a swap (wiring or mapping), never a name
-    const sentBy = (sig) => new Set(sig.rows.map((y) => y.step.norm));
+    // the values sent for a signal, with the state words that stand for them (OFF for False)
+    const sentBy = (sig) => { const out = new Set(); for (const y of sig.rows) { out.add(y.step.norm); for (const w of BOOLEAN[y.step.norm] || []) out.add(w); } return out; };
     for (const list of byPair.values()) {
       const shown = list[0].ev.text.trim() || list[0].ev.value, swapped = list.filter((x) => sentBy(x.sig).has(norm(x.ev.text.trim() || x.ev.value))), named = list.filter((x) => !swapped.includes(x));
       if (swapped.length) f.push({ kind: "bad", title: `Value "${list[0].step.value}" appeared in the HMI as "${shown}", another value of the same signal.`, detail: listed(swapped.map((x) => x.sig.short)) + `. ${plural(swapped.length, "test step")}. The test set also sends "${shown}" for this signal, so this is not the HMI's name for the state: check the mapping or the wiring of the signal.` });
