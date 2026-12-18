@@ -261,7 +261,9 @@ const Verify = (() => {
       // or a coarse HMI clock never moves a step off its value
       if (byValue && best >= 0 && Math.abs(evs[near].t - want) + margin < Math.abs(evs[best].t - want)
         && steps.some((other) => other.norm !== steps[k].norm && sameValue(other, evs[near], rel)) && !sameValue(steps[k], evs[near], rel)) best = -1;
-      if (best >= 0) { used.add(best); links[k] = { ev: evs[best], byValue }; score += byValue ? 1 : TIME_ONLY; }
+      // a link counts a little less the farther it is from its step, so of two clock offsets that explain as many
+      // steps, the one that puts the events on their steps wins over one that leaves them all a second away
+      if (best >= 0) { used.add(best); links[k] = { ev: evs[best], byValue }; score += (byValue ? 1 : TIME_ONLY) * (1 - 0.25 * Math.min(1, Math.abs(evs[best].t - want) / tol)); }
     }
     return { links, score, used };
   }
