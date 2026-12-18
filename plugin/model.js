@@ -5,6 +5,7 @@ import * as Engine from "../engine/index.js";
 
 export const DEFAULT_NAME = "Interlocking_test";
 const NAME_RULE = /[\\/:*?"<>|]/;
+const NAME_RULE_ALL = /[\\/:*?"<>|]/g;
 
 // ---------------------------------------------------------------- the state of the screen
 // A state is a plain object. Functions never change the state they are given. They return a new one.
@@ -312,4 +313,45 @@ export function generate(state, doc, read, { windows = false } = {}) {
     method: state.method, device: check.device, origin: state.origin, reference: state.reference });
   const { text, steps, problems } = Engine.exportStationScout(plan);
   return { plan, fileName: name + ".json", text: windows ? text.replace(/\n/g, "\r\n") : text, steps, problems };
+}
+/**
+ * One test plan file for many functions of the open document: one test case for each function chosen, built as
+ * the single plan would be (its logic block, its BehaviorDescription, the suggested command), each under its own
+ * device. A test case is named after its function; when two chosen functions have the same name, the bay (and,
+ * if needed, the voltage level) is put in front. A function that cannot be planned is left out, with the reason.
+ * @param {XMLDocument} doc  the SCL document @param {ReturnType<typeof readDocument>} read
+ * @param {XMLDocument} logicDoc  the logic file @param {string} logicName  its file name
+ * @param {string[]} ids  the functions chosen (BehaviorDescription ids)
+ * @param {{method?: string, testType?: string, name?: string, windows?: boolean}} [options]
+ * @returns {{fileName: string, text: string, steps: number, made: string[], skipped: {name: string, why: string}[], problems: string[]}}
+ */
+export function generateMany(doc, read, logicDoc, logicName, ids, { method = "every combination", testType = "switchgear", name = "Functions", windows = false } = {}) {
+  if (!read.open) throw new Engine.PlanError("No document is open. Open the SCL file of the substation in the editor first.");
+  if (!read.scl) throw new Engine.PlanError("The open document is not an SCL file.");
+  const fileName = String(name).trim();
+  if (!fileName || NAME_RULE.test(fileName)) throw new Engine.PlanError('Give the test plan a name without these characters: \\ / : * ? " < > |');
+  const items = functionItems(read, Engine.readPlcAll(logicDoc)).flatMap((g) => g.bays.flatMap((b) => b.items.map((it) => ({ ...it, voltageLevel: g.voltageLevel, bay: b.bay }))));
+  const chosen = ids.map((id) => items.find((it) => it.id === id)).filter(Boolean);
+  const count = (f) => { const m = new Map(); chosen.forEach((it) => m.set(f(it), (m.get(f(it)) || 0) + 1)); return m; };
+  const byName = count((it) => it.name.toLowerCase()), byBay = count((it) => `${it.bay}_${it.name}`.toLowerCase());
+  const caseName = (it) => byName.get(it.name.toLowerCase()) < 2 ? it.name : byBay.get(`${it.bay}_${it.name}`.toLowerCase()) < 2 ? `${it.bay}_${it.name}` : `${it.voltageLevel}_${it.bay}_${it.name}`;
+  const plans = [], made = [], skipped = [];
+  for (const it of chosen) {
+    const label = caseName(it);
+    if (!it.block) { skipped.push({ name: label, why: it.note || "No logic block of the logic file fits it." }); continue; }
+    try {
+      let st = loadLogic(newState(), logicDoc, logicName, read, it.block, it.id);
+      if (!st.bd || st.bd.key !== it.id) { skipped.push({ name: label, why: `Its logic block ${it.block} does not bind to it.` }); continue; }
+      st = setName(setMethod(setTestType(st, testType), method), label.replace(NAME_RULE_ALL, "_"));
+      st = applyScl(st, read);
+      const g = generate(st, doc, read);
+      plans.push(g.plan); made.push(st.name);
+    } catch (e) {
+      if (!(e instanceof Engine.PlanError)) throw e;
+      skipped.push({ name: label, why: e.message });
+    }
+  }
+  if (!plans.length) throw new Engine.PlanError("None of the chosen functions can be planned." + (skipped.length ? ` ${skipped[0].name}: ${skipped[0].why}` : ""));
+  const r = Engine.exportStationScoutMany(plans);
+  return { fileName: fileName + ".json", text: windows ? r.text.replace(/\n/g, "\r\n") : r.text, steps: r.steps, made, skipped, problems: r.problems };
 }

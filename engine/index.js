@@ -30,7 +30,7 @@ export { NS_6_100, readBehaviors, fittingBehaviors, matchBehavior, shapedBehavio
 export { ROLES, SOURCES, makeSignal, withAddress, withCandidate, disagrees, signalsFromAddresses, outputVariable } from "./signals.js";
 export { LOGIC_ORIGINS, makeLogic } from "./logic.js";
 export { TEST_TYPES, METHODS, buildTestPlan } from "./plan.js";
-export { toStationScout, planText, formatProblems, exportStationScout } from "./exports/stationscout.js";
+export { toStationScout, planText, formatProblems, exportStationScout, exportStationScoutMany } from "./exports/stationscout.js";
 
 /** @param {import("./plan.js").PlanSpec["signals"]} s */
 const allSignals = (s) => s.control.concat([s.assess], s.command ? [s.command] : []);

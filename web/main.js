@@ -1,6 +1,7 @@
 // Substation Test Toolkit: the page. The logic is in the engine folder. No file leaves the computer.
 // This file is an ES module. index.html loads it. A page saved by a browser before the move loads it through app.js.
 import * as Engine from "./engine/index.js";
+import * as Model from "./plugin/model.js";
 
 // web/build.py writes the version mark of the build here. The address this file was asked by carries the mark
 // of the page that asked (main.js?v=...). When the two differ, the browser shows a saved copy of an older page
@@ -460,8 +461,11 @@ function fnList() {
       shown += rows.length;
       part += `<div class="fnbay">${esc(b.bay ? "Bay " + b.bay : "Not in a bay")}</div>` + rows.map((it) => {
         const [label, kind] = FN_STATE[it.state];
-        return `<button class="fnrow${it.id === cur ? " on" : ""}" aria-pressed="${it.id === cur}" data-fn="${esc(it.id)}" title="${esc(it.note || it.id)}"><span class="fnn">${esc(it.where || it.name)}</span>`
-          + `<span class="fnb">${esc(it.name)}${it.block && it.block !== it.name ? ` · logic block ${esc(it.block)}` : ""}</span><span class="fns ${kind}">${label}</span></button>`;
+        // a tick puts a ready function in the plan for many functions
+        const can = it.state === "ready" && !!LOGIC_FILE;
+        return `<div class="fnline"><input type="checkbox" class="fnsel" data-sel="${esc(it.id)}"${can ? "" : " disabled"}${can && FN_SEL.has(it.id) ? " checked" : ""} aria-label="Put ${esc(it.name)} of ${esc(b.bay || "no bay")} in the plan for many functions">`
+          + `<button class="fnrow${it.id === cur ? " on" : ""}" aria-pressed="${it.id === cur}" data-fn="${esc(it.id)}" title="${esc(it.note || it.id)}"><span class="fnn">${esc(it.where || it.name)}</span>`
+          + `<span class="fnb">${esc(it.name)}${it.block && it.block !== it.name ? ` · logic block ${esc(it.block)}` : ""}</span><span class="fns ${kind}">${label}</span></button></div>`;
       }).join("");
     }
     if (part) html += `<div class="fnvl">${esc(g.voltageLevel ? "Voltage level " + g.voltageLevel : "Not in a voltage level")}</div>` + part;
@@ -473,6 +477,28 @@ function fnList() {
   const on = list.querySelector(".fnrow.on:not(.fnnew)");
   if (on && (on.offsetTop < list.scrollTop || on.offsetTop + on.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = on.offsetTop - 40;
   $("fnCount").textContent = `${count} function${count !== 1 ? "s" : ""}, ${ready} ready to test`;
+  fnBar(groups);
+}
+// ---------------------------------------------------------------- one plan for many functions
+// The ticked functions that are still ready (a new logic or SCD file can change that) go into one file, one test
+// case each, with the size and the test type chosen for the single plan.
+const FN_SEL = new Set();
+const readyIds = (groups) => (LOGIC_FILE ? groups.flatMap((g) => g.bays.flatMap((b) => b.items)).filter((it) => it.state === "ready").map((it) => it.id) : []);
+function fnBar(groups = fnItems()) {
+  const ready = readyIds(groups), n = ready.filter((id) => FN_SEL.has(id)).length;
+  $("fnAll").checked = !!ready.length && n === ready.length; $("fnAll").indeterminate = n > 0 && n < ready.length; $("fnAll").disabled = !ready.length;
+  $("fnPlan").disabled = !n;
+  $("fnSelText").textContent = !LOGIC_FILE ? "To plan many functions at once, import the logic file." : !ready.length ? "No function is ready to test." : `${n} of ${ready.length} ready function${ready.length !== 1 ? "s" : ""} ticked`;
+}
+function planMany() {
+  const ids = readyIds(fnItems()).filter((id) => FN_SEL.has(id));
+  const r = call(() => Model.generateMany(S.scd, Model.readDocument(S.scd), LOGIC_FILE.doc, LOGIC_FILE.name, ids,
+    { method: S.smart ? "smart reduction" : "every combination", testType: S.type === 2 ? "switchgear" : "single point", name: $("fnPlanName").value }));
+  if (!r.ok) return say(r.problem || r.error, "bad");
+  const g = r.ok, a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([g.text], { type: "application/json" })); a.download = g.fileName; document.body.appendChild(a); a.click(); a.remove();
+  const left = g.skipped.length ? ` Left out: ${g.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}` : "";
+  say(`${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps, ${S.smart ? "smart reduction" : "every combination"}. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}`, g.problems.length || left ? "bad" : "ok");
 }
 // a fresh start for another function: no gates, no addresses
 function freshLogic() {
@@ -911,6 +937,9 @@ $("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
 $("dl").onclick = download; $("ex").onclick = example;
 $("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
 $("fnList").onclick = (e) => { const b = e.target.closest("[data-fn]"); if (b) pickFunction(b.dataset.fn); };
+$("fnList").onchange = (e) => { const c = e.target.closest("[data-sel]"); if (!c) return; if (c.checked) FN_SEL.add(c.dataset.sel); else FN_SEL.delete(c.dataset.sel); fnBar(); };
+$("fnAll").onchange = (e) => { const ids = readyIds(fnItems()); ids.forEach((id) => (e.target.checked ? FN_SEL.add(id) : FN_SEL.delete(id))); fnList(); };
+$("fnPlan").onclick = planMany;
 let FN_TIMER = 0;
 $("fnFind").oninput = () => { clearTimeout(FN_TIMER); FN_TIMER = setTimeout(fnList, 120); };
 $("scdLine").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; S.free = false; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); } };

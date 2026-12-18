@@ -64,7 +64,8 @@ const HTML = `
   <p class="doc" id="doc"></p>
   <section>
     <h2>1 Logic</h2>
-    <div class="line" id="fnRow" hidden><span class="hint">Function</span><select id="fnSel" aria-label="Function of the open document"></select></div>
+    <div class="line" id="fnRow" hidden><span class="hint">Function</span><select id="fnSel" aria-label="Function of the open document"></select>
+      <button class="btn sm" id="planAll" title="One file with a test case for every function that is ready, with the test type and the method chosen below">Plan every ready function</button></div>
     <div class="line"><label class="btn sm pickfile">Open a PLCopen XML file<input type="file" id="file" class="vh" accept=".xml,text/xml,application/xml"></label><span class="st" id="fileSt"></span><select id="blocks" hidden aria-label="Logic block"></select></div>
     <div class="line"><input class="inp mono" id="formula" spellcheck="false" aria-label="Formula" placeholder="or type a formula, for example: Input1 and (Input2 or not Input3)"></div>
     <p class="hint" id="formulaSt"></p>
@@ -170,6 +171,7 @@ export class CompactScreen {
     $("name").addEventListener("input", (e) => this.#set(Model.setName(this.#state, e.target.value), true));
     $("gen").addEventListener("click", () => this.#generate());
     $("fnSel").addEventListener("change", (e) => this.#chooseFunction(e.target.value));
+    $("planAll").addEventListener("click", () => this.#planAll());
     $("bdSel").addEventListener("change", (e) => { if (e.target.value) this.#set(Model.chooseBehavior(this.#state, e.target.value, this.#read())); });
     $("copy").addEventListener("click", () => this.#copy());
   }
@@ -311,6 +313,23 @@ export class CompactScreen {
     }
     this.#refresh();
     if (this.#plan) this.#download();
+  }
+  // one file with a test case for every ready function, each under its own device
+  #planAll() {
+    const ready = this.#logic ? this.#functionItems().filter((it) => it.state === "ready").map((it) => it.id) : [];
+    try {
+      if (!ready.length) throw new Engine.PlanError(this.#logic ? "No function is ready to test." : "Open the logic file first: each function needs its logic block.");
+      const s = this.#state, g = Model.generateMany(this.#doc, this.#read(), this.#logic.doc, this.#logic.name, ready,
+        { method: s.method, testType: s.testType, name: s.name.trim() || "Functions", windows: /Win/.test(navigator.platform) });
+      const a = document.createElement("a"), url = URL.createObjectURL(new Blob([g.text], { type: "application/json" }));
+      a.href = url; a.download = g.fileName; a.hidden = true; this.#root.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      const left = g.skipped.length ? ` Left out: ${g.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}` : "";
+      this.#note = { text: `${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}`, kind: g.problems.length || left ? "bad" : "ok" };
+    } catch (e) {
+      this.#note = { text: isPlanError(e) ? e.message : "The test plan could not be made: " + e.message, kind: "bad" };
+    }
+    this.#refresh();
   }
   #download() {
     const a = document.createElement("a");

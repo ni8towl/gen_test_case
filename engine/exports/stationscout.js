@@ -35,6 +35,7 @@
 // outside ASCII written as \uXXXX.
 
 const FORMAT_VERSION = "1.2";
+import { PlanError } from "../errors.js";
 const COMMAND_RESULT = { executed: "CAR_POSITION_CHANGED", blocked: "CAR_BLOCKED_BY_INTERLOCKING", none: "CAR_NO_OPERATION" };
 
 /**
@@ -102,4 +103,17 @@ export function formatProblems(plan) {
 export function exportStationScout(plan) {
   const file = toStationScout(plan);
   return { text: planText(file), steps: file.testCases[0].testSteps.length, problems: formatProblems(file) };
+}
+/**
+ * One file for many test plans: one test case for each, each under its own device. StationScout imports it once.
+ * Two plans may not have the same name.
+ * @param {import("../plan.js").TestPlan[]} plans
+ * @returns {{text: string, steps: number, cases: number, problems: string[]}}
+ */
+export function exportStationScoutMany(plans) {
+  if (!plans.length) throw new PlanError("Choose at least one function for the test plan.");
+  const seen = new Set();
+  for (const p of plans) { const k = p.name.toLowerCase(); if (seen.has(k)) throw new PlanError(`Two test cases are named ${p.name}. Give each its own name.`); seen.add(k); }
+  const file = { version: FORMAT_VERSION, testCases: plans.flatMap((p) => toStationScout(p).testCases) };
+  return { text: planText(file), steps: file.testCases.reduce((n, c) => n + c.testSteps.length, 0), cases: file.testCases.length, problems: formatProblems(file) };
 }

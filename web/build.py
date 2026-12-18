@@ -76,7 +76,7 @@ text = open(main, encoding="utf-8").read()
 if text.count('const BUILD = "dev";') != 1:
     sys.exit('main.js must hold the line  const BUILD = "dev";  once.')
 open(main, "w", encoding="utf-8", newline="").write(text.replace('const BUILD = "dev";', f'const BUILD = "{VERSION}";'))
-for name, wanted in (("main.js", "./engine/index.js"), ("app.js", "./main.js"), ("plugin/index.js", "./compact.js"), ("plugin/compact.js", "../engine/index.js"), ("plugin/compact.js", "./model.js"), ("plugin/model.js", "../engine/index.js")):
+for name, wanted in (("main.js", "./engine/index.js"), ("main.js", "./plugin/model.js"), ("app.js", "./main.js"), ("plugin/index.js", "./compact.js"), ("plugin/compact.js", "../engine/index.js"), ("plugin/compact.js", "./model.js"), ("plugin/model.js", "../engine/index.js")):
     if f"{wanted}?v={VERSION}" not in open(os.path.join(out, name), encoding="utf-8").read():
         sys.exit(f"{name} does not import {wanted} with the version mark.")
 
