@@ -139,6 +139,22 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     && both.control[1].candidate && both.control[1].candidate.address === "DEMO1CTRL/XSWI2.Pos.stVal" && Engine.disagrees(both.control[1]));
   const taken = Model.useCandidate(both, "in1");
   check("scl: the offered address can be taken", taken.control[1].address === "DEMO1CTRL/XSWI2.Pos.stVal" && taken.control[1].source === "scl" && !taken.control[1].candidate);
+  {
+    // EnaOpn and EnaCls written by one result: both outputs bound, checked and assessed in every step
+    const twoScd = read("tests", "fixtures", "synthetic_behavior.scd").replace('<e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaCls" daName="stVal" dataName="CILO1.EnaCls.stVal"/>',
+      '<e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaCls" daName="stVal" dataName="CILO1.EnaCls.stVal"/><e6:OutputVar varName="EnaOpn" lnodeUuid="u-cilo1" doName="EnaOpn" daName="stVal" dataName="CILO1.EnaOpn.stVal"/>');
+    const twoLogic = read("tests", "fixtures", "synthetic_logic_61131_10.xml").replace('<Variable name="EnaCls">', '<Variable name="EnaOpn"><Type><TypeName>BOOL</TypeName></Type></Variable><Variable name="EnaCls">')
+      .replace("</Network>", '<FbdObject identifier="EnaOpn" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject></Network>');
+    const tdoc = parse(twoScd), tread = Model.readDocument(tdoc), st = Model.loadLogic(Model.newState(), parse(twoLogic), "Two.xml", tread);
+    check("two outputs: the second is bound from the document", st.more.length === 1 && st.more[0].variable === "Output2" && st.more[0].address === "DEMO1CTRL/CILO1.EnaOpn.stVal" && st.more[0].source === "scl" && st.bd.outs.join() === "EnaCls,EnaOpn");
+    check("two outputs: the check lists Output2", Model.checkState(st, tdoc, tread).results.some((r) => r.key === "o2" && r.ok));
+    const g2 = Model.generate(st, tdoc, tread), f2 = JSON.parse(g2.text).testCases[0];
+    check("two outputs: the file assesses both in every step", f2.signalGroups[1].signalRefs.join() === "DEMO1CTRL/CILO1.EnaCls.stVal,DEMO1CTRL/CILO1.EnaOpn.stVal" && !g2.problems.length
+      && f2.testSteps.every((t) => t.expected.filter((x) => /CILO1/.test(x.signalRef)).length === 2));
+    const typed = Model.applyScl(Model.setFormula(st, "Input1 or Input2"), tread);
+    check("two outputs: a typed formula keeps both outputs, bound by name", typed.more.length === 1 && typed.more[0].address === "DEMO1CTRL/CILO1.EnaOpn.stVal");
+    check("two outputs: a key for Output2 is set and read", Model.signalAt(Model.setAddress(st, "o2", "X/Y.Z"), "o2").address === "X/Y.Z" && Model.signalKeys(st).join() === "in0,in1,out,o2,cmd");
+  }
   const pending = parse(read("tests", "fixtures", "synthetic_logic_61131_10.xml").replace(/BayInterlock/g, "PendingInterlock"));
   const spec = Model.loadLogic(Model.newState(), pending, "PendingInterlock.xml", bread);
   check("scl: not implemented yet, the reason is kept", spec.bd && spec.bd.name === "PendingInterlock" && spec.control[0].address === ""

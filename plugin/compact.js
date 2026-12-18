@@ -322,7 +322,7 @@ export class CompactScreen {
     }
     const problem = s.formula.trim() ? Engine.checkFormula(s.formula, s.control.length) : null;
     $("formulaSt").className = "hint" + (problem ? " bad" : "");
-    $("formulaSt").textContent = problem || (s.formula.trim() ? `${s.control.length} input${s.control.length !== 1 ? "s" : ""}. ${s.origin !== "drawn" ? "Logic read from " + s.reference + "." : "Logic typed here."}${s.bd ? ` Signals from the BehaviorDescription ${s.bd.name} of the open document (${s.bd.path}): ${s.bd.ins.map((v, i) => `Input${i + 1} is ${v}`).join(", ")}, Output1 is ${s.bd.out}.`
+    $("formulaSt").textContent = problem || (s.formula.trim() ? `${s.control.length} input${s.control.length !== 1 ? "s" : ""}. ${s.origin !== "drawn" ? "Logic read from " + s.reference + "." : "Logic typed here."}${s.bd ? ` Signals from the BehaviorDescription ${s.bd.name} of the open document (${s.bd.path}): ${s.bd.ins.map((v, i) => `Input${i + 1} is ${v}`).join(", ")}, ${(s.bd.outs || [s.bd.out]).map((v, k) => `Output${k + 1} is ${v}`).join(", ")}.`
         : s.need ? ` The BehaviorDescription ${s.needName} has ${s.need} input${s.need !== 1 ? "s" : ""}, and the formula has ${s.control.length}. Use ${s.need} inputs in the formula to use its signals.`
         : read.scl && s.logic && s.logic.format === "IEC 61131-10" && s.choices.length < 2 ? ` The open document has no BehaviorDescription that fits this logic, so it gives no addresses.` : ""}`
       : "Use Input1 to Input10 with and, or, not, ^ and brackets.");
@@ -336,7 +336,7 @@ export class CompactScreen {
     }
     const check = this.#check.value, switchgear = s.testType === "switchgear";
 
-    const rowsKey = JSON.stringify([s.control.length, s.names, s.outName, switchgear, this.#picking]);
+    const rowsKey = JSON.stringify([s.control.length, s.names, s.outName, s.more.length, s.moreNames, switchgear, this.#picking]);
     if (rowsKey !== this.#rowsKey) {
       this.#rowsKey = rowsKey;
       $("sum").before($("picker"));                              // out of the rows before they are drawn again
@@ -345,7 +345,10 @@ export class CompactScreen {
 <input class="inp mono" data-key="${k}" spellcheck="false" aria-label="Address of ${variable}" value="${esc(Model.signalAt(s, k).address)}" placeholder="${off ? "not used for a single point test" : k === "cmd" ? "optional: type the IEC 61850 address, or pick it" : "type the IEC 61850 address, or pick it"}"${off ? " disabled" : ""}>
 <button class="btn sm" data-pick="${k}">${this.#picking === k ? "Close" : "Pick"}</button><span class="src" data-src="${k}"></span><span class="res" data-res="${k}"></span></div><div class="why" data-why="${k}" hidden></div><div class="why alt" data-alt="${k}" hidden></div><span data-slot="${k}"></span>`;
       $("rows").innerHTML = s.control.map((c, i) => row("in" + i, "in", c.variable, s.names[i] || "control")).join("")
-        + row("out", "out", "Output1", s.outName || "assess") + row("cmd", "cmd", "Send1", "command", !switchgear);
+        + row("out", "out", "Output1", s.outName || "assess")
+        // further outputs written by the same result as Output1
+        + s.more.map((m, k) => row("o" + (k + 2), "out", m.variable, (s.moreNames || [])[k] || "same result")).join("")
+        + row("cmd", "cmd", "Send1", "command", !switchgear);
       if (keep) { const el = $("rows").querySelector(`input[data-key="${keep.key}"]`); if (el && !el.disabled) { el.focus(); try { el.setSelectionRange(keep.a, keep.b); } catch (e) { /* not a text field */ } } }
     }
     const picker = $("picker");

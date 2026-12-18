@@ -438,6 +438,26 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await first.evaluate(() => document.getElementById("clear").click());
     check("many blocks, website: after an edit the list stays, and asks for a block", await first.evaluate(() => { const sel = document.getElementById("blockSel"); return !sel.hidden && sel.options[0].value === "" && sel.options.length === 4; }) && first.errors.length === 0, first.errors.join(" | "));
 
+    // EnaOpn and EnaCls written by one result: the page shows Output2, binds it from the SCD file and checks it
+    const twoScdText = implemented.replace('<e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaCls" daName="stVal" dataName="CILO1.EnaCls.stVal"/>',
+      '<e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaCls" daName="stVal" dataName="CILO1.EnaCls.stVal"/><e6:OutputVar varName="EnaOpn" lnodeUuid="u-cilo1" doName="EnaOpn" daName="stVal" dataName="CILO1.EnaOpn.stVal"/>');
+    const twoLogicText = FIX("synthetic_logic_61131_10.xml").replace('<Variable name="EnaCls">', '<Variable name="EnaOpn"><Type><TypeName>BOOL</TypeName></Type></Variable><Variable name="EnaCls">')
+      .replace("</Network>", '<FbdObject identifier="EnaOpn" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject></Network>');
+    const twoScdFile = path.join(work, "two_outputs.scd"), twoLogicFile = path.join(work, "TwoOutputs.xml");
+    fs.writeFileSync(twoScdFile, twoScdText); fs.writeFileSync(twoLogicFile, twoLogicText);
+    const two = await browser.newPage(); await watch(two);
+    await two.goto(base + "/index.html"); await two.waitForFunction(() => window.logicTestStarted);
+    await (await two.$("#scdFile0")).uploadFile(twoScdFile); await new Promise((r) => setTimeout(r, 500));
+    await (await two.$("#plcFile")).uploadFile(twoLogicFile); await new Promise((r) => setTimeout(r, 600));
+    check("two outputs, website: Output2 is drawn and bound from the SCD file", await two.evaluate(() => { const o2 = document.querySelector('#draw input[data-sig="o2"]');
+      return !!o2 && o2.value === "DEMO1CTRL/CILO1.EnaOpn.stVal" && document.getElementById("scdLine").textContent.includes("Output1 is EnaCls, Output2 is EnaOpn."); }));
+    await two.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
+    check("two outputs, website: the check lists Output2", (await two.evaluate(() => document.getElementById("chkText").textContent)) === "All 4 signals are in the SCD file." && await two.evaluate(() => Array.from(document.querySelectorAll("#chk .ck b")).some((b) => b.textContent === "Output2")));
+    await two.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
+    await two.evaluate(() => document.getElementById("clear").click());
+    check("two outputs, website: after an edit Output2 stays, bound by name", await two.evaluate(() => document.querySelector('#draw input[data-sig="o2"]') && document.querySelector('#draw input[data-sig="o2"]').value === "DEMO1CTRL/CILO1.EnaOpn.stVal") && two.errors.length === 0, two.errors.join(" | "));
+    await two.close();
+
     check("full screen in an editor: no Import SCD file button", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display === "none" && !document.getElementById("scdLine").hidden));
 
     // the website outside a frame is as before: no note about an editor

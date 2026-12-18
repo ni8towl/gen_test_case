@@ -15,6 +15,7 @@ const NAME_RULE = /[\\/:*?"<>|]/;
 //   outName    the name the output has in the logic file, or ""
 //   control    one signal of the engine's signal model for each input
 //   assess     the signal the test set checks
+//   more       further outputs written by the same result (EnaCls beside EnaOpn): Output2, Output3, ...; moreNames their names
 //   command    the signal a command goes to. Its address is "" when there is no command.
 //   testType   "switchgear" or "single point"
 //   method     "every combination" or "smart reduction"
@@ -35,6 +36,7 @@ export function newState(n = 2) {
     control: Array.from({ length: n }, (_, i) => controlSignal(i)),
     assess: Engine.makeSignal({ role: "assess", variable: "Output1" }),
     command: Engine.makeSignal({ role: "command", variable: "Send1" }),
+    more: [], moreNames: [],
     testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null, bind: null, need: 0,
   };
 }
@@ -62,7 +64,7 @@ export function setFormula(state, formula) {
   const n = inputCount(text) || state.control.length;
   // the addresses stay, and they are the user's now: an address read from the document is "manual" from here on
   const next = withInputs(state, n), clear = (s) => ({ ...(s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address, source: "manual" }) : s), candidate: null });
-  return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: clear(next.command),
+  return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: clear(next.command), more: (next.more || []).map(clear),
     formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {}, choices: [],
     // the formula goes on with the same function: the binding stays, and its variable names decide
     pick: state.pick, bind: state.bind || null };
@@ -82,7 +84,8 @@ export function loadLogic(state, plcDoc, fileName, read = null, program = null) 
   const next = { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,
     names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
     control: plc.inputs.map(own), assess: own(plc.output), spare: [],
-    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick: null, bind: null };
+    more: (plc.outputs || []).slice(1).map(own), moreNames: (plc.outputs || []).slice(1).map((s) => s.name),
+    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", outputs: (plc.outputs || [plc.output]).map((s) => s.name), format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick: null, bind: null };
   return read ? applyScl(next, read) : next;
 }
 /**
@@ -94,9 +97,10 @@ export function loadLogic(state, plcDoc, fileName, read = null, program = null) 
  */
 export function applyScl(state, read) {
   const base = { ...state, bd: null, notes: {}, choices: [], need: 0, origin: state.origin === "scl file reference" ? "plcopen file" : state.origin,
-    control: state.control.map((s) => ({ ...s, candidate: null })), assess: { ...state.assess, candidate: null } };
+    control: state.control.map((s) => ({ ...s, candidate: null })), assess: { ...state.assess, candidate: null }, more: (state.more || []).map((s) => ({ ...s, candidate: null })) };
   const logic = state.logic && read.scl && state.logic.inputs.length === state.control.length
-    ? { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output } } : null;
+    ? { program: state.logic.program, inputs: state.logic.inputs.map((name) => ({ name })), output: { name: state.logic.output },
+      outputs: (state.logic.outputs || [state.logic.output]).map((name) => ({ name })) } : null;
   let fits = [], m = null, bind = state.bind || null;
   const n = state.control.length;
   if (logic) { fits = Engine.fittingBehaviors(read.behaviors, logic); m = Engine.matchBehavior(read.behaviors, logic, state.pick); bind = m ? Engine.bindingOf(m) : null; }
@@ -117,18 +121,28 @@ export function applyScl(state, read) {
     // once the logic is no longer the file's, an address that came from an earlier document is the user's now
     if (!state.logic && read.scl) {
       const mine = (s) => (s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address, source: "manual" }) : s);
-      return { ...base, control: base.control.map(mine), assess: mine(base.assess) };
+      return unused({ ...base, control: base.control.map(mine), assess: mine(base.assess), more: base.more.map(mine) });
     }
-    if (!state.logic || (!state.bd && !read.scl)) return base;
+    if (!state.logic || (!state.bd && !read.scl)) return unused(base);
     // addresses that came from a BehaviorDescription no longer have one behind them
     const drop = (s) => (s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable }) : s);
-    return { ...base, control: base.control.map(drop), assess: drop(base.assess) };
+    return unused({ ...base, control: base.control.map(drop), assess: drop(base.assess), more: base.more.map(drop) });
   }
   const notes = {};
   m.inputs.forEach((v, i) => { if (v.problem) notes["in" + i] = v.problem; });
   if (m.output.problem) notes.out = m.output.problem;
-  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path, key: m.behavior.id, ins: m.inputs.map((v) => v.varName), out: m.output.varName }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
-    control: base.control.map((s, i) => take(s, m.inputs[i])), assess: take(base.assess, m.output) };
+  // the further outputs: as many as the binding has, each taken like Output1
+  const outs = (m.outputs || [m.output]).slice(1);
+  outs.forEach((v, k) => { if (v.problem) notes["o" + (k + 2)] = v.problem; });
+  const more = outs.map((v, k) => take(base.more[k] || Engine.makeSignal({ role: "assess", variable: Engine.outputVariable(k + 1) }), v));
+  return { ...base, bd: { name: m.behavior.name, path: m.behavior.path, key: m.behavior.id, ins: m.inputs.map((v) => v.varName), out: m.output.varName, outs: (m.outputs || [m.output]).map((v) => v.varName) }, notes, origin: base.origin === "plcopen file" ? "scl file reference" : base.origin,
+    control: base.control.map((s, i) => take(s, m.inputs[i])), assess: take(base.assess, m.output), more, moreNames: outs.map((v) => v.varName) };
+}
+// a further output with no address and nothing that asks for it (no logic file with several outputs) goes
+function unused(st) {
+  if (st.logic && st.logic.outputs && st.logic.outputs.length > 1) return st;
+  const keep = st.more.map((x) => !!x.address.trim());
+  return keep.every(Boolean) ? st : { ...st, more: st.more.filter((_, k) => keep[k]), moreNames: (st.moreNames || []).filter((_, k) => keep[k]) };
 }
 /** The state after the user chose one of several BehaviorDescriptions that fit the logic. */
 export const chooseBehavior = (state, path, read) => applyScl({ ...state, pick: path || null, bind: state.logic ? state.bind : null }, read);
@@ -137,22 +151,25 @@ export function useCandidate(state, key) {
   const s = signalAt(state, key);
   if (!s.candidate) return state;
   const next = Engine.makeSignal({ role: s.role, variable: s.variable, address: s.candidate.address, source: s.candidate.source });
+  return withSignal(state, key, next);
+}
+// a further output: key "o2" is Output2, state.more[0]
+const isMore = (key) => /^o\d+$/.test(key), moreAt = (key) => Number(key.slice(1)) - 2;
+function withSignal(state, key, next) {
   if (key === "out") return { ...state, assess: next };
   if (key === "cmd") return { ...state, command: next };
+  if (isMore(key)) return { ...state, more: state.more.map((x, k) => (k === moreAt(key) ? next : x)) };
   return { ...state, control: state.control.map((x, i) => (i === Number(key.slice(2)) ? next : x)) };
 }
-/** The signal behind a key of the screen: "in0".."in9", "out" or "cmd". */
+/** The signal behind a key of the screen: "in0".."in9", "out", "o2".. (further outputs) or "cmd". */
 export function signalAt(state, key) {
-  return key === "out" ? state.assess : key === "cmd" ? state.command : state.control[Number(key.slice(2))];
+  return key === "out" ? state.assess : key === "cmd" ? state.command : isMore(key) ? state.more[moreAt(key)] : state.control[Number(key.slice(2))];
 }
 /** The keys of the signals on the screen, in order. */
-export const signalKeys = (state) => state.control.map((_, i) => "in" + i).concat(["out", "cmd"]);
+export const signalKeys = (state) => state.control.map((_, i) => "in" + i).concat(["out"], state.more.map((_, k) => "o" + (k + 2)), ["cmd"]);
 /** The state after the user typed or picked an address. Its source is then "manual". */
 export function setAddress(state, key, address) {
-  const next = Engine.withAddress(signalAt(state, key), address, "manual");
-  if (key === "out") return { ...state, assess: next };
-  if (key === "cmd") return { ...state, command: next };
-  return { ...state, control: state.control.map((s, i) => (i === Number(key.slice(2)) ? next : s)) };
+  return withSignal(state, key, Engine.withAddress(signalAt(state, key), address, "manual"));
 }
 export function setTestType(state, testType) {
   if (!Engine.TEST_TYPES.includes(testType)) throw new TypeError("Unknown test type: " + testType);
@@ -171,7 +188,8 @@ export const setName = (state, name) => ({ ...state, name: String(name) });
 export function planSignals(state) {
   const cut = (s) => Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address.trim(), source: s.source || "manual" });
   const command = cut(state.command);
-  return { control: state.control.map(cut), assess: cut(state.assess), command: state.testType === "switchgear" && command.address ? command : null };
+  return { control: state.control.map(cut), assess: cut(state.assess), command: state.testType === "switchgear" && command.address ? command : null,
+    assessMore: state.more.map(cut) };
 }
 
 // ---------------------------------------------------------------- reading the open document
@@ -228,8 +246,8 @@ export const pickedAddress = (node, object, attribute) => (node && object ? `${n
  * @returns {{results: {key: string, name: string, address: string, ok: boolean, problem: string}[], device: string|null, ok: boolean}}
  */
 export function checkState(state, doc, read) {
-  const g = planSignals(state), list = g.control.concat([g.assess], g.command ? [g.command] : []);
-  const keys = g.control.map((_, i) => "in" + i).concat(["out"], g.command ? ["cmd"] : []);
+  const g = planSignals(state), list = g.control.concat([g.assess], g.assessMore, g.command ? [g.command] : []);
+  const keys = g.control.map((_, i) => "in" + i).concat(["out"], g.assessMore.map((_, k) => "o" + (k + 2)), g.command ? ["cmd"] : []);
   // the document itself is not read here: the check works on what was read of it before
   const results = Engine.checkSignalsIn(read.model, list).map((r, i) => ({ key: keys[i], ...r }));
   const device = read.scl ? Engine.findDevice(read.ieds, g.assess.address) : null;
