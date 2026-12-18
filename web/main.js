@@ -97,7 +97,8 @@ function blockList() {
   const sel = $("blockSel"), many = LOGIC_FILE && LOGIC_FILE.names.length > 1;
   sel.hidden = !many; if (!many) return;
   // the block shown is selected only when the diagram holds a block of this file; else the list asks for one
-  const cur = S.logic && S.logicFile === LOGIC_FILE.name && LOGIC_FILE.names.includes(S.logic.program) ? S.logic.program : null;
+  // (loaded: a block of this very file was read, not only one of a file with the same name)
+  const cur = LOGIC_FILE.loaded && S.logic && S.logicFile === LOGIC_FILE.name && LOGIC_FILE.names.includes(S.logic.program) ? S.logic.program : null;
   sel.innerHTML = (cur ? "" : '<option value="">Choose a logic block</option>') + LOGIC_FILE.names.map((n) => `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("");
   sel.setAttribute("aria-label", `Logic block (${LOGIC_FILE.names.length} in the file)`);
 }
@@ -118,7 +119,7 @@ function useBlock(name) {
   fromGraph(plc);
   $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
   S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, format: plc.format || "PLCopen XML" }; S.bdPick = null; S.bind = null;
-  applyScl(); blockList();
+  LOGIC_FILE.loaded = true; applyScl(); blockList();
   say((many ? `The file holds ${LOGIC_FILE.names.length} logic blocks. This is ${plc.program}; choose another in the list. ` : "Logic read from the file. ") + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. `
     : S.bdChoices.length > 1 ? `${S.bdChoices.length} BehaviorDescriptions of the SCD file fit it: choose one in the next step. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
     + "You can change the logic in the diagram, then choose Validate.", "ok"); fit();
