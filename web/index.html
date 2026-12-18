@@ -156,7 +156,13 @@
     <li><b>Logic and signals from a function modelling tool.</b> Import the logic file that S.E.T. exports (the XML format of IEC 61131-10) with "Import FBD file". The SCD file then gives each signal its address: the tool reads the BehaviorDescription of the function, its InputVar and OutputVar, and the logical node each one is bound to.</li>
     <li>Each signal tile shows where its address came from: the SCD file, the logic file, or typed by you. An address you typed is never replaced. When the SCD file gives another one, the check of the signals shows both and you choose.</li>
     <li>Top down engineering: a logical node that is specified for the function but not implemented in an IED yet is named in the check of the signals. Once it is implemented, the address follows.</li>
-    <li><b>An OpenSCD plugin.</b> The whole tool runs in a tab of an OpenSCD editor, at the address ni8towl.github.io/gen_test_case/plugin/index.js. It uses the SCL file open in the editor and follows every change you make there. It never changes that file.</li></ul></div>
+    <li><b>An OpenSCD plugin.</b> The whole tool runs in a tab of an OpenSCD editor, at the address ni8towl.github.io/gen_test_case/plugin/index.js. It uses the SCL file open in the editor and follows every change you make there. It never changes that file.</li>
+    <li><b>Many functions in one SCD file.</b> The first step lists the functions of the SCD file by voltage level and bay, with a search box. Each says whether it is ready to test. Choose one to test it, or tick several and make one StationScout file with a test case for each.</li>
+    <li>A logic file with many logic blocks: the tool reads every block and takes the one that fits the chosen function, so one block can serve the same function in many bays.</li>
+    <li>Two outputs from one logic, such as EnaOpn and EnaCls of an interlocking: both are checked in every test step.</li>
+    <li>The command of a switchgear test is suggested from the SCD file: the control node (CSWI) of the switch whose interlocking is tested. A command you type is never replaced.</li>
+    <li><b>Signal test: DS Agile aView.</b> A new HMI in the list, read straight from its .xls export. ON and OFF count as True and False, and a measured value such as NORM [400.00 kV] counts as its number. A switch or LED shown the wrong way round is named as a swap to check.</li>
+    <li>Signal test: a test report exported with StationScout set to local time is now read. Before, no test step was found.</li></ul></div>
   <div class="rel"><h4>Version 2.0</h4><ul>
     <li><b>Signal verification.</b> A second function, next to the Logic test. Load the test record of the test set and the event list of the HMI. The tool compares them and reports every signal and every value: found, text different, or missing.</li>
     <li>Nobody has to watch the HMI during the signal test. The check becomes a comparison of two files.</li>
