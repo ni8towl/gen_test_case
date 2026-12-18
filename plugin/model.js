@@ -65,7 +65,7 @@ export function setFormula(state, formula) {
   // the addresses stay, and they are the user's now: an address read from the document is "manual" from here on
   const next = withInputs(state, n), clear = (s) => ({ ...(s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address, source: "manual" }) : s), candidate: null });
   return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: clear(next.command), more: (next.more || []).map(clear),
-    formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", logic: null, bd: null, notes: {}, choices: [],
+    formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", moreNames: (next.more || []).map(() => ""), logic: null, bd: null, notes: {}, choices: [],
     // the formula goes on with the same function: the binding stays, and its variable names decide
     pick: state.pick, bind: state.bind || null };
 }

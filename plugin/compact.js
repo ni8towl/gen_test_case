@@ -246,7 +246,7 @@ export class CompactScreen {
       const current = Model.signalAt(this.#state, this.#picking).address.trim().split(".")[0];
       pn.innerHTML = options(read.nodes.filter((n) => !filter || n.toLowerCase().includes(filter)), current);
     }
-    if (level !== "attribute") po.innerHTML = options(Model.objectChoices(read, pn.value), this.#picking === "cmd" || this.#picking === "out" ? undefined : "Pos");
+    if (level !== "attribute") po.innerHTML = options(Model.objectChoices(read, pn.value), this.#picking === "cmd" || this.#picking === "out" || /^o\d+$/.test(this.#picking) ? undefined : "Pos");
     // a command goes to the data object itself; a value that is controlled or checked is most often stVal
     const attributes = Model.attributeChoices(read, pn.value, po.value);
     pa.innerHTML = options([""].concat(attributes), this.#picking === "cmd" ? "" : attributes.includes("stVal") ? "stVal" : "");

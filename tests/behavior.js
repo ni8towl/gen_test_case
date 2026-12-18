@@ -70,6 +70,11 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const sameResult = two.replace('<Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>', '<Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject></Network>');
   const bl = E.readPlc(parse(sameResult));
   check("two outputs, one result (IEC 61131-10): both read, nothing unsupported", !bl.unsupported.length && bl.outputs.map((o) => o.name + ":" + o.variable).join() === "EnaCls:Output1,EnaOpn:Output2" && bl.output.name === "EnaCls" && bl.formula === E.readPlc(parse(base10)).formula);
+  // review: the second output reached through a connector and a continuation is the same result
+  const viaWire = two.replace('<Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>',
+    '<Connection refConnectionPointOutId="c1"/></ConnectionPointIn></FbdObject><FbdObject name="W" xsi:type="Connector"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject><FbdObject name="W" xsi:type="Continuation"><ConnectionPointOut connectionPointOutId="c1"/></FbdObject></Network>');
+  const vw = E.readPlc(parse(viaWire));
+  check("review: two outputs through a connector to one block are one result", !vw.unsupported.length && vw.outputs.length === 2, vw.unsupported.join());
   // a local variable written in one place and read in another; names without regard to case
   const local = base10.replace('<FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject>',
       '<FbdObject identifier="Tmp" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject><FbdObject identifier="TMP" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="t"/></FbdObject><FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="t"/></ConnectionPointIn></FbdObject>')
@@ -99,6 +104,13 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const plcBlockNeg = plc.replace('<outputVariables><variable formalParameter="Out1">', '<outputVariables><variable formalParameter="Out1" negated="true">');
   const pb = E.readPlc(parse(plcBlockNeg));
   check("review: PLCopen, a negated block output is read", pb.formula === `not ${plain}` && Object.values(pb.graph.blocks).some((t) => /^N|XNOR/.test(t)), pb.formula);
+  // review: an outVariable that writes a name the interface does not declare is a local value, not an output
+  const ex = fs.readFileSync(path.join(ROOT, "examples", "interlocking_FBD_61131-3.xml"), "utf8"), exPlain = E.readPlc(parse(ex));
+  const tmpOut = (ref) => ex.replace("</outVariable>", `</outVariable><outVariable localId="777"><position x="0" y="0" /><connectionPointIn><connection refLocalId="${ref}" /></connectionPointIn><expression>Tmp</expression></outVariable>`);
+  for (const [label, ref] of [["the same result", "10000000009"], ["another result", "10000000001"]]) {
+    const t = E.readPlc(parse(tmpOut(ref)));
+    check(`review: PLCopen, an undeclared outVariable with ${label} is not an output`, t.outputs.length === 1 && t.outputs[0].name === "Output1" && !t.unsupported.length && t.formula === exPlain.formula, t.outputs.map((o) => o.name) + " " + t.unsupported);
+  }
 
   // ------------------------------------------------------------------ the BehaviorDescriptions of the SCL file
   const bds = E.readBehaviors(scd);
@@ -249,7 +261,8 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     check("two outputs: a misnamed second output is a fault of the calling code", /Output2/.test(wrong), wrong);
     // the PLCopen file of an interlocking: one OR feeds EnaOpn and EnaCls
     const pou = plc.match(/<pou [\s\S]*?<\/pou>/)[0], outVar = pou.match(/<outVariable [\s\S]*?<\/outVariable>/)[0], outName = outVar.match(/<expression>([^<]*)</)[1];
-    const twoOut = plc.replace(outVar, outVar + outVar.replace(/localId="[^"]*"/, 'localId="99990"').replace(`<expression>${outName}<`, "<expression>Second<"));
+    const twoOut = plc.replace(outVar, outVar + outVar.replace(/localId="[^"]*"/, 'localId="99990"').replace(`<expression>${outName}<`, "<expression>Second<"))
+      .replace("</outputVars>", '<variable name="Second"><type><BOOL/></type></variable></outputVars>');
     const r2 = E.readPlc(parse(twoOut));
     check("two outputs, one result (PLCopen): both read, one formula", !r2.unsupported.length && r2.outputs.map((o) => o.name).join() === `${outName},Second` && r2.formula === plain);
   }

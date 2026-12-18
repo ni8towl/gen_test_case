@@ -136,11 +136,18 @@ function readPou(pou) {
   if (!names.length) names = Array.from(new Set(inVars.values())).sort();
   if (names.length > MAX_INPUTS) throw new PlanError(`This logic has ${names.length} inputs. The tool handles up to ${MAX_INPUTS}.`);
   const addr = new Map(inElems.map((e) => [attr(e, "name"), address61850(e)]));
-  const written = Array.from(outConnections), [outId, src] = written[0], outName = outVars.get(outId);
+  // only the outputs the interface declares count: an outVariable that writes a local value is not an output
+  const declared = new Set(outElems.map((e) => String(need(e, "name")).toUpperCase()));
+  const written = Array.from(outConnections).filter(([id]) => !declared.size || declared.has(String(outVars.get(id)).toUpperCase()));
+  if (!written.length) throw new PlanError("The output of the logic is not connected.");
+  const [outId, src] = written[0], outName = outVars.get(outId);
   // Several outputs written by the same result (as EnaOpn and EnaCls of one interlocking): each is assessed in
   // every step with the same expected value. Outputs written by different logic are not handled yet.
+  // The outputs come in the order of the diagram, so Output1 is the first one drawn, not the first one declared.
+  // Two inVariables of one name are one input, so the result is compared by what it reads, not by its element.
   const outNames = Array.from(new Set(written.map(([id]) => outVars.get(id))));
-  const oneLogic = written.every(([id, s]) => s === src && !!sinkNeg.get(id) === !!sinkNeg.get(outId));
+  const srcKey = (s) => (inVars.has(s) ? `in:${String(inVars.get(s)).toUpperCase()}|${!!inNeg.get(s)}` : `id:${s}|${!!outNeg.get(s)}`);
+  const oneLogic = written.every(([id, s]) => srcKey(s) === srcKey(src) && !!sinkNeg.get(id) === !!sinkNeg.get(outId));
   const extra = oneLogic ? [] : [`outputs with different logic (${outNames.join(", ")})`];
   const outSignal = (name, i) => { const el = outElems.find((e) => need(e, "name") === name);
     return { name, ...makeSignal({ role: "assess", variable: outputVariable(i), address: el ? address61850(el) : "", source: "codesys" }) }; };

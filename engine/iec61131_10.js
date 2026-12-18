@@ -82,8 +82,6 @@ export function read61131_10(doc, program = null) {
     if (!written.length) continue;
     const outNames = Array.from(new Set(written.map((s) => outputOf.get(key(s.name)))));
     const sink = written[0];
-    // several outputs written by the same result: each is assessed with the same expected value (see plcopen.js)
-    if (!written.every((s) => s.src === sink.src && s.neg === sink.neg)) unsupported.add(`outputs with different logic (${outNames.join(", ")})`);
     if (inputs.length > MAX_INPUTS) throw new PlanError(`This logic has ${inputs.length} inputs. The tool handles up to ${MAX_INPUTS}.`);
     // a local variable: what a sink of the same name writes, in this or another network
     const localOf = new Map(sinks.filter((s) => !outputOf.has(key(s.name)) && s.src).map((s) => [key(s.name), s]));
@@ -109,6 +107,10 @@ export function read61131_10(doc, program = null) {
       }
       return { id, o, neg: n };
     };
+    // several outputs written by the same result: each is assessed with the same expected value (see plcopen.js).
+    // The result is followed back through connectors and local variables, so two wires to one block count as one.
+    const end = (s) => { const r = resolve(s.src); return `${r.id}|${r.neg !== !!s.neg}`; };
+    if (!written.every((s) => end(s) === end(sink))) unsupported.add(`outputs with different logic (${outNames.join(", ")})`);
     // the expression over the variable names, and the graph for the drawing
     const graph = { in_ids: {}, blocks: {}, block_inputs: {}, out_src: "" }, depth = new Set();
     const walk = (id) => {

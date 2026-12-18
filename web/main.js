@@ -682,7 +682,7 @@ function generate() {
   $("s0").textContent = steps; $("s1").textContent = S.n; $("s2").textContent = valid ? "✓" : "✕";
   $("s2").style.color = valid ? css("--good") : css("--warn");
   $("resName").textContent = S.plan.name;
-  $("log").textContent = [`Read ${g.inputs.length + 1 + (g.command ? 1 : 0)} signal addresses`].concat(S.bd ? [`Signals from the BehaviorDescription ${S.bd.name} of the SCD file (${S.bd.path})`] : []).concat([ `Device under test: ${S.parent}`, "All signal addresses found in the SCD file",
+  $("log").textContent = [`Read ${g.inputs.length + 1 + g.more.filter(Boolean).length + (g.command ? 1 : 0)} signal addresses`].concat(S.bd ? [`Signals from the BehaviorDescription ${S.bd.name} of the SCD file (${S.bd.path})`] : []).concat([ `Device under test: ${S.parent}`, "All signal addresses found in the SCD file",
     S.smart ? `Smart reduction (MC/DC): ${steps - 1} combinations that show each input changes the answer, and 1 starting step` : `Built ${2 ** S.n} input combinations and 1 starting step`, `Made ${S.plan.name}` + (valid ? " and checked its format" : "")]).join("\n");
   $("res").hidden = false; say("Test plan ready. The download has started.", "ok"); download();
 }
@@ -732,19 +732,21 @@ function preview({ steps, sw }) {
   const sent = { executed: "goes through", blocked: "blocked", none: "none" };
   const cell = (v, ring) => `<td><span class="${sw ? (v ? "po" : "pc") : v ? "pc" : "po"}${ring ? " pf" : ""}">${sw ? (v ? "open" : "closed") : String(v)}</span></td>`;
   const res = (v) => `<td class="${v ? "rg" : "rb"}">${sw ? (v ? "Released" : "Not released") : String(v)}</td>`;
+  // a further output is written by the same result: it expects the same value in every step
+  const same = (v) => g.more.map((a) => (a ? res(v) : "")).join("");
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const head = (label, addr) => {
     const a = (addr || "").trim(), cut = a.indexOf("/");
     const shown = !a ? "no address" : cut > 0 ? esc(a.slice(0, cut + 1)) + "<br>" + esc(a.slice(cut + 1)) : esc(a);
     return `<th title="${esc(a || "no address")}">${label}<span class="pa">${shown}</span></th>`;
   };
-  let h = "<tr><th>Step</th>" + Array.from({ length: n }, (_, i) => head(`Input${i + 1}`, g.inputs[i])).join("") + head("Expected", g.assess) +
+  let h = "<tr><th>Step</th>" + Array.from({ length: n }, (_, i) => head(`Input${i + 1}`, g.inputs[i])).join("") + head(g.more.some(Boolean) ? "Expected Output1" : "Expected", g.assess) + g.more.map((a, k) => a ? head(`Expected Output${k + 2}`, a) : "").join("") +
     (cmd ? head("Command", g.command) : "") + "<th>Versus</th></tr>";
-  h += "<tr><td>1</td>" + start.inputs.map((v) => cell(v)).join("") + res(start.expected) + (cmd ? `<td>${sent[start.command]}</td>` : "") + "<td></td></tr>";
+  h += "<tr><td>1</td>" + start.inputs.map((v) => cell(v)).join("") + res(start.expected) + same(start.expected) + (cmd ? `<td>${sent[start.command]}</td>` : "") + "<td></td></tr>";
   rows.forEach((x, j) => {
     const ring = new Set(x.proves.map(([i]) => i));
     const why = x.proves.map(([, other]) => `step ${other + 1}`).join(", ");
-    h += `<tr><td>${j + 2}</td>` + x.inputs.map((v, i) => cell(v, ring.has(i))).join("") + res(x.expected) +
+    h += `<tr><td>${j + 2}</td>` + x.inputs.map((v, i) => cell(v, ring.has(i))).join("") + res(x.expected) + same(x.expected) +
       (cmd ? `<td>${sent[x.command]}</td>` : "") + `<td>${why}</td></tr>`;
   });
   $("pt").innerHTML = h;
