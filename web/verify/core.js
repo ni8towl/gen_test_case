@@ -243,8 +243,8 @@ const Verify = (() => {
   }
   function firstAtOrAfter(evs, t) { let lo = 0, hi = evs.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (evs[mid].t < t) lo = mid + 1; else hi = mid; } return lo; }
   // Lines the steps of one signal up with the events of one HMI variable, for one clock offset.
-  // A value is taken only from an event that is about as close in time as any other: when a step finds its value
-  // only in an event clearly farther away than another one, the nearer event is its own, with another value. So a
+  // A value is taken only from an event that is about as close in time as any other event showing another value sent
+  // for the same signal: when a step finds its value only clearly farther away, the nearer event is its own. So a
   // signal shown the wrong way round (True as OFF, False as ON, steps 1.6 s apart) is reported, not paired across.
   function line(steps, evs, off, tol, rel) {
     const links = new Array(steps.length).fill(null), used = new Set(), margin = tol / 4; let score = 0;
@@ -257,7 +257,10 @@ const Verify = (() => {
         if (byValue && !sameValue(steps[k], evs[i], rel)) continue;
         if (best < 0 || Math.abs(evs[i].t - want) < Math.abs(evs[best].t - want)) best = i;
       }
-      if (byValue && best >= 0 && Math.abs(evs[near].t - want) + margin < Math.abs(evs[best].t - want)) best = -1;
+      // only a nearer event that shows another value sent for this signal counts: a second update of a measured value
+      // or a coarse HMI clock never moves a step off its value
+      if (byValue && best >= 0 && Math.abs(evs[near].t - want) + margin < Math.abs(evs[best].t - want)
+        && steps.some((other) => other.norm !== steps[k].norm && sameValue(other, evs[near], rel)) && !sameValue(steps[k], evs[near], rel)) best = -1;
       if (best >= 0) { used.add(best); links[k] = { ev: evs[best], byValue }; score += byValue ? 1 : TIME_ONLY; }
     }
     return { links, score, used };
