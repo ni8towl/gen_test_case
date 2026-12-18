@@ -117,8 +117,8 @@ export function commandNodes(doc) {
  * interlocking node (CILO) gives the assessed output. It sits in the same logical device; when there are several,
  * the one with the prefix and instance of the CILO, else none. Only a suggestion: the user can change it.
  * @param {Map<string, {prefix: string, inst: string}[]>} nodes  see commandNodes
- * @param {string} output  the address of Output1, for example AA1E1Q01BPCUDisconnector1/CILO1.EnaOpn.stVal
- * @returns {string|null}  for example AA1E1Q01BPCUDisconnector1/CSWI1.Pos
+ * @param {string} output  the address of Output1, for example AA1D1Q01Q1QB1/CILO1.EnaCls.stVal
+ * @returns {string|null}  for example AA1D1Q01Q1QB1/CSWI1.Pos
  */
 export function suggestCommand(nodes, output) {
   const m = /^([^/]+)\/(\w*?)CILO(\d*)\./.exec(String(output || "").trim());
