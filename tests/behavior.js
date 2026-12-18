@@ -121,8 +121,12 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("review: PLCopen, an output name with spaces around it is read", spaced.outputs.length === 1 && spaced.output.name === "Output1" && spaced.formula === exPlain.formula, spaced.output.name);
   const inOut = E.readPlc(parse(ex.replace(/<outputVars>/, "<inOutVars>").replace(/<\/outputVars>/, '</inOutVars><outputVars><variable name="Dummy"><type><BOOL/></type></variable></outputVars>')));
   check("review: PLCopen, an output declared as in-out counts", inOut.outputs.length === 1 && inOut.output.name === "Output1" && inOut.formula === exPlain.formula, inOut.outputs.map((o) => o.name).join());
-  const back = ex.replace("</outVariable>", '</outVariable><outVariable localId="777"><position x="0" y="0" /><connectionPointIn><connection refLocalId="10000000009" /></connectionPointIn><expression>Tmp</expression></outVariable><inVariable localId="778"><position x="0" y="0" /><connectionPointOut /><expression>Tmp</expression></inVariable>');
+  const back = ex.replace('<connection refLocalId="10000000009" formalParameter="Out1" />', '<connection refLocalId="778" />').replace("</outVariable>", '</outVariable><outVariable localId="777"><position x="0" y="0" /><connectionPointIn><connection refLocalId="10000000009" /></connectionPointIn><expression>Tmp</expression></outVariable><inVariable localId="778"><position x="0" y="0" /><connectionPointOut /><expression>Tmp</expression></inVariable>');
   check("review: PLCopen, a local value read back is named", E.readPlc(parse(back)).unsupported.join().includes("a local value read back (Tmp)"), E.readPlc(parse(back)).unsupported.join());
+  const shown = E.readPlc(parse(ex.replace("</outVariable>", '</outVariable><inVariable localId="779"><position x="0" y="0" /><connectionPointOut /><expression>Output1</expression></inVariable>')));
+  check("review: PLCopen, an output read back only to show it is still the output", shown.output.name === "Output1" && !shown.unsupported.length && shown.formula === exPlain.formula, shown.unsupported.join());
+  const latch = E.readPlc(parse(ex.replace("<expression>Input6</expression>", "<expression>Output1</expression>")));
+  check("review: PLCopen, an output fed back into the logic is named as feedback", latch.output.name === "Output1" && latch.unsupported.join().includes("feedback through an output (Output1)"), latch.unsupported.join());
 
   // ------------------------------------------------------------------ the BehaviorDescriptions of the SCL file
   const bds = E.readBehaviors(scd);

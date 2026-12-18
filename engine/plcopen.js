@@ -143,12 +143,16 @@ function readPou(pou) {
   const locals = new Set(inside("localVars").concat(inside("tempVars")).map((e) => up(need(e, "name"))));
   const readBack = new Set(Array.from(inVars.values()).map(up));
   const declared = new Set(outElems.concat(inside("inOutVars")).map((e) => up(need(e, "name"))));
-  const isLocal = ([id]) => locals.has(up(outVars.get(id))) || readBack.has(up(outVars.get(id))) || (declared.size > 0 && !declared.has(up(outVars.get(id))));
+  // a declared output read back is not local: when that reading feeds the logic it is feedback, otherwise it only shows the value
+  const isLocal = ([id]) => { const n = up(outVars.get(id)); return declared.size ? !declared.has(n) || locals.has(n) : locals.has(n) || readBack.has(n); };
   const written = Array.from(outConnections).filter((w) => !isLocal(w));
   if (!written.length) throw new PlanError("The logic writes no output: every value it writes is a local value.");
   const [outId, src] = written[0], outName = String(outVars.get(outId)).trim();
   // a local value written and read back is a chain of two parts: the tool reads one part at a time
-  const chained = Array.from(outConnections).filter(([id]) => readBack.has(up(outVars.get(id)))).map(([id]) => `a local value read back (${String(outVars.get(id)).trim()})`);
+  const used = new Set(Array.from(blockInputs.values()).flat().map(([ref]) => ref).concat(Array.from(outConnections.values())));
+  const fedBack = new Set(Array.from(inVars).filter(([id]) => used.has(id)).map(([, n]) => up(n)));
+  const chained = Array.from(new Set(Array.from(outConnections).map(([id]) => String(outVars.get(id)).trim()))).filter((n) => fedBack.has(up(n)))
+    .map((n) => (declared.has(up(n)) ? `feedback through an output (${n})` : `a local value read back (${n})`));
   // Several outputs written by the same result (as EnaOpn and EnaCls of one interlocking): each is assessed in
   // every step with the same expected value. Outputs written by different logic are not handled yet.
   // The outputs come in the order of the diagram, so Output1 is the first one drawn, not the first one declared.
