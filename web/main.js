@@ -513,6 +513,8 @@ function pickFunction(id) {
   const fits = logic ? Engine.fittingBehaviors(all, logic).some((x) => x.id === id) : !drawn || Engine.shapedBehaviors(all, S.n).some((x) => x.id === id);
   if (fits) {
     // bound to the work in hand, as the choice in the line above does
+    // another function: its own command may be suggested, as on the short screen
+    if (!S.bd || S.bd.key !== id) S.cmdOff = false;
     S.free = false; S.bdPick = id; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); fit();
     if (block) confirm(id);
     return say(`${it.name}: its signals fill the tiles.${S.logic ? "" : drawn ? ` Your logic stays.${block ? ` Choose it again to read its logic block ${it.block} instead.` : ""}` : " Draw its gates, or import its logic file."}`, "ok");
