@@ -19,6 +19,8 @@ import { inputNames } from "./formula.js";
 export const ROLES = Object.freeze(["control", "assess", "command"]);
 export const SOURCES = Object.freeze(["manual", "codesys", "scl"]);
 export const OUTPUT_NAME = "Output1", COMMAND_NAME = "Send1";
+/** The name of the logic variable of output i (from 0): Output1, Output2, ... @param {number} i */
+export const outputVariable = (i) => `Output${i + 1}`;
 
 /**
  * @typedef {"control"|"assess"|"command"} Role

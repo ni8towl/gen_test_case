@@ -10,14 +10,14 @@
 //       "assessmentLockoutTime": 1.5, "autoAssessTimeout": 1.5, "switchOperationTime": 1.5,     seconds
 //       "signalGroups": [                    always these three, in this order
 //         { "groupType": "CONTROL", "signalRefs": [the address of Input1..InputN] },
-//         { "groupType": "ASSESS",  "signalRefs": [the address of the output] },
+//         { "groupType": "ASSESS",  "signalRefs": [the address of each output: Output1, then Output2, ...] },
 //         { "groupType": "COMMAND", "signalRefs": [the command address] }      empty unless it is a switchgear test with a command
 //       ],
 //       "testSteps": [ {                     one for each step of the plan
 //         "description": "",
 //         "ordered": true,                   false only for the starting step of a switchgear test
 //         "expected": [
-//           { "signalRef": address, "value": ... }             one for each control signal, then one for the assess signal
+//           { "signalRef": address, "value": ... }             one for each control signal, then one for each assess signal
 //           { "signalRef": address, "commandResult": ... }     last, only in a switchgear test with a command
 //         ]
 //       } ]
@@ -44,21 +44,23 @@ const COMMAND_RESULT = { executed: "CAR_POSITION_CHANGED", blocked: "CAR_BLOCKED
  */
 export function toStationScout(plan) {
   const switchgear = plan.testType === "switchgear";
-  const control = plan.signals.control.map((s) => s.address), assess = plan.signals.assess.address;
+  const control = plan.signals.control.map((s) => s.address);
+  // every output, each with the value the logic gives in the step (outputs written by one result share it)
+  const assessAll = [plan.signals.assess].concat(plan.signals.assessMore || []).map((s) => s.address);
   const command = switchgear && plan.signals.command ? plan.signals.command.address : null, sendsCommand = command !== null;
   const asText = (k) => !switchgear && (k === 0 || (k === 1 && plan.method === "every combination"));
   const testSteps = plan.steps.map((step, k) => {
     /** @type {Object[]} */
     const expected = control.map((address, i) => ({ signalRef: address,
       value: switchgear ? (step.inputs[i] ? "POS_OFF" : "POS_ON") : asText(k) ? "false" : step.inputs[i] }));
-    expected.push({ signalRef: assess, value: step.expected });
+    for (const address of assessAll) expected.push({ signalRef: address, value: step.expected });
     if (sendsCommand) expected.push({ signalRef: command, commandResult: COMMAND_RESULT[step.command || "none"] });
     return { description: "", ordered: !(switchgear && k === 0), expected };
   });
   return { version: FORMAT_VERSION, testCases: [{
     name: plan.name, parent: plan.device, autoSetControlValues: true, autoAssess: true,
     assessmentLockoutTime: 1.5, autoAssessTimeout: 1.5, switchOperationTime: 1.5,
-    signalGroups: [{ groupType: "CONTROL", signalRefs: control }, { groupType: "ASSESS", signalRefs: [assess] },
+    signalGroups: [{ groupType: "CONTROL", signalRefs: control }, { groupType: "ASSESS", signalRefs: assessAll },
       { groupType: "COMMAND", signalRefs: sendsCommand ? [command] : [] }],
     testSteps }] };
 }

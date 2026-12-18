@@ -7,7 +7,7 @@
 // position, is the position of a switch in a switchgear test: open or closed.
 import { PlanError } from "./errors.js";
 import { MAX_INPUTS } from "./formula.js";
-import { makeSignal, OUTPUT_NAME } from "./signals.js";
+import { makeSignal, outputVariable } from "./signals.js";
 import { all, kids, attr } from "./xml.js";
 
 /** The namespace of the IEC 61131-10 XML format. A file is read by this module when its root element has it. */
@@ -81,8 +81,9 @@ export function read61131_10(doc, program = null) {
     const written = sinks.filter((s) => outputOf.has(key(s.name)) && s.src);
     if (!written.length) continue;
     const outNames = Array.from(new Set(written.map((s) => outputOf.get(key(s.name)))));
-    if (outNames.length > 1) unsupported.add(`more than one output (${outNames.join(", ")})`);
     const sink = written[0];
+    // several outputs written by the same result: each is assessed with the same expected value (see plcopen.js)
+    if (!written.every((s) => s.src === sink.src && s.neg === sink.neg)) unsupported.add(`outputs with different logic (${outNames.join(", ")})`);
     if (inputs.length > MAX_INPUTS) throw new PlanError(`This logic has ${inputs.length} inputs. The tool handles up to ${MAX_INPUTS}.`);
     // a local variable: what a sink of the same name writes, in this or another network
     const localOf = new Map(sinks.filter((s) => !outputOf.has(key(s.name)) && s.src).map((s) => [key(s.name), s]));
@@ -142,7 +143,8 @@ export function read61131_10(doc, program = null) {
     return {
       format: "IEC 61131-10", program: attr(unit, "name"),
       inputs: inputs.map((n, i) => ({ name: n, ...makeSignal({ role: "control", variable: `Input${i + 1}`, address: "" }) })),
-      output: { name: outputOf.get(key(sink.name)), ...makeSignal({ role: "assess", variable: OUTPUT_NAME, address: "" }) },
+      output: { name: outNames[0], ...makeSignal({ role: "assess", variable: outputVariable(0), address: "" }) },
+      outputs: outNames.map((name, i) => ({ name, ...makeSignal({ role: "assess", variable: outputVariable(i), address: "" }) })),
       formula, unsupported: Array.from(unsupported).sort(), graph,
     };
   }

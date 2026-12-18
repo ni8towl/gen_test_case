@@ -64,7 +64,12 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   // several outputs
   const two = base10.replace('<Variable name="EnaCls">', '<Variable name="EnaOpn"><Type><TypeName>BOOL</TypeName></Type></Variable><Variable name="EnaCls">')
     .replace("</Network>", '<FbdObject identifier="EnaOpn" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>');
-  check("review: a second output is named, not dropped", E.readPlc(parse(two)).unsupported.join().includes("more than one output"));
+  // a second output written by another result is named, not dropped
+  check("review: an output with different logic is named, not dropped", E.readPlc(parse(two)).unsupported.join().includes("outputs with different logic (EnaCls, EnaOpn)"), E.readPlc(parse(two)).unsupported.join());
+  // a second output written by the same result (EnaOpn and EnaCls of one interlocking): both outputs, one formula
+  const sameResult = two.replace('<Connection refConnectionPointOutId="1"/></ConnectionPointIn></FbdObject></Network>', '<Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject></Network>');
+  const bl = E.readPlc(parse(sameResult));
+  check("two outputs, one result (IEC 61131-10): both read, nothing unsupported", !bl.unsupported.length && bl.outputs.map((o) => o.name + ":" + o.variable).join() === "EnaCls:Output1,EnaOpn:Output2" && bl.output.name === "EnaCls" && bl.formula === E.readPlc(parse(base10)).formula);
   // a local variable written in one place and read in another; names without regard to case
   const local = base10.replace('<FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject>',
       '<FbdObject identifier="Tmp" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></FbdObject><FbdObject identifier="TMP" xsi:type="DataSource"><ConnectionPointOut connectionPointOutId="t"/></FbdObject><FbdObject identifier="EnaCls" xsi:type="DataSink"><ConnectionPointIn><Connection refConnectionPointOutId="t"/></ConnectionPointIn></FbdObject>')
@@ -136,7 +141,8 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const tw = E.readPlc(parse(twice));
   check("review: a block reached twice keeps its type, the wire carries the negation", E.truthRows(tw.formula, 2).every((r) => r[1] === true) && tw.graph.blocks["3"] === "AND"
     && JSON.stringify(tw.graph.block_inputs[tw.graph.out_src]) === JSON.stringify([["3", false], ["3", true]]), tw.formula);
-  check("match: a variable the description lacks: none", E.matchBehavior(bds, { ...logic, output: { name: "EnaOpn" } }) === null);
+  check("match: a variable the description lacks: none", E.matchBehavior(bds, { ...logic, output: { name: "EnaOpn" }, outputs: [{ name: "EnaOpn" }] }) === null);
+  check("match: every output must be a variable of it", E.matchBehavior(bds, { ...logic, outputs: [logic.output, { name: "EnaOpn" }] }) === null);
 
   // the plan, end to end, with the addresses of the SCL file
   const signals = { control: m.inputs.map((v, i) => E.makeSignal({ role: "control", variable: "Input" + (i + 1), address: v.address, source: "scl" })),
@@ -158,7 +164,8 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     const again = E.rebindBehavior(swapped, bound, 3);
     check("bind: the names decide, not the order", swapped.find((b) => b.name === "BayInterlock").inputs[0].varName === "QB2_Pos" && again.m.inputs.map((v) => v.varName).join() === "QB1_Pos,QB2_Pos,Spare");
     check("bind: another number of inputs waits", E.rebindBehavior(bs, bound, 2).m === null && E.rebindBehavior(bs, bound, 2).need === 3 && !E.rebindBehavior(bs, bound, 2).gone);
-    check("bind: a file without it ends the binding", E.rebindBehavior(bs, { ...bound, key: "S9/X" }, 3).gone && E.rebindBehavior(bs, { ...bound, out: "Nope" }, 3).gone);
+    check("bind: a file without it ends the binding", E.rebindBehavior(bs, { ...bound, key: "S9/X" }, 3).gone && E.rebindBehavior(bs, { ...bound, out: "Nope", outs: ["Nope"] }, 3).gone);
+    check("bind: an older binding without outs still works by its out", !!E.rebindBehavior(bs, { key: bound.key, ins: bound.ins, out: bound.out }, 3).m);
   }
   // only a node that is specified but not placed in an IED is marked "specified"
   {
@@ -223,6 +230,28 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     let dup = ""; try { E.logicBlocks(parse(plc.replace(pou, pou + pou.replace(`name="${name}"`, `name="${name.toLowerCase()}"`)))); } catch (e) { dup = e.message; }
     check("many blocks: two blocks of one name (case ignored) are refused", dup === `The file has two logic blocks named ${name} and ${name.toLowerCase()}. Give each block its own name.`, dup);
     check("many blocks (IEC 61131-10): both blocks named and read", E.logicBlocks(doc10).join() === `${fbName},OtherBay` && E.readPlcAll(doc10).every((x) => x.logic && x.logic.format === "IEC 61131-10") && E.readPlc(doc10, "otherbay").program === "OtherBay");
+  }
+
+  // ------------------------------------------------------------------ several outputs in the plan and the file
+  {
+    const sig = (role, variable, address) => E.makeSignal({ role, variable, address });
+    const plan = E.buildTestPlan({ name: "Two outputs", formula: "Input1 and Input2", testType: "switchgear", method: "every combination", device: "D1",
+      signals: { control: [sig("control", "Input1", "D1/XSWI1.Pos.stVal"), sig("control", "Input2", "D1/XSWI2.Pos.stVal")], assess: sig("assess", "Output1", "D1/CILO1.EnaOpn.stVal"),
+        assessMore: [sig("assess", "Output2", "D1/CILO1.EnaCls.stVal")] } });
+    const file = JSON.parse(E.exportStationScout(plan).text), tc = file.testCases[0];
+    check("two outputs: both in the assess group, in order", JSON.stringify(tc.signalGroups[1].signalRefs) === JSON.stringify(["D1/CILO1.EnaOpn.stVal", "D1/CILO1.EnaCls.stVal"]));
+    check("two outputs: each step expects the same value of both", tc.testSteps.every((st, k) => st.expected[2].value === plan.steps[k].expected && st.expected[3].value === plan.steps[k].expected && st.expected[3].signalRef === "D1/CILO1.EnaCls.stVal"));
+    check("two outputs: the file passes the format check", E.exportStationScout(plan).problems.length === 0);
+    const one = E.buildTestPlan({ name: "One", formula: "Input1 and Input2", testType: "switchgear", method: "every combination",
+      signals: { control: plan.signals.control, assess: plan.signals.assess } });
+    check("one output: the plan has no assessMore, as before", !("assessMore" in one.signals));
+    let wrong = ""; try { E.buildTestPlan({ name: "x", formula: "Input1", testType: "switchgear", signals: { control: [plan.signals.control[0]], assess: plan.signals.assess, assessMore: [sig("assess", "Output7", "")] } }); } catch (e) { wrong = e.message; }
+    check("two outputs: a misnamed second output is a fault of the calling code", /Output2/.test(wrong), wrong);
+    // the PLCopen file of an interlocking: one OR feeds EnaOpn and EnaCls
+    const pou = plc.match(/<pou [\s\S]*?<\/pou>/)[0], outVar = pou.match(/<outVariable [\s\S]*?<\/outVariable>/)[0], outName = outVar.match(/<expression>([^<]*)</)[1];
+    const twoOut = plc.replace(outVar, outVar + outVar.replace(/localId="[^"]*"/, 'localId="99990"').replace(`<expression>${outName}<`, "<expression>Second<"));
+    const r2 = E.readPlc(parse(twoOut));
+    check("two outputs, one result (PLCopen): both read, one formula", !r2.unsupported.length && r2.outputs.map((o) => o.name).join() === `${outName},Second` && r2.formula === plain);
   }
 
   // ------------------------------------------------------------------ files saved from S.E.T., when given (never in the repository)

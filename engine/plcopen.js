@@ -3,7 +3,7 @@
 // loaded, a file named by an SCL file, or content carried inside an SCL file all go through readPlc.
 import { PlanError } from "./errors.js";
 import { MAX_INPUTS } from "./formula.js";
-import { makeSignal, OUTPUT_NAME } from "./signals.js";
+import { makeSignal, outputVariable } from "./signals.js";
 import { all, kids, attr, has } from "./xml.js";
 import { is61131_10, read61131_10, blocks61131_10 } from "./iec61131_10.js";
 
@@ -136,9 +136,15 @@ function readPou(pou) {
   if (!names.length) names = Array.from(new Set(inVars.values())).sort();
   if (names.length > MAX_INPUTS) throw new PlanError(`This logic has ${names.length} inputs. The tool handles up to ${MAX_INPUTS}.`);
   const addr = new Map(inElems.map((e) => [attr(e, "name"), address61850(e)]));
-  const [outId, src] = Array.from(outConnections)[0], outName = outVars.get(outId);
-  const outElem = outElems.find((e) => need(e, "name") === outName);
-  const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())).concat(Array.from(special)))).sort();
+  const written = Array.from(outConnections), [outId, src] = written[0], outName = outVars.get(outId);
+  // Several outputs written by the same result (as EnaOpn and EnaCls of one interlocking): each is assessed in
+  // every step with the same expected value. Outputs written by different logic are not handled yet.
+  const outNames = Array.from(new Set(written.map(([id]) => outVars.get(id))));
+  const oneLogic = written.every(([id, s]) => s === src && !!sinkNeg.get(id) === !!sinkNeg.get(outId));
+  const extra = oneLogic ? [] : [`outputs with different logic (${outNames.join(", ")})`];
+  const outSignal = (name, i) => { const el = outElems.find((e) => need(e, "name") === name);
+    return { name, ...makeSignal({ role: "assess", variable: outputVariable(i), address: el ? address61850(el) : "", source: "codesys" }) }; };
+  const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())).concat(Array.from(special), extra))).sort();
   let formula = buildExpression(src, inVars, blocks, blockInputs, outNeg, inNeg);
   if (sinkNeg.get(outId)) formula = `not (${formula})`;
   // the logic expects the names Input1..InputN
@@ -147,7 +153,7 @@ function readPou(pou) {
   return {
     program: attr(pou, "name"),
     inputs: names.map((n, i) => ({ name: n, ...makeSignal({ role: "control", variable: `Input${i + 1}`, address: addr.get(n) || "", source: "codesys" }) })),
-    output: { name: outName, ...makeSignal({ role: "assess", variable: OUTPUT_NAME, address: outElem ? address61850(outElem) : "", source: "codesys" }) },
+    output: outSignal(outName, 0), outputs: outNames.map(outSignal),
     formula, unsupported,
     graph: drawing(inVars, blocks, blockInputs, outNeg, src, !!sinkNeg.get(outId) !== !!inNeg.get(src), inNeg),
   };

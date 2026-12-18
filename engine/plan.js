@@ -8,8 +8,10 @@
 //   method     "every combination"  one step for each combination of the inputs
 //              "smart reduction"    the few combinations in which every input is shown to change the answer on its own
 //   logic      {formula, inputs, origin, reference}, see logic.js
-//   signals    {control: Signal[], assess: Signal, command: Signal|null}, see signals.js.
+//   signals    {control: Signal[], assess: Signal, command: Signal|null, assessMore?: Signal[]}, see signals.js.
 //              control[i] belongs to Input(i+1). command is kept when given, also for a test type that sends no command.
+//              assessMore: further outputs written by the same result (EnaOpn beside EnaCls, for example): Output2,
+//              Output3, ... Each step expects the same value of them as of assess. Left out when there are none.
 //              The plan holds its own copies, with the fields of the signal model only.
 //   steps      in the order to run them. Each step is:
 //     kind      "start"        the first step: a known state before the combinations.
@@ -17,7 +19,7 @@
 //                              Its expected value comes from the logic, as in every other step.
 //               "combination"  one row of the truth table
 //     inputs    the value of Input1..InputN in this step (true or false)
-//     expected  the value the assess signal must have (true or false)
+//     expected  the value the assess signal (and every signal of assessMore) must have (true or false)
 //     command   switchgear only, otherwise null: what must happen to a command sent in this step.
 //               It is filled in also when the plan has no command signal.
 //               "executed"  the command goes through: the first step whose expected value is true
@@ -49,8 +51,8 @@ export const PLAN_MODEL = 1;
  * @typedef {Object} PlanSpec  what a plan is built from
  * @property {string} name
  * @property {string} formula  the logic over Input1..InputN
- * @property {{control: import("./signals.js").Signal[], assess: import("./signals.js").Signal, command?: import("./signals.js").Signal|null}} signals
- *   control[i] must have the role "control" and the variable Input(i+1)
+ * @property {{control: import("./signals.js").Signal[], assess: import("./signals.js").Signal, command?: import("./signals.js").Signal|null, assessMore?: import("./signals.js").Signal[]}} signals
+ *   control[i] must have the role "control" and the variable Input(i+1); assessMore[i] the role "assess" and the variable Output(i+2)
  * @property {TestType|1|2} testType
  * @property {Method|boolean} [method]  left out: every combination
  * @property {string|null} [device]
@@ -141,11 +143,12 @@ export function buildTestPlan({ name, formula, signals, testType, method, device
     steps[results.indexOf(true)].command = "executed";
     steps[results.indexOf(false)].command = "blocked";
   }
+  const more = (signals.assessMore || []).map((s, i) => planSignal(s, "assess", `Output${i + 2}`));
   return {
     model: PLAN_MODEL, name, device, testType: /** @type {TestType} */ (type), method: how,
     logic: makeLogic({ formula: text, inputs: n, origin, reference }),
     signals: { control: signals.control.map((s, i) => planSignal(s, "control", `Input${i + 1}`)), assess: planSignal(signals.assess, "assess"),
-      command: signals.command ? planSignal(signals.command, "command") : null },
+      command: signals.command ? planSignal(signals.command, "command") : null, ...(more.length ? { assessMore: more } : {}) },
     steps,
   };
 }

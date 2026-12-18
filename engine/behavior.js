@@ -66,7 +66,7 @@ export function readBehaviors(doc) {
 }
 
 /**
- * Every BehaviorDescription a logic could belong to: each input of the logic and its output are variables of it.
+ * Every BehaviorDescription a logic could belong to: each input of the logic and each of its outputs are variables of it.
  * When some of them have the same name as the logic, only those.
  * @param {Behavior[]} behaviors
  * @param {{program: string, inputs: {name: string}[], output: {name: string}}} logic
@@ -74,20 +74,24 @@ export function readBehaviors(doc) {
  */
 // names of the logic are compared without regard to case, as IEC 61131-3 does
 const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
+// the outputs of a logic: several when one result writes several outputs (see plcopen.js), else the one
+const outputsOf = (logic) => (logic.outputs && logic.outputs.length ? logic.outputs : [logic.output]);
 export function fittingBehaviors(behaviors, logic) {
-  const fits = behaviors.filter((b) => logic.inputs.every((i) => b.inputs.some((v) => same(v.varName, i.name))) && b.outputs.some((v) => same(v.varName, logic.output.name)));
+  const outs = outputsOf(logic);
+  const fits = behaviors.filter((b) => logic.inputs.every((i) => b.inputs.some((v) => same(v.varName, i.name))) && outs.every((o) => b.outputs.some((v) => same(v.varName, o.name))));
   const named = fits.filter((b) => same(b.name, logic.program));
   return named.length ? named : fits;
 }
 /**
- * The BehaviorDescriptions that a logic drawn or typed by the user (with no logic file) can use: those with one output
- * and the given number of inputs. With n = 0, every BehaviorDescription with one output. The inputs are taken in their order in the SCL file.
+ * The BehaviorDescriptions that a logic drawn or typed by the user (with no logic file) can use: those with an output
+ * and the given number of inputs. With n = 0, every one with an output. The inputs are taken in their order in the SCL
+ * file. A drawn logic has one result: when there are several outputs, each is assessed with that result.
  * @param {Behavior[]} behaviors
  * @param {number} n
  * @returns {Behavior[]}
  */
 export function shapedBehaviors(behaviors, n) {
-  return behaviors.filter((b) => b.outputs.length === 1 && b.inputs.length > 0 && b.inputs.length <= 10 && (!n || b.inputs.length === n));
+  return behaviors.filter((b) => b.outputs.length >= 1 && b.inputs.length > 0 && b.inputs.length <= 10 && (!n || b.inputs.length === n));
 }
 /**
  * Binds a logic with no logic file to a BehaviorDescription: the chosen one, else the only one of its shape (see
@@ -102,7 +106,7 @@ export function bindBehavior(behaviors, n, path = null) {
   if (path && !shapedBehaviors(behaviors, n).some((b) => b.id === path)) path = null; // a choice from another file is no choice here
   const fits = shapedBehaviors(behaviors, n), chosen = path ? fits.filter((b) => b.id === path) : [];
   const behavior = chosen.length === 1 ? chosen[0] : fits.length === 1 ? fits[0] : null;
-  return behavior ? { behavior, inputs: behavior.inputs.slice(), output: behavior.outputs[0] } : null;
+  return behavior ? { behavior, inputs: behavior.inputs.slice(), output: behavior.outputs[0], outputs: behavior.outputs.slice() } : null;
 }
 /**
  * Finds the BehaviorDescription that a logic belongs to: the one that fits (see fittingBehaviors). When several
@@ -118,14 +122,16 @@ export function matchBehavior(behaviors, logic, path = null) {
   const chosen = path ? fits.filter((b) => b.id === path) : [];
   const behavior = chosen.length === 1 ? chosen[0] : fits.length === 1 ? fits[0] : null;
   if (!behavior) return null;
-  return { behavior, inputs: logic.inputs.map((i) => behavior.inputs.find((v) => same(v.varName, i.name))), output: behavior.outputs.find((v) => same(v.varName, logic.output.name)) };
+  const outputs = outputsOf(logic).map((o) => behavior.outputs.find((v) => same(v.varName, o.name)));
+  return { behavior, inputs: logic.inputs.map((i) => behavior.inputs.find((v) => same(v.varName, i.name))), output: outputs[0], outputs };
 }
 
 /**
- * What a binding remembers: the BehaviorDescription and, for each input of the logic, the name of its variable.
- * @param {{behavior: Behavior, inputs: BoundVar[], output: BoundVar}} m
+ * What a binding remembers: the BehaviorDescription and, for each input and output of the logic, the name of its variable.
+ * out is the first output, outs every output.
+ * @param {{behavior: Behavior, inputs: BoundVar[], output: BoundVar, outputs?: BoundVar[]}} m
  */
-export const bindingOf = (m) => ({ key: m.behavior.id, ins: m.inputs.map((v) => v.varName), out: m.output.varName });
+export const bindingOf = (m) => ({ key: m.behavior.id, ins: m.inputs.map((v) => v.varName), out: m.output.varName, outs: (m.outputs || [m.output]).map((v) => v.varName) });
 /**
  * Binds again after the logic changed, by the variable names the binding remembers, never by position.
  * gone: the BehaviorDescription or one of its variables is not in this SCL file (the binding ends).
@@ -137,8 +143,9 @@ export const bindingOf = (m) => ({ key: m.behavior.id, ins: m.inputs.map((v) => 
  */
 export function rebindBehavior(behaviors, bind, n) {
   const b = behaviors.find((x) => x.id === bind.key);
-  const ins = b ? bind.ins.map((name) => b.inputs.find((v) => same(v.varName, name))) : [], out = b && b.outputs.find((v) => same(v.varName, bind.out));
-  if (!b || !out || ins.some((v) => !v)) return { m: null, gone: true, need: 0, name: "" };
+  const ins = b ? bind.ins.map((name) => b.inputs.find((v) => same(v.varName, name))) : [];
+  const outs = b ? (bind.outs && bind.outs.length ? bind.outs : [bind.out]).map((name) => b.outputs.find((v) => same(v.varName, name))) : [];
+  if (!b || !outs.length || outs.some((v) => !v) || ins.some((v) => !v)) return { m: null, gone: true, need: 0, name: "" };
   if (n !== ins.length) return { m: null, gone: false, need: ins.length, name: b.name };
-  return { m: { behavior: b, inputs: ins, output: out }, gone: false, need: 0, name: b.name };
+  return { m: { behavior: b, inputs: ins, output: outs[0], outputs: outs }, gone: false, need: 0, name: b.name };
 }
