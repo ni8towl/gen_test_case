@@ -23,7 +23,7 @@ export { PlanError } from "./errors.js";
 export { MAX_INPUTS, checkFormula, truthRows } from "./formula.js";
 export { smartRows } from "./reduction.js";
 export { parse } from "./xml.js";
-export { readScd, findDevice, missingSignals, checkSignals, readSignalModel, checkSignalsIn } from "./scl.js";
+export { readScd, findDevice, missingSignals, checkSignals, readSignalModel, checkSignalsIn, commandNodes, suggestCommand } from "./scl.js";
 export { readPlc, readPlcAll, logicBlocks, SUPPORTED_BLOCKS } from "./plcopen.js";
 export { NS_61131_10, is61131_10, read61131_10, blocks61131_10 } from "./iec61131_10.js";
 export { NS_6_100, readBehaviors, fittingBehaviors, matchBehavior, shapedBehaviors, bindBehavior, bindingOf, rebindBehavior, functionList } from "./behavior.js";

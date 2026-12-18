@@ -258,7 +258,7 @@ function draw() {
   // command lane
   s += `<rect x="8" y="10" width="${wd.w - 16}" height="64" rx="10" fill="${css("--side")}"/><text x="24" y="38" font-size="12" font-weight="700" fill="${strong}">Command signal (optional)</text>
 <text x="24" y="56" font-size="11.5" fill="${text}">${S.type === 2 ? "Type the address in the Send1 tile. Leave it empty for no command." : "Not used for the single point signal type."}</text>`;
-  s += tile("cmd", wd.w - TW - 16, 42, "Send1", "Command" + FROM(S.cmd, S.src.cmd), css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
+  s += tile("cmd", wd.w - TW - 16, 42, "Send1", "Command" + (S.cmd.trim() && S.src.cmd === "scl" ? " · suggested by the SCD file" : FROM(S.cmd, S.src.cmd)), css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
   s += `<circle cx="${TX + 6}" cy="92" r="5" fill="${css("--in")}"/><text x="${TX + 18}" y="96" font-size="12" font-weight="700" fill="${strong}">Control signals</text><text x="${TX + 118}" y="96" font-size="11.5" fill="${text}">the tool changes these</text>`;
   s += `<circle cx="${X + 6}" cy="${Y - 44}" r="5" fill="#10B981"/><text x="${X + 18}" y="${Y - 40}" font-size="12" font-weight="700" fill="${strong}">Assess signal</text><text x="${X + 106}" y="${Y - 40}" font-size="11.5" fill="${text}">the tool checks this</text>`;
   if (!E.typed) E.wires.forEach((w, i) => {
@@ -319,7 +319,7 @@ function removeSelected() {
   E.sel = null; say(); changed();
 }
 function setSignal(sig, value) {
-  if (sig === "out") { S.out = value; S.src.out = "manual"; } else if (sig === "cmd") { S.cmd = value; S.src.cmd = "manual"; }
+  if (sig === "out") { S.out = value; S.src.out = "manual"; suggestCmd(); } else if (sig === "cmd") { S.cmd = value; S.src.cmd = "manual"; }
   else if (isMore(sig)) { S.more[moreAt(sig)] = value; S.src.more[moreAt(sig)] = "manual"; }
   else { S.addr[+sig.slice(2)] = value; S.src.in[+sig.slice(2)] = "manual"; }
   S.plan = null;
@@ -377,7 +377,7 @@ function wireEditor() {
   $("zp").onclick = () => { E.panMode = !E.panMode; $("zp").classList.toggle("a", E.panMode); };
 }
 function setType(t) {
-  S.type = t; S.plan = null;
+  S.type = t; S.plan = null; suggestCmd();
   document.querySelectorAll("#seg button").forEach((b) => b.classList.toggle("a", +b.dataset.t === t));
   draw();
 }
@@ -670,7 +670,16 @@ function dropLogicLink() {
   S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") S.src.out = "manual";
   S.src.more = S.src.more.map((s) => (s === "scl" ? "manual" : s));
   S.logic = null; S.bd = null; S.alt = { in: [], out: "", more: [] }; S.note = { in: [], out: "", more: [] }; S.spec = { in: [], out: "", more: [] }; S.bdChoices = []; }
-function applyScl() { applyScl0(); scdLine(); fnList(); }
+function applyScl() { applyScl0(); suggestCmd(); scdLine(); fnList(); }
+// The command of a switchgear test is not in a BehaviorDescription. When Output1 is an interlocking node (CILO),
+// the SCD file suggests the CSWI of the same switch. Only an empty command, or one suggested before, is filled.
+const CMD_NODES = new WeakMap();
+function suggestCmd() {
+  if (S.type !== 2 || !S.scd || !(S.src.cmd === "scl" || !S.cmd.trim())) return;
+  if (!CMD_NODES.has(S.scd)) CMD_NODES.set(S.scd, call(() => Engine.commandNodes(S.scd)).ok || new Map());
+  const c = Engine.suggestCommand(CMD_NODES.get(S.scd), S.out);
+  S.cmd = c || ""; S.src.cmd = c ? "scl" : "manual";
+}
 function applyScl0() {
   const before = S.bd;
   S.bd = null; S.alt = { in: [], out: "", more: [] }; S.note = { in: [], out: "", more: [] }; S.spec = { in: [], out: "", more: [] }; S.bdChoices = [];
@@ -738,6 +747,7 @@ function useScl(sig) {
 }
 
 function checkSignals() {
+  suggestCmd();
   const g = signals(), list = g.inputs.map((a, i) => ["Input" + (i + 1), a]).concat([["Output1", g.assess]], g.more.map((a, k) => ["Output" + (k + 2), a]), g.command ? [["Send1", g.command]] : []);
   S.scdOk = false; S.parent = null;
   const r = S.hasScd && !S.scd ? {} : call(() => Engine.checkSignals(S.scd, list));
@@ -755,7 +765,7 @@ function checkSignals() {
     : S.hasScd && S.scd && S.logic && S.logic.format === "IEC 61131-10" ? `<div class="ck src">This SCD file has no BehaviorDescription that fits ${S.logic.program ? `the logic <b>${esc(S.logic.program)}</b>` : "this logic"}, so it gives no addresses. Load the SCD file saved from the same project in the function modelling tool, or type the addresses.</div>` : "";
   $("chk").innerHTML = head + r.ok.map((x) => { const sig = sigOf(x.name), why = !x.address && noteOf(sig) ? noteOf(sig) : x.problem, alt = altOf(sig);
     return `<div class="ck${x.ok ? "" : " bad"}"><span class="e" style="background:${col(x.name)}"></span><b>${x.name}</b><span class="a">${esc(x.address) || (specOf(sig) ? `<span class="spec">${esc(specOf(sig))}</span>` : "(empty)")}</span>
-<span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(why)}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sig}">Go to the signal</button>`}</div>`
+<span class="r">${x.ok ? (S.hasScd ? "✓ found" : "✓ form correct") : "✕ problem"}</span><span class="m">${esc(why || (sig === "cmd" && S.src.cmd === "scl" ? "Suggested: the control node (CSWI) of the switch whose interlocking gives Output1. Change it in the Send1 tile if needed." : ""))}</span>${x.ok ? "" : `<button class="btn sm" data-go="${sig}">Go to the signal</button>`}</div>`
       + (alt ? `<div class="ck alt"><span class="m">The SCD file gives ${esc(alt)} for ${x.name}.</span><button class="btn sm" data-alt="${sig}">Use the SCD file's address</button></div>` : ""); }).join("");
   $("chkCnt").textContent = bad ? `${bad} problem${bad !== 1 ? "s" : ""}` : (S.hasScd ? "No problems" : "");
   $("chkCnt").className = "cnt" + (bad ? " bad" : "");

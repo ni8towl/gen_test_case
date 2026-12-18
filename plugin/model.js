@@ -65,7 +65,7 @@ export function setFormula(state, formula) {
   const n = inputCount(text) || state.control.length;
   // the addresses stay, and they are the user's now: an address read from the document is "manual" from here on
   const next = withInputs(state, n), clear = (s) => ({ ...(s.source === "scl" ? Engine.makeSignal({ role: s.role, variable: s.variable, address: s.address, source: "manual" }) : s), candidate: null });
-  return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: clear(next.command), more: (next.more || []).map(clear),
+  return { ...next, control: next.control.map(clear), assess: clear(next.assess), command: { ...next.command, candidate: null }, more: (next.more || []).map(clear),
     formula: text, origin: "drawn", reference: null, names: new Array(n).fill(""), outName: "", moreNames: (next.more || []).map(() => ""), logic: null, bd: null, notes: {}, choices: [],
     // the formula goes on with the same function: the binding stays, and its variable names decide
     pick: state.pick, bind: state.bind || null };
@@ -97,7 +97,21 @@ export function loadLogic(state, plcDoc, fileName, read = null, program = null, 
  * for the user to accept. Nothing is overwritten.
  * @param {object} state @param {ReturnType<typeof readDocument>} read
  */
-export function applyScl(state, read) {
+export const applyScl = (state, read) => suggestCommand(applyScl0(state, read), read);
+/**
+ * The command of a switchgear test is not in a BehaviorDescription. When Output1 is an interlocking node (CILO),
+ * the document suggests the CSWI of the same switch (source "scl"). Only an empty command, or one suggested
+ * before, is filled; one the user typed stays.
+ * @param {object} state @param {ReturnType<typeof readDocument>} read
+ */
+export function suggestCommand(state, read) {
+  const cmd = state.command;
+  if (state.testType !== "switchgear" || !read || !read.scl || !(cmd.source === "scl" || !cmd.address.trim())) return state;
+  const c = Engine.suggestCommand(read.commands || new Map(), state.assess.address);
+  const next = Engine.makeSignal({ role: cmd.role, variable: cmd.variable, address: c || "", source: c ? "scl" : "manual" });
+  return next.address === cmd.address && next.source === cmd.source ? state : { ...state, command: next };
+}
+function applyScl0(state, read) {
   const base = { ...state, bd: null, notes: {}, choices: [], need: 0, origin: state.origin === "scl file reference" ? "plcopen file" : state.origin,
     control: state.control.map((s) => ({ ...s, candidate: null })), assess: { ...state.assess, candidate: null }, more: (state.more || []).map((s) => ({ ...s, candidate: null })) };
   const logic = state.logic && read.scl && state.logic.inputs.length === state.control.length
@@ -226,11 +240,11 @@ export function planSignals(state) {
  *   behaviors  the BehaviorDescriptions of the document, with the address behind each variable
  */
 export function readDocument(doc) {
-  const none = { open: !!doc, scl: false, ieds: [], nodes: [], lnTypes: new Map(), kinds: new Map(), model: null, behaviors: [] };
+  const none = { open: !!doc, scl: false, ieds: [], nodes: [], lnTypes: new Map(), kinds: new Map(), model: null, behaviors: [], commands: new Map() };
   const root = doc && doc.documentElement;
   if (!root || root.localName !== "SCL") return none;
   const model = Engine.readSignalModel(doc), { ieds, nodes, lnTypes, kinds } = model;
-  return { open: true, scl: true, ieds, nodes: Array.from(nodes).sort(), lnTypes, kinds, model, behaviors: Engine.readBehaviors(doc) };
+  return { open: true, scl: true, ieds, nodes: Array.from(nodes).sort(), lnTypes, kinds, model, behaviors: Engine.readBehaviors(doc), commands: Engine.commandNodes(doc) };
 }
 /**
  * A reader that reads the document once for each version. A host can change the content of the document and

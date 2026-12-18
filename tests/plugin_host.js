@@ -456,6 +456,26 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await first.evaluate(() => document.getElementById("clear").click());
     check("many blocks, website: after an edit the list stays, and asks for a block", await first.evaluate(() => { const sel = document.getElementById("blockSel"); return !sel.hidden && sel.options[0].value === "" && sel.options.length === 4; }) && first.errors.length === 0, first.errors.join(" | "));
 
+    // the command suggested from the SCD file, on the page: the CSWI of the switch whose interlocking gives Output1
+    const cmdPage = await browser.newPage();
+    await watch(cmdPage);
+    await cmdPage.goto(base + "/index.html");
+    await cmdPage.waitForFunction(() => window.logicTestStarted);
+    await (await cmdPage.$("#scdFile0")).uploadFile(path.join(ROOT, "examples", "20261217_NUCBX1.scd"));
+    await (await cmdPage.$("#plcFile")).uploadFile(LOGIC);
+    await cmdPage.waitForFunction(() => document.querySelectorAll("#draw input.ti").length > 1 && document.querySelectorAll("#draw input.ti")[0].value !== "");
+    const cmdTile = () => cmdPage.evaluate(() => ({ value: document.querySelector('#draw [data-sig="cmd"]').value, label: Array.from(document.querySelectorAll("#draw text")).map((t) => t.textContent).find((t) => t === "Command" || t.startsWith("Command ·")) }));
+    let ct = await cmdTile();
+    check("command, page: the SCD file suggests the CSWI of the same switch", ct.value === COMMAND && ct.label === "Command · suggested by the SCD file", JSON.stringify(ct));
+    await cmdPage.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
+    check("command, page: the signal check says it is a suggestion", await cmdPage.evaluate(() => document.getElementById("chk").textContent.includes("Suggested: the control node (CSWI)")));
+    await cmdPage.evaluate(() => document.querySelector('#nav .step[data-k="0"]').click());
+    await cmdPage.evaluate((a) => { const i = document.querySelector('#draw [data-sig="cmd"]'); i.value = a; i.dispatchEvent(new Event("input", { bubbles: true })); i.dispatchEvent(new Event("change", { bubbles: true })); }, "AA1D1Q01Q1QB1/CSWI2.Pos");
+    await cmdPage.evaluate(() => document.querySelector('#seg button[data-t="1"]').click());
+    await cmdPage.evaluate(() => document.querySelector('#seg button[data-t="2"]').click());
+    ct = await cmdTile();
+    check("command, page: a command typed by the user stays", ct.value === "AA1D1Q01Q1QB1/CSWI2.Pos" && !ct.label.includes("suggested") && cmdPage.errors.length === 0, JSON.stringify(ct) + cmdPage.errors.join(" | "));
+    await cmdPage.close();
     // the function list of the page: a function chosen first keeps its place when the logic file comes, new logic binds nothing
     const fnPage = await browser.newPage();
     await watch(fnPage);

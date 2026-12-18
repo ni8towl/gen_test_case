@@ -145,6 +145,30 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     check("functions: a logic file ends new logic, and keeps the function chosen", !picked.free && picked.bd && picked.bd.key === "S1/V1/B1/Interlocking/BayInterlock" && picked.pick === "S1/V1/B1/Interlocking/BayInterlock");
     check("functions: choosing a BehaviorDescription ends new logic", !Model.chooseBehavior(typed, "S1/V1/B1/Interlocking/BayInterlock", bread).free);
   }
+  // the command suggested from the SCD file: the CSWI of the switch whose interlocking node gives Output1
+  {
+    const withCswi = (lns) => parse(read("tests", "fixtures", "synthetic_behavior.scd").replace('<LN lnClass="CILO" inst="1" lnType="CILO_T"/>', '<LN lnClass="CILO" inst="1" lnType="CILO_T"/>' + lns));
+    const one = Engine.commandNodes(withCswi('<LN lnClass="CSWI" inst="4" lnType="CSWI_T"/>'));
+    check("command: the one CSWI of the logical device is suggested", Engine.suggestCommand(one, "DEMO1CTRL/CILO1.EnaCls.stVal") === "DEMO1CTRL/CSWI4.Pos");
+    const two = Engine.commandNodes(withCswi('<LN lnClass="CSWI" inst="2" lnType="CSWI_T"/><LN lnClass="CSWI" inst="1" lnType="CSWI_T"/>'));
+    check("command: of several, the one with the instance of the CILO", Engine.suggestCommand(two, "DEMO1CTRL/CILO1.EnaCls.stVal") === "DEMO1CTRL/CSWI1.Pos");
+    check("command: of several with no match, none", Engine.suggestCommand(two, "DEMO1CTRL/CILO3.EnaCls.stVal") === null);
+    const pre = Engine.commandNodes(withCswi('<LN prefix="QB1" lnClass="CSWI" inst="1" lnType="CSWI_T"/><LN prefix="QB2" lnClass="CSWI" inst="1" lnType="CSWI_T"/>'));
+    check("command: the prefix counts", Engine.suggestCommand(pre, "DEMO1CTRL/QB2CILO1.EnaOpn.stVal") === "DEMO1CTRL/QB2CSWI1.Pos");
+    check("command: none for an output that is not an interlocking node, or another device", Engine.suggestCommand(one, "DEMO1CTRL/GGIO1.Ind1.stVal") === null
+      && Engine.suggestCommand(one, "DEMO2CTRL/CILO1.EnaCls.stVal") === null && Engine.suggestCommand(one, "") === null);
+    const cread = Model.readDocument(withCswi('<LN lnClass="CSWI" inst="1" lnType="CSWI_T"/>'));
+    const bound = Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", cread);
+    check("command: the model suggests it, marked as from the document", bound.command.address === "DEMO1CTRL/CSWI1.Pos" && bound.command.source === "scl" && Model.planSignals(bound).command.address === "DEMO1CTRL/CSWI1.Pos");
+    const own = Model.applyScl(Model.setAddress(bound, "cmd", "DEMO1CTRL/CSWI9.Pos"), cread);
+    check("command: a command the user typed stays", own.command.address === "DEMO1CTRL/CSWI9.Pos" && own.command.source === "manual");
+    const single = Model.applyScl(Model.setTestType(Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", Model.readDocument(null)), "single point"), cread);
+    check("command: none suggested for a single point test", single.command.address === "");
+    const edited = Model.applyScl(Model.setFormula(bound, "Input1 or Input2"), cread);
+    check("command: the suggestion stays a suggestion when the formula changes", edited.command.address === "DEMO1CTRL/CSWI1.Pos" && edited.command.source === "scl");
+    const gone = Model.applyScl(Model.setAddress(bound, "out", "DEMO1CTRL/XSWI1.Pos.stVal"), cread);
+    check("command: the suggestion goes when Output1 is no interlocking node", gone.command.address === "" && gone.command.source !== "scl");
+  }
   const without = Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", Model.readDocument(null));
   check("scl: no document, no address yet", !without.bd && without.control.every((x) => x.address === "") && without.origin === "plcopen file");
   check("scl: the document arrives later", Model.applyScl(without, bread).control[1].address === "DEMO1CTRL/XSWI2.Pos.stVal");

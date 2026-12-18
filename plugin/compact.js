@@ -175,6 +175,8 @@ export class CompactScreen {
   }
   // A new state: the plan made before no longer fits. `typing` waits a moment before the signals are checked again.
   #set(state, typing = false) {
+    // the command of the switch whose interlocking gives Output1, when the command is empty or was suggested before
+    state = Model.suggestCommand(state, this.#read());
     if (state === this.#state) return;
     this.#state = state; this.#dropPlan(); this.#note = null;
     clearTimeout(this.#timer);
@@ -399,7 +401,7 @@ export class CompactScreen {
       const sig = Model.signalAt(s, k), r = byKey.get(k), q = (a) => $("rows").querySelector(`[data-${a}="${k}"]`);
       const used = k !== "cmd" || (switchgear && sig.address.trim());
       if (q("key").value !== sig.address) q("key").value = sig.address;
-      q("src").textContent = sig.source && sig.address.trim() ? SOURCE_WORDS[sig.source] : "";
+      q("src").textContent = sig.source && sig.address.trim() ? (k === "cmd" && sig.source === "scl" ? "suggested" : SOURCE_WORDS[sig.source]) : "";
       q("res").className = "res" + (r && !r.ok ? " bad" : "");
       q("res").textContent = !used || !r ? "" : r.ok ? (read.scl ? "✓ found" : "✓ form correct") : "✕ problem";
       const note = s.notes[k] && !sig.address.trim() ? s.notes[k] : "";

@@ -97,3 +97,33 @@ function signalProblem(name, address, seen, nodes, { lnTypes, kinds }) {
   }
   return null;
 }
+/**
+ * The control logical nodes (CSWI) of the SCD file, by device part (IED name and logical device instance).
+ * @param {XMLDocument} doc @returns {Map<string, {prefix: string, inst: string}[]>}
+ */
+export function commandNodes(doc) {
+  const ns = doc.documentElement.namespaceURI || null, out = new Map();
+  const mine = (node, name) => all(node, name).filter((e) => (e.namespaceURI || null) === ns);
+  for (const ied of mine(doc, "IED")) for (const ld of mine(ied, "LDevice")) for (const ln of kids(ld)) {
+    if (ln.localName !== "LN" || attr(ln, "lnClass") !== "CSWI") continue;
+    const key = `${attr(ied, "name")}${attr(ld, "inst")}`;
+    if (!out.has(key)) out.set(key, []);
+    out.get(key).push({ prefix: attr(ln, "prefix"), inst: attr(ln, "inst") });
+  }
+  return out;
+}
+/**
+ * The command a switchgear interlocking test most likely sends: the CSWI that controls the switch whose
+ * interlocking node (CILO) gives the assessed output. It sits in the same logical device; when there are several,
+ * the one with the prefix and instance of the CILO, else none. Only a suggestion: the user can change it.
+ * @param {Map<string, {prefix: string, inst: string}[]>} nodes  see commandNodes
+ * @param {string} output  the address of Output1, for example AA1E1Q01BPCUDisconnector1/CILO1.EnaOpn.stVal
+ * @returns {string|null}  for example AA1E1Q01BPCUDisconnector1/CSWI1.Pos
+ */
+export function suggestCommand(nodes, output) {
+  const m = /^([^/]+)\/(\w*?)CILO(\d*)\./.exec(String(output || "").trim());
+  if (!m) return null;
+  const [, device, prefix, inst] = m, list = nodes.get(device) || [];
+  const pick = list.find((c) => c.prefix === prefix && c.inst === inst) || (list.length === 1 ? list[0] : null);
+  return pick ? `${device}/${pick.prefix}CSWI${pick.inst}.Pos` : null;
+}
