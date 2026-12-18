@@ -325,7 +325,7 @@ export class CompactScreen {
       a.href = url; a.download = g.fileName; a.hidden = true; this.#root.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60000);
       const left = g.skipped.length ? ` Left out: ${g.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}` : "";
-      this.#note = { text: `${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}${g.notes.length ? " " + g.notes.join(" ") : ""}`, kind: g.problems.length || left ? "bad" : "ok" };
+      this.#note = { text: `${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}${g.notes.length ? " " + g.notes.join(" ") : ""}`, kind: g.problems.length || left || g.notes.length ? "bad" : "ok" };
     } catch (e) {
       this.#note = { text: isPlanError(e) ? e.message : "The test plan could not be made: " + e.message, kind: "bad" };
     }

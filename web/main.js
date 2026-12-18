@@ -502,7 +502,7 @@ function planMany() {
   const url = URL.createObjectURL(new Blob([g.text], { type: "application/json" }));
   a.href = url; a.download = g.fileName; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
   const left = g.skipped.length ? ` Left out: ${g.skipped.map((x) => `${x.name} (${x.why})`).join("; ")}` : "";
-  say(`${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps, ${S.smart ? "smart reduction" : "every combination"}. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}${g.notes.length ? " " + g.notes.join(" ") : ""}`, g.problems.length || left ? "bad" : "ok");
+  say(`${g.fileName}: ${g.made.length} test case${g.made.length !== 1 ? "s" : ""}, ${g.steps} steps, ${S.smart ? "smart reduction" : "every combination"}. The download has started.${g.problems.length ? " Format problems: " + g.problems.join(", ") + "." : ""}${left}${g.notes.length ? " " + g.notes.join(" ") : ""}`, g.problems.length || left || g.notes.length ? "bad" : "ok");
 }
 // a fresh start for another function: no gates, no addresses
 function freshLogic() {
