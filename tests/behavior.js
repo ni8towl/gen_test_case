@@ -200,6 +200,31 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     check("bind: a file without it ends the binding", E.rebindBehavior(bs, { ...bound, key: "S9/X" }, 3).gone && E.rebindBehavior(bs, { ...bound, out: "Nope", outs: ["Nope"] }, 3).gone);
     check("bind: an older binding without outs still works by its out", !!E.rebindBehavior(bs, { key: bound.key, ins: bound.ins, out: bound.out }, 3).m);
   }
+  // ------------------------------------------------------------------ the function list: by voltage level and bay
+  {
+    const bs = E.readBehaviors(parse(fixture("synthetic_behavior.scd")));
+    const blk = (program, ins, out, unsupported = []) => ({ program, problem: "", logic: { program, inputs: ins.map((name) => ({ name })), output: { name: out }, outputs: [{ name: out }], unsupported } });
+    const flat = (g) => g.flatMap((v) => v.bays.flatMap((b) => b.items.map((it) => ({ ...it, vl: v.voltageLevel, bay: b.bay }))));
+    check("functions: the place of each BehaviorDescription", bs[0].place.substation === "S1" && bs[0].place.voltageLevel === "V1" && bs[0].place.bay === "B1" && bs[1].place.bay === "B2");
+    const none = E.functionList(bs, []), nf = flat(none);
+    check("functions: grouped by voltage level, then bay, in file order", none.length === 1 && none[0].voltageLevel === "V1" && none[0].bays.map((b) => b.bay).join() === "B1,B2"
+      && nf.map((x) => x.where).join() === "Interlocking,Pending");
+    check("functions: no logic file, no block", nf.every((x) => x.state === "nologic" && x.block === null && x.note === "No logic file loaded."));
+    const generic = flat(E.functionList(bs, [blk("Generic", ["QB1_Pos", "QB2_Pos"], "EnaCls")]));
+    check("functions: one block serves the function in every bay it fits", generic.every((x) => x.block === "Generic"));
+    check("functions: ready when every signal has an address, else the missing ones are counted", generic[0].state === "ready" && generic[0].note === ""
+      && generic[1].state === "addresses" && generic[1].note === "3 of 3 signals have no address yet.", generic.map((x) => x.note).join("|"));
+    const named = flat(E.functionList(bs, [blk("Generic", ["QB1_Pos", "QB2_Pos"], "EnaCls"), blk("bayinterlock", ["QB1_Pos", "Spare"], "EnaCls")]));
+    check("functions: the block with the function's name comes first, case ignored", named[0].block === "bayinterlock" && named[1].block === "Generic");
+    const broken = flat(E.functionList(bs, [{ program: "BayInterlock", logic: null, problem: "The output of the logic is not connected." }]));
+    check("functions: a block of its name that cannot be read is named", broken[0].state === "problem" && broken[0].note === "The output of the logic is not connected." && broken[1].state === "nologic" && broken[1].note === "No logic block of the logic file fits it.");
+    const timer = flat(E.functionList(bs, [blk("BayInterlock", ["QB1_Pos"], "EnaCls", ["TON"])]));
+    check("functions: a block with parts the tool cannot test", timer[0].state === "problem" && timer[0].note.includes("TON"));
+    const both = flat(E.functionList(bs, [blk("BayInterlock", ["QB1_Pos"], "EnaCls", ["TON"]), blk("Generic", ["QB1_Pos", "QB2_Pos"], "EnaCls")]));
+    check("functions: a block that can be tested comes before one that cannot", both[0].block === "Generic" && both[0].state === "ready");
+    const loose = flat(E.functionList([{ ...bs[0], id: "S1/V1/Station/BayInterlock", path: "S1/V1/Station", place: { substation: "S1", voltageLevel: "V1", bay: "" } }], []));
+    check("functions: one outside a bay is listed under no bay, with its whole path", loose.length === 1 && loose[0].bay === "" && loose[0].where === "S1/V1/Station");
+  }
   // only a node that is specified but not placed in an IED is marked "specified"
   {
     const bs = E.readBehaviors(parse(fixture("synthetic_behavior.scd"))), pend = bs.find((b) => b.name === "PendingInterlock"), impl = bs.find((b) => b.name === "BayInterlock");

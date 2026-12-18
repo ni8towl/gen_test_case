@@ -130,6 +130,21 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     && fromScl.control.map((x) => x.address + ":" + x.source).join() === "DEMO1CTRL/XSWI1.Pos.stVal:scl,DEMO1CTRL/XSWI2.Pos.stVal:scl" && fromScl.assess.source === "scl");
   const sclPlan = Model.generate(fromScl, bscd, bread);
   check("scl: plan made, sources and origin kept", sclPlan.plan.device === "DEMO1" && sclPlan.plan.logic.origin === "scl file reference" && sclPlan.plan.signals.control.every((x) => x.source === "scl") && sclPlan.steps === 5);
+  // the function list of the open document, and the choice of a function
+  {
+    const items = Model.functionItems(bread, Engine.readPlcAll(setLogic())).flatMap((g) => g.bays.flatMap((b) => b.items));
+    check("functions: both functions of the document, the block that fits the implemented one", items.length === 2 && items[0].block === "BayInterlock" && items[0].state === "ready" && Model.functionItems(Model.readDocument(null), []).length === 0, JSON.stringify(items));
+    const one = Model.chooseFunction(Model.setTestType(Model.newState(), "single point"), "S1/V1/B1/Interlocking/BayInterlock", bread);
+    check("functions: a function chosen with no logic block takes its signals, keeps the test type", one.bd && one.bd.key === "S1/V1/B1/Interlocking/BayInterlock" && one.control.length === 3
+      && one.control[0].address === "DEMO1CTRL/XSWI1.Pos.stVal" && one.formula === "" && one.testType === "single point" && !one.free);
+    const fresh = Model.chooseFunction(fromScl, "", bread);
+    check("functions: new logic binds nothing, the addresses are typed", fresh.free && !fresh.bd && !fresh.logic && fresh.control.every((x) => x.address === "") && fresh.formula === "");
+    const typed = Model.applyScl(Model.setFormula(fresh, "Input1 and Input2"), bread);
+    check("functions: new logic stays unbound while the formula is typed", typed.free && !typed.bd && !typed.bind && typed.choices.length === 0, JSON.stringify(typed.bd));
+    const picked = Model.loadLogic(fresh, setLogic(), "BayInterlock.xml", bread, null, "S1/V1/B1/Interlocking/BayInterlock");
+    check("functions: a logic file ends new logic, and keeps the function chosen", !picked.free && picked.bd && picked.bd.key === "S1/V1/B1/Interlocking/BayInterlock" && picked.pick === "S1/V1/B1/Interlocking/BayInterlock");
+    check("functions: choosing a BehaviorDescription ends new logic", !Model.chooseBehavior(typed, "S1/V1/B1/Interlocking/BayInterlock", bread).free);
+  }
   const without = Model.loadLogic(Model.newState(), setLogic(), "BayInterlock.xml", Model.readDocument(null));
   check("scl: no document, no address yet", !without.bd && without.control.every((x) => x.address === "") && without.origin === "plcopen file");
   check("scl: the document arrives later", Model.applyScl(without, bread).control[1].address === "DEMO1CTRL/XSWI2.Pos.stVal");

@@ -27,7 +27,9 @@ const S = { smart: false, scd: null, n: 2, addr: ["", ""], out: "", cmd: "", typ
   // the BehaviorDescription of the SCD file that the logic belongs to, and what it says about each signal
   bd: null, alt: { in: [], out: "", more: [] }, note: { in: [], out: "", more: [] }, spec: { in: [], out: "", more: [] },
   // when several BehaviorDescriptions fit the logic (the same interlocking in several bays): their paths, and the one the user chose
-  bdChoices: [], bdPick: null, bind: null, bindNeed: 0 };
+  bdChoices: [], bdPick: null, bind: null, bindNeed: 0,
+  // free: the user chose "New logic, not in the SCD file": no BehaviorDescription is bound, the addresses are typed
+  free: false };
 
 // ---------------------------------------------------------------- frame
 function show(i) {
@@ -84,12 +86,15 @@ async function loadPlc(file) {
   const names = listed.ok || [];
   if (!names.length) {
     const r = !listed.ok ? listed : call(() => Engine.readPlc(parsed.ok));
-    status("plcSt", "✕ not readable", true); LOGIC_FILE = null; blockList();
+    status("plcSt", "✕ not readable", true); LOGIC_FILE = null; blockList(); fnList();
     return say((r && r.problem) || "This file is not a PLCopen XML export.");
   }
-  LOGIC_FILE = { name: file.name, doc: parsed.ok, names };
+  LOGIC_FILE = { name: file.name, doc: parsed.ok, names, all: call(() => Engine.readPlcAll(parsed.ok)).ok || [] };
   // the first block that fits a BehaviorDescription of the SCD file, else the first block of the file
   // that can be tested; a broken block is shown first only when no block of the file can be tested
+  // the function chosen in the list before the file came keeps its place, when a block of the file fits it
+  const chosen = !S.free && (S.bd ? S.bd.key : S.bdPick), item = chosen && fnItems().flatMap((g) => g.bays.flatMap((b) => b.items)).find((x) => x.id === chosen);
+  if (item && item.block) return useBlock(item.block, item.id);
   const fits = S.scd ? names.filter((n) => behaviorsOf(S.scd).some((b) => b.name.toUpperCase() === String(n).toUpperCase())) : [];
   const order = fits.concat(names.filter((n) => !fits.includes(n)));
   useBlock(order.find((n) => { const r = call(() => Engine.readPlc(parsed.ok, n)); return r.ok && !r.ok.unsupported.length; }) || order[0]);
@@ -104,7 +109,7 @@ function blockList() {
   sel.innerHTML = (cur ? "" : '<option value="">Choose a logic block</option>') + LOGIC_FILE.names.map((n) => `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(n)}</option>`).join("");
   sel.setAttribute("aria-label", `Logic block (${LOGIC_FILE.names.length} in the file)`);
 }
-function useBlock(name) {
+function useBlock(name, pick = null) {
   const file = { name: LOGIC_FILE.name }, many = LOGIC_FILE.names.length > 1;
   const r = call(() => Engine.readPlc(LOGIC_FILE.doc, name));
   if (!r.ok) { status("plcSt", "✕ not readable", true); blockList(); return say((many ? `The logic block ${name}: ` : "") + (r.problem || "This file is not a PLCopen XML export.")); }
@@ -121,8 +126,8 @@ function useBlock(name) {
   status("plcSt", `✓ ${file.name}`);
   fromGraph(plc);
   $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
-  S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, outputs: (plc.outputs || [plc.output]).map((d) => d.name), format: plc.format || "PLCopen XML" }; S.bdPick = null; S.bind = null;
-  LOGIC_FILE.loaded = true; applyScl(); blockList();
+  S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, outputs: (plc.outputs || [plc.output]).map((d) => d.name), format: plc.format || "PLCopen XML" }; S.bdPick = pick; S.bind = null; S.free = false;
+  LOGIC_FILE.loaded = true; applyScl(); blockList(); fnList();
   say((many ? `The file holds ${LOGIC_FILE.names.length} logic blocks. This is ${plc.program}; choose another in the list. ` : "Logic read from the file. ") + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. `
     : S.bdChoices.length > 1 ? `${S.bdChoices.length} BehaviorDescriptions of the SCD file fit it: choose one in the next step. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
     + "You can change the logic in the diagram, then choose Validate.", "ok"); fit();
@@ -397,7 +402,7 @@ function goSignal(sig) {
 // ---------------------------------------------------------------- 2 substation file: every signal is checked
 async function loadScd(file) {
   const text = await xmlText(file), r = call(() => Engine.parse(text));
-  S.scd = r.ok || null; S.hasScd = true; S.plan = null; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
+  S.scd = r.ok || null; S.hasScd = true; S.plan = null; S.free = false; $("scdName").textContent = file.name; HOST.inUse = false; hostNote(); applyScl(); checkSignals();
   if (S.step === 0) { draw(); S.bd ? say(`SCD file read. The signals come from its BehaviorDescription ${S.bd.name}.`, "ok") : say(); }
 }
 // The line under the first toolbar: what the SCD file says about the logic, so the user sees it while drawing or
@@ -414,6 +419,61 @@ const waitText = (what) => { const b = behaviorsOf(S.scd).find((x) => x.id === S
 // an entry of the choice list: the BehaviorDescription and its variables, in the order they take the tiles
 const optionText = (id) => { const b = S.scd && behaviorsOf(S.scd).find((x) => x.id === id);
   return b ? `${b.name} (${b.path}): ${b.inputs.map((v) => v.varName).join(", ")}; output ${b.outputs.map((v) => v.varName).join(", ")}` : id; };
+// The functions of the SCD file, grouped by voltage level and bay: choosing one takes its BehaviorDescription and,
+// when the logic file holds a block that fits it, that block. A function with no block is drawn by the user.
+// "New logic, not in the SCD file" binds nothing: the user draws the logic and types the addresses.
+const FN_STATE = { ready: ["Ready", "ok"], addresses: ["Addresses missing", "warn"], problem: ["Cannot be tested", "bad"], nologic: ["No logic block", "none"] };
+function fnItems() {
+  return S.scd ? call(() => Engine.functionList(behaviorsOf(S.scd), LOGIC_FILE ? LOGIC_FILE.all : [])).ok || [] : [];
+}
+function fnList() {
+  const card = $("fnCard"), groups = fnItems(), count = groups.reduce((n, g) => n + g.bays.reduce((m, b) => m + b.items.length, 0), 0);
+  card.hidden = !count; if (!count) return;
+  const find = $("fnFind").value.trim().toLowerCase(), cur = S.free ? "" : S.bd ? S.bd.key : "";
+  const hit = (g, b, it) => !find || [g.voltageLevel, b.bay, it.name, it.where, it.block || "", FN_STATE[it.state][0]].some((t) => t.toLowerCase().includes(find));
+  let html = "", shown = 0, ready = 0;
+  for (const g of groups) {
+    let part = "";
+    for (const b of g.bays) {
+      const rows = b.items.filter((it) => hit(g, b, it));
+      ready += b.items.filter((it) => it.state === "ready").length;
+      if (!rows.length) continue;
+      shown += rows.length;
+      part += `<div class="fnbay">${esc(b.bay ? "Bay " + b.bay : "Not in a bay")}</div>` + rows.map((it) => {
+        const [label, kind] = FN_STATE[it.state];
+        return `<button class="fnrow${it.id === cur ? " on" : ""}" data-fn="${esc(it.id)}" title="${esc(it.note || it.id)}"><span class="fnn">${esc(it.where || it.name)}</span>`
+          + `<span class="fnb">${esc(it.name)}${it.block && it.block !== it.name ? ` · logic block ${esc(it.block)}` : ""}</span><span class="fns ${kind}">${label}</span></button>`;
+      }).join("");
+    }
+    if (part) html += `<div class="fnvl">${esc(g.voltageLevel ? "Voltage level " + g.voltageLevel : "Not in a voltage level")}</div>` + part;
+  }
+  if (!shown) html = `<div class="hint">No function matches "${esc(find)}".</div>`;
+  html += `<button class="fnrow fnnew${S.free ? " on" : ""}" data-fn=""><span class="fnn">New logic, not in the SCD file</span><span class="fnb">Draw it and type the addresses. The SCD file still checks them.</span></button>`;
+  const list = $("fnList"), keep = list.scrollTop; list.innerHTML = html; list.scrollTop = keep;
+  // the chosen function is in view in the list, without moving the page
+  const on = list.querySelector(".fnrow.on:not(.fnnew)");
+  if (on && (on.offsetTop < list.scrollTop || on.offsetTop + on.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = on.offsetTop - 40;
+  $("fnCount").textContent = `${count} function${count !== 1 ? "s" : ""}, ${ready} ready to test`;
+}
+// a fresh start for another function: no gates, no addresses
+function freshLogic() {
+  if (S.logic) dropLogicLink();
+  setTyped(false); $("formula").value = "";
+  E.gates = {}; E.wires = []; E.out = null; E.sel = null; E.seq = 0; E.valid = false;
+  S.addr = S.addr.map(() => ""); S.src.in = S.src.in.map(() => "manual"); S.out = ""; S.src.out = "manual"; S.more = []; S.src.more = [];
+  S.bind = null; S.bdPick = null; S.plan = null; S.origin = "drawn"; S.logicFile = null; status("plcSt", "");
+}
+function pickFunction(id) {
+  if (!id) {
+    freshLogic(); S.free = true; applyScl(); blockList(); draw(); checkSignals(); fit();
+    return say("New logic, not in the SCD file. Draw the gates and type the address in each signal tile.", "ok");
+  }
+  const it = fnItems().flatMap((g) => g.bays.flatMap((b) => b.items)).find((x) => x.id === id);
+  if (!it) return;
+  if (it.block && LOGIC_FILE) { useBlock(it.block, id); draw(); checkSignals(); return; }
+  freshLogic(); S.free = false; S.bdPick = id; applyScl(); blockList(); draw(); checkSignals(); fit();
+  say(`${it.name}: ${it.note} Its signals come from the SCD file. Draw its gates, or import its logic file.`, "ok");
+}
 function scdLine() {
   const el = $("scdLine"), what = E.typed ? "the formula" : "the drawing", choose = () => (S.bdChoices.length > (S.bindNeed ? 0 : 1) ? ` <select data-bd aria-label="BehaviorDescription">${(S.bd ? "" : '<option value="">Choose one</option>')
     + S.bdChoices.map((k) => `<option value="${esc(k)}"${S.bd && S.bd.key === k ? " selected" : ""}>${esc(optionText(k))}</option>`).join("")}</select>` : "");
@@ -422,11 +482,13 @@ function scdLine() {
     `<b>${esc(b.name)}</b> (${esc(b.path)}: input${b.inputs.length !== 1 ? "s" : ""} ${b.inputs.map((v) => esc(v.varName)).join(", ") || "none"}; output ${b.outputs.map((v) => esc(v.varName)).join(", ") || "none"})`;
   el.hidden = false; el.className = "hint scdline";
   if (!S.scd) { el.className += " bad"; el.textContent = "The SCD file could not be read."; return; }
+  if (S.free && !S.logic) { el.innerHTML = `SCD file: ${name}. New logic, not in the SCD file: draw it and type the address in each tile. The SCD file still checks every address.`; return; }
   if (S.bd) { el.innerHTML = `SCD file: ${name}. Signals from the BehaviorDescription <b>${esc(S.bd.name)}</b> (${esc(S.bd.path)}): `
     + `${S.bd.ins.map((v, i) => `Input${i + 1} is ${esc(v)}`).join(", ")}, ${(S.bd.outs || [S.bd.out]).map((v, k) => `Output${k + 1} is ${esc(v)}`).join(", ")}.${choose()}`
     + (S.logic || E.typed || Object.keys(E.gates).length ? "" : " Import its logic file to draw the gates, or draw them."); return; }
   if (S.bindNeed) { el.innerHTML = `SCD file: ${name}. ${waitText(what)}` + (S.bdChoices.length ? ` Or use one that fits ${what}:${choose()}` : ""); return; }
-  if (S.bdChoices.length > 1) { el.innerHTML = `SCD file: ${name}. ${S.bdChoices.length} BehaviorDescriptions fit ${S.logic ? "this logic" : what}. Choose the one to test:${choose()}`; return; }
+  // several fit: the function list below names them all, with their bays
+  if (S.bdChoices.length > 1) { el.innerHTML = `SCD file: ${name}. ${S.bdChoices.length} functions fit ${S.logic ? "this logic" : what}. Choose the one to test in the list below.`; return; }
   const all = behaviorsOf(S.scd);
   if (S.logic) { el.innerHTML = `SCD file: ${name}.` + (S.logic.format === "IEC 61131-10" ? " It has no BehaviorDescription that fits this logic, so type the addresses in the tiles." : ""); return; }
   el.innerHTML = `SCD file: ${name}. ` + (!all.length ? "It has no BehaviorDescription. Draw the logic and type the addresses, or import the logic file."
@@ -468,7 +530,7 @@ const KEEP = "stt-embed-work";
 function keepWork() {
   try {
     sessionStorage.setItem(KEEP, JSON.stringify({ v: 1,
-      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, more: S.more, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: S.logic, bdPick: S.bdPick, bind: S.bind },
+      S: { smart: S.smart, n: S.n, addr: S.addr, out: S.out, more: S.more, cmd: S.cmd, type: S.type, step: S.step, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: S.logic, bdPick: S.bdPick, bind: S.bind, free: S.free },
       E: { gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted },
       formula: $("formula").value, name: $("name").value, plc: $("plcSt").textContent }));
   } catch (e) { /* no session storage: the work is not kept */ }
@@ -505,7 +567,8 @@ function checkedWork(w) {
       logic: lg ? { program: lg.program, inputs: lg.inputs.slice(), output: lg.output, outputs: Array.isArray(lg.outputs) ? lg.outputs.slice() : [lg.output], format: lg.format } : null, bdPick: str(s.bdPick) ? s.bdPick : null,
       bind: s.bind && str(s.bind.key) && str(s.bind.out) && Array.isArray(s.bind.ins) && s.bind.ins.length === n && s.bind.ins.every(str)
         && (s.bind.outs === undefined || (Array.isArray(s.bind.outs) && s.bind.outs.length >= 1 && s.bind.outs.every(str)))
-        ? { key: s.bind.key, ins: s.bind.ins.slice(), out: s.bind.out, ...(s.bind.outs ? { outs: s.bind.outs.slice() } : {}) } : null },
+        ? { key: s.bind.key, ins: s.bind.ins.slice(), out: s.bind.out, ...(s.bind.outs ? { outs: s.bind.outs.slice() } : {}) } : null,
+      free: s.free === true },
     E: { gates, wires: e.wires.map((x) => ({ from: x.from, to: x.to })), out: e.out ? { x: e.out.x, y: e.out.y } : null, seq: e.seq, typed: e.typed === true, valid: e.valid === true, v: { x: e.v.x, y: e.v.y, k: e.v.k }, fitted: e.fitted === true },
     formula: str(w.formula) ? w.formula : "", name: str(w.name) ? w.name : "", plc: str(w.plc) ? w.plc : "",
   };
@@ -524,7 +587,7 @@ function restoreWork() {
 // Starts the page inside an editor with the kept work. If the work cannot be drawn after all, it is dropped
 // and the page starts empty, so a bad record never stops the page.
 function startInEditor() {
-  const fresh = { S: JSON.parse(JSON.stringify({ smart: S.smart, n: S.n, addr: S.addr, out: S.out, more: S.more, cmd: S.cmd, type: S.type, step: 0, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: null, bdPick: null, bind: null })),
+  const fresh = { S: JSON.parse(JSON.stringify({ smart: S.smart, n: S.n, addr: S.addr, out: S.out, more: S.more, cmd: S.cmd, type: S.type, step: 0, src: S.src, origin: S.origin, logicFile: S.logicFile, logic: null, bdPick: null, bind: null, free: false })),
     E: JSON.parse(JSON.stringify({ gates: E.gates, wires: E.wires, out: E.out, seq: E.seq, typed: E.typed, valid: E.valid, v: E.v, fitted: E.fitted })) };
   try { show(restoreWork()); }
   catch (e) {
@@ -562,7 +625,7 @@ function dropLogicLink() {
   S.src.in = S.src.in.map((s) => (s === "scl" ? "manual" : s)); if (S.src.out === "scl") S.src.out = "manual";
   S.src.more = S.src.more.map((s) => (s === "scl" ? "manual" : s));
   S.logic = null; S.bd = null; S.alt = { in: [], out: "", more: [] }; S.note = { in: [], out: "", more: [] }; S.spec = { in: [], out: "", more: [] }; S.bdChoices = []; }
-function applyScl() { applyScl0(); scdLine(); }
+function applyScl() { applyScl0(); scdLine(); fnList(); }
 function applyScl0() {
   const before = S.bd;
   S.bd = null; S.alt = { in: [], out: "", more: [] }; S.note = { in: [], out: "", more: [] }; S.spec = { in: [], out: "", more: [] }; S.bdChoices = [];
@@ -575,7 +638,7 @@ function applyScl0() {
   S.bindNeed = 0;
   if (S.logic) S.bind = m ? Engine.bindingOf(m) : null;
   // No logic file: the SCD file still says which signals the function uses.
-  else if (S.scd) {
+  else if (S.scd && !S.free) {
     const all = behaviorsOf(S.scd);
     // Already bound (a logic file was edited, or a BehaviorDescription was taken before): the variable names decide,
     // so Input1 keeps its variable whatever the order in the SCD file. A different number of inputs waits.
@@ -777,7 +840,9 @@ $("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; 
 $("b1").onclick = () => show(0); $("b2").onclick = () => show(1);
 $("dl").onclick = download; $("ex").onclick = example;
 $("nav").onclick = (e) => { const s = e.target.closest(".step"); if (s) show(+s.dataset.k); };
-$("scdLine").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); } };
+$("fnList").onclick = (e) => { const b = e.target.closest("[data-fn]"); if (b) pickFunction(b.dataset.fn); };
+$("fnFind").oninput = () => fnList();
+$("scdLine").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; S.free = false; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); } };
 $("chk").onchange = (e) => { if (e.target.dataset.bd !== undefined && e.target.value) { S.bdPick = e.target.value; if (!S.logic) S.bind = null; applyScl(); draw(); checkSignals(); } };
 $("chk").onclick = (e) => { if (e.target.dataset.go) goSignal(e.target.dataset.go); else if (e.target.dataset.alt) useScl(e.target.dataset.alt); };
 document.querySelectorAll("#seg button").forEach((b) => (b.onclick = () => setType(+b.dataset.t)));

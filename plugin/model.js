@@ -26,6 +26,7 @@ const NAME_RULE = /[\\/:*?"<>|]/;
 //   notes      why the open document gives no address for a signal, by key ("in0".., "out")
 //   choices    the paths of the BehaviorDescriptions that fit the logic, when there are several
 //   pick       the path the user chose among them, or null
+//   free       true when the user chose "New logic, not in the SCD file": no BehaviorDescription is bound
 
 const controlSignal = (i, address = "", source = "manual") => Engine.makeSignal({ role: "control", variable: "Input" + (i + 1), address, source });
 
@@ -37,7 +38,7 @@ export function newState(n = 2) {
     assess: Engine.makeSignal({ role: "assess", variable: "Output1" }),
     command: Engine.makeSignal({ role: "command", variable: "Send1" }),
     more: [], moreNames: [],
-    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null, bind: null, need: 0,
+    testType: "switchgear", method: "every combination", name: DEFAULT_NAME, spare: [], logic: null, bd: null, notes: {}, choices: [], pick: null, bind: null, need: 0, free: false,
   };
 }
 /** The number of inputs a typed formula names: the highest Input number in it, 0 when there is none or too many. */
@@ -74,8 +75,9 @@ export function setFormula(state, formula) {
  * Throws a PlanError with a message for the user when the file cannot be used.
  * A file that holds many logic blocks gives the one named by program, or the first.
  * @param {object} state @param {XMLDocument} plcDoc @param {string} fileName @param {object|null} [read] @param {string|null} [program]
+ * @param {string|null} [pick]  the function (BehaviorDescription id) chosen for it, when several fit
  */
-export function loadLogic(state, plcDoc, fileName, read = null, program = null) {
+export function loadLogic(state, plcDoc, fileName, read = null, program = null, pick = null) {
   const plc = Engine.readPlc(plcDoc, program);
   if (plc.unsupported.length) {
     throw new Engine.PlanError((program ? `The logic block ${program} uses` : "This logic uses") + " parts the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
@@ -85,7 +87,7 @@ export function loadLogic(state, plcDoc, fileName, read = null, program = null) 
     names: plc.inputs.map((s) => s.name), outName: plc.output.name || "",
     control: plc.inputs.map(own), assess: own(plc.output), spare: [],
     more: (plc.outputs || []).slice(1).map(own), moreNames: (plc.outputs || []).slice(1).map((s) => s.name),
-    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", outputs: (plc.outputs || [plc.output]).map((s) => s.name), format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick: null, bind: null };
+    logic: { program: plc.program || "", inputs: plc.inputs.map((s) => s.name), output: plc.output.name || "", outputs: (plc.outputs || [plc.output]).map((s) => s.name), format: plc.format || "PLCopen XML" }, bd: null, notes: {}, choices: [], pick, bind: null, free: false };
   return read ? applyScl(next, read) : next;
 }
 /**
@@ -104,7 +106,7 @@ export function applyScl(state, read) {
   let fits = [], m = null, bind = state.bind || null;
   const n = state.control.length;
   if (logic) { fits = Engine.fittingBehaviors(read.behaviors, logic); m = Engine.matchBehavior(read.behaviors, logic, state.pick); bind = m ? Engine.bindingOf(m) : null; }
-  else if (!state.logic && read.scl) {
+  else if (!state.logic && read.scl && !state.free) {
     // no logic file: once bound, the variable names decide; a different number of inputs waits
     if (bind) { const r = Engine.rebindBehavior(read.behaviors, bind, n); if (r.gone) { bind = null; base.pick = null; } else { m = r.m; base.need = r.need; base.needName = r.name; fits = Engine.shapedBehaviors(read.behaviors, n); } }
     // first binding: a BehaviorDescription with one output and as many inputs as the formula, in the order of the file
@@ -145,7 +147,24 @@ function unused(st) {
   return keep.every(Boolean) ? st : { ...st, more: st.more.filter((_, k) => keep[k]), moreNames: (st.moreNames || []).filter((_, k) => keep[k]) };
 }
 /** The state after the user chose one of several BehaviorDescriptions that fit the logic. */
-export const chooseBehavior = (state, path, read) => applyScl({ ...state, pick: path || null, bind: state.logic ? state.bind : null }, read);
+export const chooseBehavior = (state, path, read) => applyScl({ ...state, pick: path || null, free: false, bind: state.logic ? state.bind : null }, read);
+/**
+ * The functions of the open document, grouped by voltage level and bay, each with the block of the logic file that
+ * fits it (see Engine.functionList).
+ * @param {ReturnType<typeof readDocument>} read @param {object[]} blocks  Engine.readPlcAll of the logic file, or []
+ */
+export const functionItems = (read, blocks) => (read && read.scl ? Engine.functionList(read.behaviors, blocks) : []);
+/**
+ * The state after the user chose a function that has no logic block: a fresh logic with its signals from the
+ * BehaviorDescription, for the user to type the formula. With id "" the user chose "New logic, not in the SCD
+ * file": nothing is bound. The test type, method and plan name stay.
+ * @param {object} state @param {string} id @param {ReturnType<typeof readDocument>} read
+ */
+export function chooseFunction(state, id, read) {
+  const b = id ? read.behaviors.find((x) => x.id === id) : null;
+  const fresh = { ...newState(b ? Math.max(1, Math.min(10, b.inputs.length)) : state.control.length), testType: state.testType, method: state.method, name: state.name };
+  return applyScl(b ? { ...fresh, pick: id } : { ...fresh, free: true }, read);
+}
 /** The state after the user took the document's address for a signal. */
 export function useCandidate(state, key) {
   const s = signalAt(state, key);

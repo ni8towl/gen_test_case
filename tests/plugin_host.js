@@ -357,6 +357,18 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await shortPage.evaluate(() => { const sel = window.host.element.shadowRoot.getElementById("blocks"); sel.value = "OtherBay"; sel.dispatchEvent(new Event("change")); });
     await new Promise((r) => setTimeout(r, 300));
     check("many blocks, short screen: the chosen block is read", await shortPage.evaluate(() => window.host.element.shadowRoot.getElementById("msg").textContent.includes("This is OtherBay")));
+    // the function list of the short screen: grouped by voltage level and bay, a function, and new logic
+    const fnOpts = await shortPage.evaluate(() => { const sel = window.host.element.shadowRoot.getElementById("fnSel");
+      return { hidden: window.host.element.shadowRoot.getElementById("fnRow").hidden, groups: Array.from(sel.querySelectorAll("optgroup")).map((g) => g.label), opts: Array.from(sel.options).map((o) => o.textContent) }; });
+    check("functions, short screen: grouped by voltage level and bay, with new logic", !fnOpts.hidden && fnOpts.groups.join("|") === "Voltage level V1, bay B1|Voltage level V1, bay B2"
+      && fnOpts.opts.includes("Pending (PendingInterlock): addresses missing") && fnOpts.opts[fnOpts.opts.length - 1] === "New logic, not in the SCD file", JSON.stringify(fnOpts));
+    const choose = (v) => shortPage.evaluate((v) => { const sel = window.host.element.shadowRoot.getElementById("fnSel"); sel.value = v; sel.dispatchEvent(new Event("change")); }, v);
+    await choose(""); await new Promise((r) => setTimeout(r, 300));
+    check("functions, short screen: new logic clears the formula and binds nothing", await shortPage.evaluate(() => { const r = window.host.element.shadowRoot;
+      return r.getElementById("formula").value === "" && r.getElementById("fnSel").value === "" && r.getElementById("msg").textContent.startsWith("New logic, not in the SCD file") && r.querySelector('input[data-key="in0"]').value === ""; }));
+    await choose("S1/V1/B1/Interlocking/BayInterlock"); await new Promise((r) => setTimeout(r, 300));
+    check("functions, short screen: a function with a block reads that block and its signals", await shortPage.evaluate(() => { const r = window.host.element.shadowRoot;
+      return r.getElementById("formula").value === "(Input1 and Input2)" && r.getElementById("fnSel").value === "S1/V1/B1/Interlocking/BayInterlock" && r.querySelector('input[data-key="in0"]').value === "DEMO1CTRL/XSWI1.Pos.stVal"; }) && shortPage.errors.length === 0, shortPage.errors.join(" | "));
     // an SCD file without the function modelling part (a user picks the wrong SCD file): both screens say why no address comes
     const plain = implemented.replace(/<Private type="eIEC61850-6-100">[\s\S]*?<\/Private>/g, "");
     await full.evaluate((t) => window.host.swap(t), plain); await pause();
@@ -380,10 +392,13 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await (await first.$("#scdFile0")).uploadFile(scdFirst);
     await first.waitForFunction(() => !document.getElementById("scdLine").hidden);
     const lineText = await first.evaluate(() => document.getElementById("scdLine").textContent);
-    check("SCD on the first step: it names the BehaviorDescription and its variables", lineText.startsWith("SCD file: station_behavior.scd. 2 BehaviorDescriptions fit the drawing. Choose the one to test:") && await first.evaluate(() => document.getElementById("scdName").textContent === "station_behavior.scd"), lineText);
-    // no logic file yet: two BehaviorDescriptions fit an empty drawing, so the page asks which one; the chosen one fills the tiles
-    check("SCD first, nothing drawn: two fit, the page asks", await first.evaluate(() => document.querySelectorAll("#scdLine select[data-bd] option").length === 3) && lineText.includes("2 BehaviorDescriptions fit the drawing"), lineText);
-    await first.evaluate(() => { const sel = document.querySelector("#scdLine select[data-bd]"); sel.value = "S1/V1/B1/Interlocking/BayInterlock"; sel.dispatchEvent(new Event("change", { bubbles: true })); });
+    check("SCD on the first step: it names the BehaviorDescription and its variables", lineText.startsWith("SCD file: station_behavior.scd. 2 functions fit the drawing. Choose the one to test in the list below.") && await first.evaluate(() => document.getElementById("scdName").textContent === "station_behavior.scd"), lineText);
+    // no logic file yet: two BehaviorDescriptions fit an empty drawing, so the page lists the functions; the chosen one fills the tiles
+    check("SCD first, nothing drawn: the function list names both, by voltage level and bay, and offers new logic", await first.evaluate(() => !document.getElementById("fnCard").hidden
+      && document.querySelectorAll("#fnList .fnrow:not(.fnnew)").length === 2 && document.querySelector("#fnList .fnvl").textContent === "Voltage level V1"
+      && document.querySelector("#fnList .fnbay").textContent === "Bay B1" && !!document.querySelector("#fnList .fnnew") && document.getElementById("fnCount").textContent === "2 functions, 0 ready to test"),
+      await first.evaluate(() => document.getElementById("fnList").textContent));
+    await first.evaluate(() => document.querySelector('#fnList [data-fn="S1/V1/B1/Interlocking/BayInterlock"]').click());
     check("SCD first, one chosen: the tiles take its signals, three inputs", await first.evaluate(() => document.getElementById("nSel").value === "3" && document.querySelectorAll("#draw input.ti")[1].value === "DEMO1CTRL/XSWI1.Pos.stVal"
       && Array.from(document.querySelectorAll("#draw text")).filter((t) => / · SCD file$/.test(t.textContent)).length === 4) && (await first.evaluate(() => document.getElementById("scdLine").textContent)).includes("Import its logic file to draw the gates, or draw them."));
     await first.evaluate(() => document.querySelector('#nav .step[data-k="1"]').click());
@@ -414,7 +429,8 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     const scdOther = path.join(work, "station_other.scd"); fs.writeFileSync(scdOther, implemented.replace('<Bay name="B1">', '<Bay name="B7">'));
     await (await first.$("#scdFile0")).uploadFile(scdOther); await new Promise((r) => setTimeout(r, 800));
     const otherLine = await first.evaluate(() => document.getElementById("scdLine").textContent);
-    check("another SCD file: the binding ends, the page offers its functions", otherLine.includes("BehaviorDescriptions fit the drawing. Choose the one to test:") && await first.evaluate(() => document.querySelectorAll("#scdLine select[data-bd] option").length === 3), otherLine);
+    check("another SCD file: the binding ends, the page offers its functions", otherLine.includes("functions fit the drawing. Choose the one to test in the list below.") && await first.evaluate(() => document.querySelectorAll("#fnList .fnrow:not(.fnnew)").length === 2
+      && document.querySelector("#fnList .fnbay").textContent === "Bay B7" && !document.querySelector("#fnList .fnrow.on")), otherLine);
     // a logic file with three blocks on the website: the list, the chosen block, a block that cannot be read, and an edit
     const plcText = FIX("synthetic_logic.xml"), pouOne = plcText.match(/<pou [\s\S]*?<\/pou>/)[0];
     const threeBlocks = path.join(work, "ThreeBlocks.xml");
@@ -438,6 +454,30 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await first.evaluate(() => document.getElementById("clear").click());
     check("many blocks, website: after an edit the list stays, and asks for a block", await first.evaluate(() => { const sel = document.getElementById("blockSel"); return !sel.hidden && sel.options[0].value === "" && sel.options.length === 4; }) && first.errors.length === 0, first.errors.join(" | "));
 
+    // the function list of the page: a function chosen first keeps its place when the logic file comes, new logic binds nothing
+    const fnPage = await browser.newPage();
+    await watch(fnPage);
+    await fnPage.goto(base + "/index.html");
+    await fnPage.waitForFunction(() => window.logicTestStarted);
+    await (await fnPage.$("#scdFile0")).uploadFile(scdFirst); await fnPage.waitForFunction(() => !document.getElementById("fnCard").hidden);
+    await fnPage.evaluate(() => document.querySelector('#fnList [data-fn="S1/V1/B1/Interlocking/BayInterlock"]').click());
+    check("functions, page: a function with no logic file takes its signals, the row is marked", await fnPage.evaluate(() => document.getElementById("nSel").value === "3"
+      && document.querySelector("#fnList .fnrow.on .fnn").textContent === "Interlocking" && document.getElementById("m0").textContent.startsWith("BayInterlock: No logic file loaded.")
+      && document.querySelectorAll("#draw input.ti")[1].value === "DEMO1CTRL/XSWI1.Pos.stVal"), await fnPage.evaluate(() => [document.getElementById("nSel").value, (document.querySelector("#fnList .fnrow.on .fnn") || {}).textContent, document.getElementById("m0").textContent, Array.from(document.querySelectorAll("#draw input.ti")).map((t) => t.value).join()].join(" | ")));
+    await (await fnPage.$("#plcFile")).uploadFile(logicFile);
+    await fnPage.waitForFunction(() => document.getElementById("formula").value === "(Input1 and Input2)");
+    check("functions, page: the logic file then gives the block, the function stays chosen, it is ready", await fnPage.evaluate(() => document.querySelector("#fnList .fnrow.on .fnn").textContent === "Interlocking"
+      && document.querySelector("#fnList .fnrow.on .fns").textContent === "Ready" && document.getElementById("fnCount").textContent === "2 functions, 1 ready to test"));
+    await fnPage.evaluate(() => document.querySelector("#fnList .fnnew").click());
+    check("functions, page: new logic clears the logic and binds nothing", await fnPage.evaluate(() => document.getElementById("formula").value === "" && document.querySelector("#fnList .fnrow.on").classList.contains("fnnew")
+      && document.getElementById("scdLine").textContent.includes("New logic, not in the SCD file") && Array.from(document.querySelectorAll("#draw input.ti")).every((t) => t.value === "")));
+    await fnPage.select("#nSel", "2"); await fnPage.evaluate(() => document.getElementById("nSel").dispatchEvent(new Event("change")));
+    check("functions, page: new logic stays unbound when the inputs change", await fnPage.evaluate(() => document.getElementById("scdLine").textContent.includes("New logic, not in the SCD file")
+      && Array.from(document.querySelectorAll("#draw input.ti")).every((t) => t.value === "")));
+    await fnPage.type("#fnFind", "pending");
+    check("functions, page: the search keeps the matching functions", await fnPage.evaluate(() => Array.from(document.querySelectorAll("#fnList .fnrow:not(.fnnew)")).map((b) => b.querySelector(".fnn").textContent).join() === "Pending")
+      && fnPage.errors.length === 0, fnPage.errors.join(" | "));
+    await fnPage.close();
     // EnaOpn and EnaCls written by one result: the page shows Output2, binds it from the SCD file and checks it
     const twoScdText = implemented.replace('<e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaCls" daName="stVal" dataName="CILO1.EnaCls.stVal"/>',
       '<e6:OutputVar varName="EnaCls" lnodeUuid="u-cilo1" doName="EnaCls" daName="stVal" dataName="CILO1.EnaCls.stVal"/><e6:OutputVar varName="EnaOpn" lnodeUuid="u-cilo1" doName="EnaOpn" daName="stVal" dataName="CILO1.EnaOpn.stVal"/>');

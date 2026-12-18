@@ -64,6 +64,7 @@ const HTML = `
   <p class="doc" id="doc"></p>
   <section>
     <h2>1 Logic</h2>
+    <div class="line" id="fnRow" hidden><span class="hint">Function</span><select id="fnSel" aria-label="Function of the open document"></select></div>
     <div class="line"><label class="btn sm pickfile">Open a PLCopen XML file<input type="file" id="file" class="vh" accept=".xml,text/xml,application/xml"></label><span class="st" id="fileSt"></span><select id="blocks" hidden aria-label="Logic block"></select></div>
     <div class="line"><input class="inp mono" id="formula" spellcheck="false" aria-label="Formula" placeholder="or type a formula, for example: Input1 and (Input2 or not Input3)"></div>
     <p class="hint" id="formulaSt"></p>
@@ -168,6 +169,7 @@ export class CompactScreen {
     $("method").addEventListener("click", (e) => { const v = e.target.dataset.v; if (v) this.#set(Model.setMethod(this.#state, v)); });
     $("name").addEventListener("input", (e) => this.#set(Model.setName(this.#state, e.target.value), true));
     $("gen").addEventListener("click", () => this.#generate());
+    $("fnSel").addEventListener("change", (e) => this.#chooseFunction(e.target.value));
     $("bdSel").addEventListener("change", (e) => { if (e.target.value) this.#set(Model.chooseBehavior(this.#state, e.target.value, this.#read())); });
     $("copy").addEventListener("click", () => this.#copy());
   }
@@ -192,19 +194,22 @@ export class CompactScreen {
     let doc = null, names = [], problem = null;
     try { doc = Engine.parse(text); names = Engine.logicBlocks(doc); } catch (e) { names = []; if (isPlanError(e)) problem = e.message; }
     if (problem) { this.#logic = null; this.#el("blocks").hidden = true; this.#status("✕ not readable", true); this.#note = { text: problem, kind: "bad" }; return this.#refresh(); }
-    this.#logic = doc && names.length ? { doc, name: file.name, names } : null; this.#shown = null;
+    this.#logic = doc && names.length ? { doc, name: file.name, names, all: Engine.readPlcAll(doc) } : null; this.#shown = null;
+    // the function chosen before the file came keeps its place, when a block of the file fits it
+    const chosen = this.#chosenFunction(), item = chosen && this.#functionItems().find((x) => x.id === chosen);
+    if (item && item.block) return this.#useBlock(item.block, doc, file.name, item.id);
     // the first block that fits a BehaviorDescription of the open document, then the others; the first that can be tested
     const read = this.#read(), fits = read && read.behaviors ? names.filter((n) => read.behaviors.some((b) => b.name.toUpperCase() === String(n).toUpperCase())) : [];
     const order = fits.concat(names.filter((n) => !fits.includes(n)));
     const ok = order.find((n) => { try { return !Engine.readPlc(doc, n).unsupported.length; } catch (e) { return false; } });
     this.#useBlock(this.#logic && names.length > 1 ? ok || order[0] : null, doc, file.name);
   }
-  #useBlock(program, doc = this.#logic && this.#logic.doc, fileName = this.#logic && this.#logic.name) {
+  #useBlock(program, doc = this.#logic && this.#logic.doc, fileName = this.#logic && this.#logic.name, pick = null) {
     const sel = this.#el("blocks"), many = !!this.#logic && this.#logic.names.length > 1;
     sel.hidden = !many;
     try {
       if (!doc) throw new Engine.PlanError("This file is not a PLCopen XML export.");
-      this.#state = Model.loadLogic(this.#state, doc, fileName, this.#read(), program); this.#applied = this.#read();
+      this.#state = Model.loadLogic(this.#state, doc, fileName, this.#read(), program, pick); this.#applied = this.#read();
       this.#dropPlan(); this.#note = many ? { text: `The file holds ${this.#logic.names.length} logic blocks. This is ${program}; choose another in the list.`, kind: "ok" } : null;
       this.#status(`✓ ${fileName}`); this.#shown = program;
     } catch (e) {
@@ -213,6 +218,36 @@ export class CompactScreen {
     }
     this.#blockList();
     this.#refresh();
+  }
+  // the functions of the open document: choosing one takes the block of the logic file that fits it, or starts a
+  // fresh formula with its signals; "New logic, not in the SCD file" binds nothing
+  #functionItems() {
+    const read = this.#read();
+    try { return Model.functionItems(read, this.#logic ? this.#logic.all : []).flatMap((g) => g.bays.flatMap((b) => b.items.map((it) => ({ ...it, voltageLevel: g.voltageLevel, bay: b.bay })))); }
+    catch (e) { return []; }
+  }
+  #chosenFunction() { const s = this.#state; return s.free ? "" : s.bd ? s.bd.key : s.pick || ""; }
+  #chooseFunction(id) {
+    if (id === "-") return;
+    const item = id && this.#functionItems().find((x) => x.id === id);
+    if (item && item.block && this.#logic) return this.#useBlock(item.block, this.#logic.doc, this.#logic.name, id);
+    this.#shown = null; this.#status("", false);
+    this.#set(Model.chooseFunction(this.#state, id, this.#read()));
+    this.#note = { text: !id ? "New logic, not in the SCD file. Type the formula and the address of each signal." : `${item ? item.name + ": " + item.note : ""} Its signals come from the open document. Type its formula, or open its logic file.`, kind: "ok" };
+    this.#blockList(); this.#refresh();
+  }
+  #functionList() {
+    const items = this.#functionItems(), sel = this.#el("fnSel"), row = this.#el("fnRow");
+    row.hidden = !items.length; if (!items.length) return;
+    const state = { ready: "ready", addresses: "addresses missing", problem: "cannot be tested", nologic: "no logic block" }, cur = this.#chosenFunction();
+    const groups = [];
+    for (const it of items) { const label = `${it.voltageLevel ? "Voltage level " + it.voltageLevel : "No voltage level"}, ${it.bay ? "bay " + it.bay : "no bay"}`;
+      let g = groups.find((x) => x.label === label); if (!g) groups.push((g = { label, items: [] })); g.items.push(it); }
+    const known = this.#state.free || items.some((it) => it.id === cur);
+    const opts = (known ? "" : '<option value="-">Choose a function</option>') + groups.map((g) => `<optgroup label="${esc(g.label)}">` + g.items.map((it) =>
+      `<option value="${esc(it.id)}"${it.id === cur && !this.#state.free ? " selected" : ""}>${esc(it.where || it.name)} (${esc(it.name)}): ${state[it.state]}</option>`).join("") + "</optgroup>").join("")
+      + `<option value=""${this.#state.free ? " selected" : ""}>New logic, not in the SCD file</option>`;
+    if (sel.dataset.opts !== opts) { sel.dataset.opts = opts; sel.innerHTML = opts; }
   }
   #status(text, bad) { const st = this.#el("fileSt"); st.textContent = text; st.className = "st" + (bad ? " bad" : ""); }
 
@@ -310,6 +345,7 @@ export class CompactScreen {
         + (read.nodes.length ? "" : " The substation section maps no logical node to an IED, so no address can be found in it.");
 
     if ($("formula").value !== s.formula) $("formula").value = s.formula;
+    this.#functionList();
     // several BehaviorDescriptions fit the logic (the same interlocking in several bays): the user chooses
     // or, while the BehaviorDescription in use waits for its number of inputs, the ones that fit the formula now
     const offer = s.choices.length > (s.need ? 0 : 1), what = s.logic ? "this logic" : "the formula";

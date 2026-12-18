@@ -25,6 +25,8 @@ const STRUCTURE = new Set(["Substation", "VoltageLevel", "Bay", "ConductingEquip
  * @property {string} path       where it sits in the SCL file, for example S1/V1/B1/Interlocking
  * @property {string} id         path and name, for example S1/V1/B1/Interlocking/BayInterlock; unique in the file
  *                               (a second one with the same path and name gets " (2)", and so on)
+ * @property {{substation: string, voltageLevel: string, bay: string}} place  the names of the substation, voltage
+ *                               level and bay it sits in; "" for a level it does not sit in
  * @property {string} format     for example "IEC 61131"
  * @property {string} fileReference
  * @property {BoundVar[]} inputs   in the order of the file
@@ -56,11 +58,15 @@ export function readBehaviors(doc) {
   };
   const seen = new Map();
   return all(doc, "BehaviorDescription").filter(in6100).map((b) => {
-    const path = [];
-    for (let p = b.parentNode; p && p.nodeType === 1; p = p.parentNode) if (STRUCTURE.has(p.localName) && attr(p, "name")) path.unshift(attr(p, "name"));
+    const path = [], place = { substation: "", voltageLevel: "", bay: "" };
+    for (let p = b.parentNode; p && p.nodeType === 1; p = p.parentNode) if (STRUCTURE.has(p.localName) && attr(p, "name")) {
+      path.unshift(attr(p, "name"));
+      const level = { Substation: "substation", VoltageLevel: "voltageLevel", Bay: "bay" }[p.localName];
+      if (level && !place[level]) place[level] = attr(p, "name");
+    }
     const base = path.join("/") + "/" + attr(b, "name"), count = (seen.get(base) || 0) + 1;
     seen.set(base, count);
-    return { name: attr(b, "name"), path: path.join("/"), id: count > 1 ? `${base} (${count})` : base, format: attr(b, "format"), fileReference: attr(b, "fileReference"),
+    return { name: attr(b, "name"), path: path.join("/"), place, id: count > 1 ? `${base} (${count})` : base, format: attr(b, "format"), fileReference: attr(b, "fileReference"),
       inputs: kids(b, "InputVar").filter(in6100).map(bound), outputs: kids(b, "OutputVar").filter(in6100).map(bound) };
   });
 }
@@ -148,4 +154,52 @@ export function rebindBehavior(behaviors, bind, n) {
   if (!b || !outs.length || outs.some((v) => !v) || ins.some((v) => !v)) return { m: null, gone: true, need: 0, name: "" };
   if (n !== ins.length) return { m: null, gone: false, need: ins.length, name: b.name };
   return { m: { behavior: b, inputs: ins, output: outs[0], outputs: outs }, gone: false, need: 0, name: b.name };
+}
+
+/**
+ * @typedef {Object} FunctionItem
+ * @property {string} id        the id of the BehaviorDescription
+ * @property {string} name      its name
+ * @property {string} where     its path below the bay, for example Interlocking/QB1
+ * @property {string|null} block  the logic block of the logic file that fits it, or null
+ * @property {"ready"|"addresses"|"problem"|"nologic"} state
+ *   ready: a block fits and every variable has an address; addresses: a block fits, but some variable has no
+ *   address yet; problem: the block with its name cannot be tested; nologic: no block of the logic file fits it
+ * @property {string} note      why it is not ready, in words for the user, or ""
+ */
+/**
+ * The functions of an SCL file to choose from: every BehaviorDescription, grouped by voltage level and then by bay,
+ * in the order of the file, each with the logic block that fits it. A block fits as in fittingBehaviors, so one
+ * block can serve the same function in many bays. When several blocks fit, the one with the same name is taken.
+ * @param {Behavior[]} behaviors
+ * @param {{program: string, logic: object|null, problem: string}[]} blocks  every block of the logic file (see
+ *   readPlcAll), or [] when no logic file is loaded
+ * @returns {{voltageLevel: string, bays: {bay: string, items: FunctionItem[]}[]}[]}
+ */
+export function functionList(behaviors, blocks) {
+  const fitsOf = new Map();
+  for (const bl of blocks) {
+    if (!bl.logic) continue;
+    for (const b of fittingBehaviors(behaviors, bl.logic)) { if (!fitsOf.has(b.id)) fitsOf.set(b.id, []); fitsOf.get(b.id).push(bl); }
+  }
+  const groups = [];
+  for (const b of behaviors) {
+    const fits = fitsOf.get(b.id) || [], named = fits.filter((x) => same(x.program, b.name)), usable = (x) => !x.logic.unsupported.length;
+    const pickFrom = named.filter(usable).length ? named.filter(usable) : fits.filter(usable).length ? fits.filter(usable) : named.length ? named : fits;
+    const fit = pickFrom[0] || null, broken = !fit && blocks.find((x) => same(x.program, b.name));
+    const vars = b.inputs.concat(b.outputs), open = vars.filter((v) => !v.address);
+    let state = "nologic", note = blocks.length ? "No logic block of the logic file fits it." : "No logic file loaded.";
+    if (broken) { state = "problem"; note = broken.problem || "Its logic block cannot be read."; }
+    if (fit && fit.logic.unsupported.length) { state = "problem"; note = `Its logic block uses parts the tool cannot test: ${fit.logic.unsupported.join(", ")}.`; }
+    else if (fit && open.length) { state = "addresses"; note = `${open.length} of ${vars.length} signals have no address yet.`; }
+    else if (fit) { state = "ready"; note = ""; }
+    const below = b.place.bay ? b.path.split("/").slice(b.path.split("/").indexOf(b.place.bay) + 1).join("/") : b.path;
+    const item = { id: b.id, name: b.name, where: below, block: fit ? fit.program : null, state, note };
+    let vl = groups.find((g) => g.voltageLevel === b.place.voltageLevel);
+    if (!vl) groups.push((vl = { voltageLevel: b.place.voltageLevel, bays: [] }));
+    let bay = vl.bays.find((x) => x.bay === b.place.bay);
+    if (!bay) vl.bays.push((bay = { bay: b.place.bay, items: [] }));
+    bay.items.push(item);
+  }
+  return groups;
 }
