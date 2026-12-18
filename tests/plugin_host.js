@@ -347,6 +347,16 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     check("2.1: the short screen fills the addresses from the document", await shortPage.evaluate(() => { const r = window.host.element.shadowRoot;
       return r.querySelector('input[data-key="in0"]').value === "DEMO1CTRL/XSWI1.Pos.stVal" && r.querySelector('[data-src="in0"]').textContent === "SCL file"
         && r.getElementById("formulaSt").textContent.includes("Signals from the BehaviorDescription BayInterlock") && r.getElementById("sum").textContent.startsWith("All 3 signals"); }));
+    // a logic file with two blocks: the short screen lists them and reads the one chosen
+    const ten = FIX("synthetic_logic_61131_10.xml"), fbOne = ten.match(/<FunctionBlock [\s\S]*?<\/FunctionBlock>/)[0];
+    const twoBlocks = path.join(work, "TwoBlocks.xml"); fs.writeFileSync(twoBlocks, ten.replace(fbOne, fbOne + fbOne.replace('name="BayInterlock"', 'name="OtherBay"')));
+    await (await shortPage.evaluateHandle(() => window.host.element.shadowRoot.getElementById("file"))).uploadFile(twoBlocks);
+    await new Promise((r) => setTimeout(r, 500));
+    check("many blocks, short screen: the list shows both, the first is read", await shortPage.evaluate(() => { const r = window.host.element.shadowRoot, sel = r.getElementById("blocks");
+      return !sel.hidden && Array.from(sel.options).map((o) => o.value).join() === "BayInterlock,OtherBay" && sel.value === "BayInterlock" && r.getElementById("msg").textContent.includes("The file holds 2 logic blocks. This is BayInterlock"); }));
+    await shortPage.evaluate(() => { const sel = window.host.element.shadowRoot.getElementById("blocks"); sel.value = "OtherBay"; sel.dispatchEvent(new Event("change")); });
+    await new Promise((r) => setTimeout(r, 300));
+    check("many blocks, short screen: the chosen block is read", await shortPage.evaluate(() => window.host.element.shadowRoot.getElementById("msg").textContent.includes("This is OtherBay")));
     // an SCD file without the function modelling part (a user picks the wrong SCD file): both screens say why no address comes
     const plain = implemented.replace(/<Private type="eIEC61850-6-100">[\s\S]*?<\/Private>/g, "");
     await full.evaluate((t) => window.host.swap(t), plain); await pause();
@@ -405,6 +415,24 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await (await first.$("#scdFile0")).uploadFile(scdOther); await new Promise((r) => setTimeout(r, 800));
     const otherLine = await first.evaluate(() => document.getElementById("scdLine").textContent);
     check("another SCD file: the binding ends, the page offers its functions", otherLine.includes("BehaviorDescriptions fit the drawing. Choose the one to test:") && await first.evaluate(() => document.querySelectorAll("#scdLine select[data-bd] option").length === 3), otherLine);
+    // a logic file with three blocks on the website: the list, the chosen block, a block that cannot be read, and an edit
+    const plcText = FIX("synthetic_logic.xml"), pouOne = plcText.match(/<pou [\s\S]*?<\/pou>/)[0];
+    const threeBlocks = path.join(work, "ThreeBlocks.xml");
+    fs.writeFileSync(threeBlocks, plcText.replace(pouOne, pouOne + pouOne.replace('name="SYNTHETIC"', 'name="Second"').replace(/typeName="AND"/g, 'typeName="OR"')
+      + pouOne.replace('name="SYNTHETIC"', 'name="Broken"').replace(/<outVariable [\s\S]*?<\/outVariable>/, (o) => o.replace(/<connectionPointIn>[\s\S]*?<\/connectionPointIn>/, "<connectionPointIn/>"))));
+    await (await first.$("#plcFile")).uploadFile(threeBlocks); await new Promise((r) => setTimeout(r, 600));
+    const firstFormula = await first.evaluate(() => document.getElementById("formula").value);
+    check("many blocks, website: the list shows the three, the first is read", await first.evaluate(() => { const sel = document.getElementById("blockSel");
+      return !sel.hidden && Array.from(sel.options).map((o) => o.value).join() === "SYNTHETIC,Second,Broken" && sel.value === "SYNTHETIC" && document.getElementById("m0").textContent.startsWith("The file holds 3 logic blocks. This is SYNTHETIC"); }));
+    const pick = (v) => first.evaluate((v) => { const sel = document.getElementById("blockSel"); sel.value = v; sel.dispatchEvent(new Event("change")); }, v);
+    await pick("Second"); await new Promise((r) => setTimeout(r, 300));
+    check("many blocks, website: the chosen block is read", (await first.evaluate(() => document.getElementById("formula").value)) === firstFormula.replace(/and/g, "or"));
+    await pick("Broken"); await new Promise((r) => setTimeout(r, 300));
+    check("many blocks, website: a block that cannot be read says so, by name", (await first.evaluate(() => document.getElementById("m0").textContent)).startsWith("The logic block Broken: "));
+    await pick("Second"); await new Promise((r) => setTimeout(r, 300));
+    await first.evaluate(() => document.getElementById("clear").click());
+    check("many blocks, website: after an edit the list stays, and asks for a block", await first.evaluate(() => { const sel = document.getElementById("blockSel"); return !sel.hidden && sel.options[0].value === "" && sel.options.length === 4; }) && first.errors.length === 0, first.errors.join(" | "));
+
     check("full screen in an editor: no Import SCD file button", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display === "none" && !document.getElementById("scdLine").hidden));
 
     // the website outside a frame is as before: no note about an editor

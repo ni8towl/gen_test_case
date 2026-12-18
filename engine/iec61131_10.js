@@ -34,8 +34,8 @@ export const is61131_10 = (doc) => !!doc && !!doc.documentElement && doc.documen
  * @param {XMLDocument} doc
  * @returns {import("./plcopen.js").PlcLogic & {format: string}}
  */
-export function read61131_10(doc) {
-  const units = all(doc, "FunctionBlock").concat(all(doc, "Program"));
+export function read61131_10(doc, program = null) {
+  const units = all(doc, "FunctionBlock").concat(all(doc, "Program")).filter((u) => program == null || same(attr(u, "name"), program));
   for (const unit of units) {
     const params = kid(unit, "Parameters");
     const names = (group) => (params ? all(params, group).flatMap((g) => kids(g, "Variable").map((v) => attr(v, "name"))) : []);
@@ -146,5 +146,18 @@ export function read61131_10(doc) {
       formula, unsupported: Array.from(unsupported).sort(), graph,
     };
   }
-  throw new PlanError("No function block with a connected output variable was found in this file.");
+  throw new PlanError(program == null ? "No function block with a connected output variable was found in this file." : `The file has no logic block named ${program} with a connected output.`);
+}
+const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
+/**
+ * The names of the function blocks and programs of the file that write an output variable, in the order of the file.
+ * A block that writes one but cannot be read is still named: reading it on its own then gives its problem.
+ * @param {XMLDocument} doc
+ * @returns {string[]}
+ */
+export function blocks61131_10(doc) {
+  const NONE = /^The file has no logic block named /;
+  return all(doc, "FunctionBlock").concat(all(doc, "Program")).map((u) => attr(u, "name")).filter((name) => {
+    try { read61131_10(doc, name); return true; } catch (e) { return !(e instanceof PlanError && NONE.test(e.message)); }
+  });
 }

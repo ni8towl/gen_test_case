@@ -74,13 +74,37 @@ const E = { gates: {}, wires: [], out: null, sel: null, seq: 0, typed: false, va
 const inId = (i) => "in" + i;
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
+// The logic file of this page view: a project export can hold many logic blocks, one per function. It is kept in
+// memory only (not with the saved work), so the list of blocks shows until the page is reloaded.
+let LOGIC_FILE = null;
 async function loadPlc(file) {
-  const text = await xmlText(file), r = call(() => Engine.readPlc(Engine.parse(text)));
-  if (!r.ok) { status("plcSt", "✕ not readable", true); return say(r.problem || "This file is not a PLCopen XML export."); }
+  const text = await xmlText(file), parsed = call(() => Engine.parse(text));
+  const names = parsed.ok ? (call(() => Engine.logicBlocks(parsed.ok)).ok || []) : [];
+  if (!names.length) {
+    const r = parsed.ok ? call(() => Engine.readPlc(parsed.ok)) : parsed;
+    status("plcSt", "✕ not readable", true); LOGIC_FILE = null; blockList();
+    return say((r && r.problem) || "This file is not a PLCopen XML export.");
+  }
+  LOGIC_FILE = { name: file.name, doc: parsed.ok, names };
+  // the first block that fits a BehaviorDescription of the SCD file, else the first block of the file
+  const fits = S.scd ? names.find((n) => behaviorsOf(S.scd).some((b) => b.name.toUpperCase() === String(n).toUpperCase())) : null;
+  useBlock(fits || names[0]);
+}
+// the list of the blocks of the file, when it holds more than one
+function blockList() {
+  const sel = $("blockSel"), many = LOGIC_FILE && LOGIC_FILE.names.length > 1;
+  sel.hidden = !many; if (!many) return;
+  sel.innerHTML = (S.logic ? "" : '<option value="">Choose a logic block</option>') + LOGIC_FILE.names.map((n) => `<option value="${esc(n)}"${S.logic && S.logic.program === n ? " selected" : ""}>${esc(n)}</option>`).join("");
+  sel.setAttribute("aria-label", `Logic block (${LOGIC_FILE.names.length} in the file)`);
+}
+function useBlock(name) {
+  const file = { name: LOGIC_FILE.name }, many = LOGIC_FILE.names.length > 1;
+  const r = call(() => Engine.readPlc(LOGIC_FILE.doc, name));
+  if (!r.ok) { status("plcSt", "✕ not readable", true); blockList(); return say((many ? `The logic block ${name}: ` : "") + (r.problem || "This file is not a PLCopen XML export.")); }
   const plc = r.ok;
   if (plc.unsupported.length) {
-    status("plcSt", "✕ not supported", true);
-    return say("This logic uses parts the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
+    status("plcSt", "✕ not supported", true); blockList();
+    return say((many ? `The logic block ${name} uses` : "This logic uses") + " parts the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
   }
   setTyped(false);
   S.n = plc.inputs.length; $("nSel").value = S.n;
@@ -90,8 +114,8 @@ async function loadPlc(file) {
   fromGraph(plc);
   $("formula").value = plc.formula; E.valid = true; S.origin = "plcopen file"; S.logicFile = file.name;
   S.logic = { program: plc.program || "", inputs: plc.inputs.map((d) => d.name), output: plc.output.name, format: plc.format || "PLCopen XML" }; S.bdPick = null; S.bind = null;
-  applyScl();
-  say("Logic read from the file. " + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. `
+  applyScl(); blockList();
+  say((many ? `The file holds ${LOGIC_FILE.names.length} logic blocks. This is ${plc.program}; choose another in the list. ` : "Logic read from the file. ") + (S.bd ? `Its signals come from the BehaviorDescription ${S.bd.name} of the SCD file. `
     : S.bdChoices.length > 1 ? `${S.bdChoices.length} BehaviorDescriptions of the SCD file fit it: choose one in the next step. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
     + "You can change the logic in the diagram, then choose Validate.", "ok"); fit();
 }
@@ -140,7 +164,7 @@ function setN(n) {
   changed();
   if (E.typed) $("formula").value = Array.from({ length: n }, (_, i) => "Input" + (i + 1)).join(" or ");
 }
-function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; dropLogicLink(); applyScl(); if (!E.typed) $("formula").value = ""; draw(); }
+function changed() { E.valid = false; S.plan = null; S.origin = "drawn"; S.logicFile = null; dropLogicLink(); applyScl(); blockList(); if (!E.typed) $("formula").value = ""; draw(); }
 function logicOk() {
   if (!E.typed && !E.valid && !validate()) return false;
   const problem = Engine.checkFormula($("formula").value, S.n);
@@ -705,9 +729,10 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("wn")
 $("nSel").innerHTML = Array.from({ length: 10 }, (_, i) => `<option${i === 1 ? " selected" : ""}>${i + 1}</option>`).join("");
 $("plcFile").onchange = (e) => e.target.files[0] && loadPlc(e.target.files[0]);
 $("scdFile").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
+$("blockSel").onchange = (e) => { if (LOGIC_FILE && e.target.value) useBlock(e.target.value); };
 $("scdFile0").onchange = (e) => e.target.files[0] && loadScd(e.target.files[0]);
 { const b = $("hostUse"); if (b) b.onclick = useHostFile; }      // a page saved before this button existed has none
-$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; dropLogicLink(); applyScl(); if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
+$("manual").onclick = () => { setTyped(!E.typed); if (E.typed) { S.origin = "drawn"; S.logicFile = null; dropLogicLink(); applyScl(); blockList(); if (!$("formula").value) $("formula").value = Array.from({ length: S.n }, (_, i) => "Input" + (i + 1)).join(" or "); draw(); } else changed(); say(); };
 $("formula").oninput = () => { S.plan = null; };
 $("nSel").onchange = (e) => setN(+e.target.value);
 $("n0").onclick = () => { if (logicOk()) show(1); }; $("n1").onclick = nextScd; $("gen").onclick = generate;

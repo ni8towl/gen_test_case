@@ -70,12 +70,13 @@ export function setFormula(state, formula) {
 /**
  * The state after a PLCopen XML logic file was opened. An address written in the file gets the source "codesys".
  * Throws a PlanError with a message for the user when the file cannot be used.
- * @param {object} state @param {XMLDocument} plcDoc @param {string} fileName
+ * A file that holds many logic blocks gives the one named by program, or the first.
+ * @param {object} state @param {XMLDocument} plcDoc @param {string} fileName @param {object|null} [read] @param {string|null} [program]
  */
-export function loadLogic(state, plcDoc, fileName, read = null) {
-  const plc = Engine.readPlc(plcDoc);
+export function loadLogic(state, plcDoc, fileName, read = null, program = null) {
+  const plc = Engine.readPlc(plcDoc, program);
   if (plc.unsupported.length) {
-    throw new Engine.PlanError("This logic uses parts the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
+    throw new Engine.PlanError((program ? `The logic block ${program} uses` : "This logic uses") + " parts the tool cannot test: " + plc.unsupported.join(", ") + ". It handles AND, OR, XOR and NOT.");
   }
   const own = ({ role, variable, address, source }) => Engine.makeSignal({ role, variable, address, source: source || "manual" });
   const next = { ...state, formula: plc.formula, origin: "plcopen file", reference: fileName || null,

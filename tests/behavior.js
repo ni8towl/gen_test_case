@@ -199,6 +199,27 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     if (/straight to/.test(name)) check("drawing = formula: " + name + " is a direct wire", l.graph.out_src in l.graph.in_ids || /^not:/.test(l.graph.out_src), JSON.stringify(l.graph));
   }
 
+  // ------------------------------------------------------------------ a file with many logic blocks
+  // A project export holds one block per function. Every block is named and read on its own; a block that cannot be
+  // read gives its problem, and the others still come. readPlc without a name keeps reading the first block.
+  {
+    const pou = plc.match(/<pou [\s\S]*?<\/pou>/)[0], name = pou.match(/<pou name="([^"]*)"/)[1];
+    const second = pou.replace(`name="${name}"`, 'name="Second"').replace(/typeName="AND"/g, 'typeName="OR"');
+    const noOut = '<pou name="Helper" pouType="function"><interface/><body><FBD/></body></pou>';
+    const broken = pou.replace(`name="${name}"`, 'name="Broken"').replace(/<outVariable [\s\S]*?<\/outVariable>/, (o) => o.replace(/<connectionPointIn>[\s\S]*?<\/connectionPointIn>/, "<connectionPointIn/>"));
+    const many = plc.replace(pou, pou + noOut + second + broken), doc = parse(many);
+    check("many blocks (PLCopen): every block with an output is named, in file order", E.logicBlocks(doc).join() === `${name},Second,Broken`, E.logicBlocks(doc).join());
+    const all = E.readPlcAll(doc);
+    check("many blocks (PLCopen): each block read on its own", all[0].logic.formula === plain && all[1].logic.program === "Second" && all[1].logic.formula === plain.replace(/and/g, "or"));
+    check("many blocks (PLCopen): a block that cannot be read gives its problem, the others still come", !all[2].logic && /not connected/.test(all[2].problem), all[2].problem);
+    check("many blocks (PLCopen): a block chosen by name, case ignored", E.readPlc(doc, "second").program === "Second" && E.readPlc(doc).program === name);
+    let missing = ""; try { E.readPlc(doc, "Nope"); } catch (e) { missing = e.message; }
+    check("many blocks (PLCopen): a name that is not there is said", missing === "The file has no logic block named Nope.", missing);
+    const fb = base10.match(/<FunctionBlock [\s\S]*?<\/FunctionBlock>/)[0], fbName = fb.match(/<FunctionBlock [^>]*name="([^"]*)"/)[1];
+    const fb2 = fb.replace(`name="${fbName}"`, 'name="OtherBay"'), doc10 = parse(base10.replace(fb, fb + fb2));
+    check("many blocks (IEC 61131-10): both blocks named and read", E.logicBlocks(doc10).join() === `${fbName},OtherBay` && E.readPlcAll(doc10).every((x) => x.logic && x.logic.format === "IEC 61131-10") && E.readPlc(doc10, "otherbay").program === "OtherBay");
+  }
+
   // ------------------------------------------------------------------ files saved from S.E.T., when given (never in the repository)
   const dir = process.env.BEHAVIOR_SAMPLES;
   if (dir) {

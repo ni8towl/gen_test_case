@@ -64,7 +64,7 @@ const HTML = `
   <p class="doc" id="doc"></p>
   <section>
     <h2>1 Logic</h2>
-    <div class="line"><label class="btn sm pickfile">Open a PLCopen XML file<input type="file" id="file" class="vh" accept=".xml,text/xml,application/xml"></label><span class="st" id="fileSt"></span></div>
+    <div class="line"><label class="btn sm pickfile">Open a PLCopen XML file<input type="file" id="file" class="vh" accept=".xml,text/xml,application/xml"></label><span class="st" id="fileSt"></span><select id="blocks" hidden aria-label="Logic block"></select></div>
     <div class="line"><input class="inp mono" id="formula" spellcheck="false" aria-label="Formula" placeholder="or type a formula, for example: Input1 and (Input2 or not Input3)"></div>
     <p class="hint" id="formulaSt"></p>
     <div class="line" id="bdRow" hidden><span class="hint" id="bdText"></span><select id="bdSel" aria-label="BehaviorDescription"></select></div>
@@ -151,6 +151,7 @@ export class CompactScreen {
   #wire() {
     const $ = (id) => this.#el(id);
     $("file").addEventListener("change", async (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) await this.#openLogic(f); });
+    $("blocks").addEventListener("change", (e) => { if (this.#logic && e.target.value) { this.#useBlock(e.target.value); } });
     $("formula").addEventListener("input", (e) => { this.#set(Model.applyScl(Model.setFormula(this.#state, e.target.value), this.#read())); this.#el("fileSt").textContent = ""; });
     $("rows").addEventListener("input", (e) => { const k = e.target.dataset.key; if (k) this.#set(Model.setAddress(this.#state, k, e.target.value), true); });
     $("rows").addEventListener("change", (e) => { if (e.target.dataset.key) { clearTimeout(this.#timer); this.#refresh(); } });
@@ -177,11 +178,24 @@ export class CompactScreen {
     clearTimeout(this.#timer);
     if (typing) this.#timer = setTimeout(() => this.#refresh(), 200); else this.#refresh();
   }
+  // a file that holds many logic blocks: the list shows them, and the one chosen is read
+  #logic = null;
   async #openLogic(file) {
+    const text = await xmlText(file);                            // the state is taken after the wait, so nothing typed meanwhile is lost
+    let doc = null, names = [];
+    try { doc = Engine.parse(text); names = Engine.logicBlocks(doc); } catch (e) { names = []; }
+    this.#logic = doc && names.length ? { doc, name: file.name, names } : null;
+    this.#useBlock(this.#logic && names.length > 1 ? names[0] : null, doc, file.name);
+  }
+  #useBlock(program, doc = this.#logic && this.#logic.doc, fileName = this.#logic && this.#logic.name) {
+    const sel = this.#el("blocks"), many = !!this.#logic && this.#logic.names.length > 1;
+    sel.hidden = !many;
+    if (many) sel.innerHTML = this.#logic.names.map((n) => `<option value="${esc(n)}"${n === program ? " selected" : ""}>${esc(n)}</option>`).join("");
     try {
-      const text = await xmlText(file);                          // the state is taken after the wait, so nothing typed meanwhile is lost
-      this.#state = Model.loadLogic(this.#state, Engine.parse(text), file.name, this.#read()); this.#applied = this.#read();
-      this.#dropPlan(); this.#note = null; this.#status(`✓ ${file.name}`);
+      if (!doc) throw new Engine.PlanError("This file is not a PLCopen XML export.");
+      this.#state = Model.loadLogic(this.#state, doc, fileName, this.#read(), program); this.#applied = this.#read();
+      this.#dropPlan(); this.#note = many ? { text: `The file holds ${this.#logic.names.length} logic blocks. This is ${program}; choose another in the list.`, kind: "ok" } : null;
+      this.#status(`✓ ${fileName}`);
     } catch (e) {
       this.#status("✕ not readable", true);
       this.#note = { text: isPlanError(e) ? e.message : "This file is not a PLCopen XML export.", kind: "bad" };

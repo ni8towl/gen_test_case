@@ -27,7 +27,7 @@ Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed
 
 ## Use
 
-1. **Logic and signals.** Import the logic file (PLCopen XML from CODESYS, or IEC 61131-10 XML from a function modelling tool), or draw the logic with the gates. Import the SCD file here too, in either order. An SCD file from a function modelling tool fills the signal tiles by itself, even before the logic is there. Each signal is a tile on the diagram. Type its IEC 61850 address in the tile. If you wrote the addresses in the documentation field of each variable in CODESYS, they are already filled in. The command signal is optional.
+1. **Logic and signals.** Import the logic file (PLCopen XML from CODESYS, or IEC 61131-10 XML from a function modelling tool), or draw the logic with the gates. A logic file that holds many logic blocks shows a list of them; choose the block to test. Import the SCD file here too, in either order. An SCD file from a function modelling tool fills the signal tiles by itself, even before the logic is there. Each signal is a tile on the diagram. Type its IEC 61850 address in the tile. If you wrote the addresses in the documentation field of each variable in CODESYS, they are already filled in. The command signal is optional.
 2. **Substation file.** The tool checks each address against it, down to the data object and data attribute, and lists every problem.
 3. **Generate.** Choose how many steps you want, then generate. "Every combination" tests all combinations of the inputs. "Smart reduction" (the MC/DC method) picks the few combinations in which every input is shown to change the answer on its own, with all other inputs held the same. The example drops from 65 steps to 8. The JSON test plan is downloaded.
 

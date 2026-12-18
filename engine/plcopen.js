@@ -5,7 +5,7 @@ import { PlanError } from "./errors.js";
 import { MAX_INPUTS } from "./formula.js";
 import { makeSignal, OUTPUT_NAME } from "./signals.js";
 import { all, kids, attr, has } from "./xml.js";
-import { is61131_10, read61131_10 } from "./iec61131_10.js";
+import { is61131_10, read61131_10, blocks61131_10 } from "./iec61131_10.js";
 
 export const SUPPORTED_BLOCKS = Object.freeze(["AND", "OR", "XOR"]);
 
@@ -94,10 +94,36 @@ function drawing(inVars, blocks, blockInputs, outNeg, src, sinkNegated, inNeg = 
  * @param {XMLDocument} doc
  * @returns {PlcLogic}
  */
-export function readPlc(doc) {
-  if (is61131_10(doc)) return read61131_10(doc);       // the other logic format: same result
-  const pou = all(doc, "pou").find((p) => all(p, "outVariable").length);
-  if (!pou) throw new PlanError("No program with an output was found in this file.");
+export function readPlc(doc, program = null) {
+  if (is61131_10(doc)) return read61131_10(doc, program);       // the other logic format: same result
+  const pous = all(doc, "pou").filter((p) => all(p, "outVariable").length);
+  const pou = program == null ? pous[0] : pous.find((p) => same(attr(p, "name"), program));
+  if (!pou) throw new PlanError(program == null ? "No program with an output was found in this file." : `The file has no logic block named ${program}.`);
+  return readPou(pou);
+}
+/**
+ * The names of the logic blocks of a file (POUs that write an output, or for IEC 61131-10 function blocks and
+ * programs that write one), in the order of the file. A file exported from a whole project holds many.
+ * @param {XMLDocument} doc
+ * @returns {string[]}
+ */
+export function logicBlocks(doc) {
+  if (is61131_10(doc)) return blocks61131_10(doc);
+  return all(doc, "pou").filter((p) => all(p, "outVariable").length).map((p) => attr(p, "name"));
+}
+/**
+ * Every logic block of a file, each read on its own: one that cannot be read gives its problem, the others still come.
+ * @param {XMLDocument} doc
+ * @returns {{program: string, logic: PlcLogic|null, problem: string}[]}
+ */
+export function readPlcAll(doc) {
+  return logicBlocks(doc).map((program) => {
+    try { return { program, logic: readPlc(doc, program), problem: "" }; }
+    catch (e) { if (e instanceof PlanError) return { program, logic: null, problem: e.message }; throw e; }
+  });
+}
+const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
+function readPou(pou) {
   const { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg, inNeg, special } = parsePou(pou);
   if (!outConnections.size) throw new PlanError("The output of the logic is not connected.");
   const inside = (group) => all(pou, "variable").filter((v) => { const g = under(v, group); return g && under(g, "interface"); });
