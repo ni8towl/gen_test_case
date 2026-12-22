@@ -16,7 +16,7 @@ The button "Demo video" on the page opens the video for the tab you are in.
 
 ## What you need
 
-1. The logic as a PLCopen XML file, for example an export from CODESYS. You can also draw the logic in the tool.
+1. The logic as an XML file: PLCopen XML, for example an export from CODESYS, or IEC 61131-10 XML from a function modelling tool. You can also draw the logic in the tool.
 2. The SCD file of the substation.
 
 No Python, no Excel file.
@@ -42,7 +42,7 @@ The whole tool also runs inside an OpenSCD editor, as a plugin. Add a plugin by 
 The plugin shows the same screens as the website, in a tab of the editor: the Logic test with the gate editor, and the Signal test.
 
 - The Logic test uses the SCL file that is open in the editor as its SCD file, so there is no SCD file to load. It follows every change you make in the editor.
-- "Load the example" brings the example logic and its signals only. The SCD file stays the one in the editor, so you can build the station there, top down, and watch each signal pass once its logical node is in the SCD file. To try the example SCD file, download it and open it in the editor.
+- "Load the example" brings the example logic and its signals only. The SCD file stays the one in the editor, so you can build the station there, top down, and watch each signal pass once its logical node is in the SCD file. To try the example SCD file, download it with the link under the diagram and open it in the editor.
 - You can still choose Browse to use another SCD file. One button then goes back to the file of the editor.
 - If you look at another tab of the editor and come back, the work of the Logic test is still there.
 - The JSON test plan is the same file the website makes for the same inputs.
@@ -61,7 +61,7 @@ A function modelling tool such as S.E.T. describes each function of the station 
 
 When the same logic belongs to several functions, for example the same interlocking in several bays, the tool lists them and you choose the one to test. It never guesses.
 
-Every value of the logic is treated as on or off. An input of another type, such as a BYTE bound to a double point switch position, is the position of a switch in a switchgear test: open or closed. Blocks other than AND, OR, XOR and NOT, edge detection, stored values and a second output are named, and the logic is refused, so no plan tests something else than the logic says.
+Every value of the logic is treated as on or off. An input of another type, such as a BYTE bound to a double point switch position, is the position of a switch in a switchgear test: open or closed. Blocks other than AND, OR, XOR and NOT, edge detection, stored values, and outputs with different logic are named, and the logic is refused, so no plan tests something else than the logic says. Several outputs that the logic writes from the same result are all tested.
 
 A logical node that is specified but not implemented in an IED yet has no address. The check of the signals says so, and the address follows once the node is implemented. An address you typed is never replaced: when the SCD file gives another one, the check shows both and you choose.
 
@@ -95,14 +95,14 @@ Limits of the signal verification:
 
 - Up to 10 inputs. With "Every combination", the plan doubles with every input (10 inputs give 1,024 combinations). "Smart reduction" usually needs one step more than the number of inputs, plus the starting step, but it does not try every combination.
 - Smart reduction needs every input to change the answer somewhere. If an input never does, the tool says which one, and only "Every combination" is offered.
-- Blocks read from a file: AND, OR, XOR and negated inputs. The diagram editor also has NAND, NOR, XNOR and NOT. No timers or latches.
-- Logic files: the tool reads the PLCopen XML that CODESYS exports (the TC6 2.0 format). It has not been tested with files in the newer IEC 61131-10 format, which PLCopen describes as not compatible with the earlier versions.
-- One output for each test plan.
+- Blocks read from a file: AND, OR and XOR, with a negation on any input or output. A NOT block is read from an IEC 61131-10 file only. The diagram editor also has NAND, NOR, XNOR and NOT. No timers or latches.
+- Logic files: the tool reads the PLCopen XML that CODESYS exports (the TC6 2.0 format), and the IEC 61131-10 XML that the Logic Editor of S.E.T. exports. IEC 61131-10 files from other programs have not been tested.
+- Several outputs in one test plan only when the logic writes the same result to each of them, such as EnaOpn and EnaCls. Outputs with different logic are not supported yet.
 - The JSON format was tested by import into StationScout 3.00.
 
 ## How it relates to IEC 61850
 
-IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC 61131 logic, with the logic variables bound to IEC 61850 data. This tool shows what that makes possible: tests built from the logic itself. It reads the PLCopen XML file and the SCD file. It does not read the 90-30 elements of an SCL file.
+IEC TR 61850-90-30 lets a specification carry the behaviour of a function as IEC 61131 logic, with the logic variables bound to IEC 61850 data. This tool shows what that makes possible: tests built from the logic itself. It reads the logic file and the SCD file. From the SCD file it also reads three of the elements that 90-30 describes: BehaviorDescription, InputVar and OutputVar. They give each signal its address. A variable must be bound to a logical node by its UUID (lnodeUuid) and name its data object (doName), and that logical node must be placed in an IED. A variable bound only by a path, or to a SourceRef or ControlRef, gets no address yet. The other 90-30 elements are not read. To make a test plan from the logic is the idea of this tool, not a part of the report.
 
 ## For developers
 

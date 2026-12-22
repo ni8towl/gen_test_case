@@ -400,7 +400,7 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     await first.waitForFunction(() => window.logicTestStarted);
     const scdFirst = path.join(work, "station_behavior.scd"); fs.writeFileSync(scdFirst, implemented);
     check("website alone: no Browse on step 2, the example SCD file is offered on step 1", await first.evaluate(() => getComputedStyle(document.getElementById("scdBrowse")).display === "none" && document.getElementById("exScd").offsetParent !== null && document.getElementById("exScd").closest("#p0") !== null));
-    check("in an editor: Browse on step 2 stays, no example SCD file", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBrowse")).display !== "none" && getComputedStyle(document.getElementById("exScd").parentElement).display === "none"));
+    check("in an editor: Browse on step 2 stays, the example SCD file is offered on step 1", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBrowse")).display !== "none" && getComputedStyle(document.getElementById("exScd")).display !== "none" && getComputedStyle(document.getElementById("exScd").parentElement).display !== "none" && document.getElementById("exScd").closest("#p0") !== null));
     check("SCD on the first step: the button is there", await first.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display !== "none" && document.getElementById("scdLine").hidden));
     await (await first.$("#scdFile0")).uploadFile(scdFirst);
     await first.waitForFunction(() => !document.getElementById("scdLine").hidden);
