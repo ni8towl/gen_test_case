@@ -16,6 +16,8 @@ What the tool reports for this pair: 47 of 54 steps found, 33 of them written di
 
 "Jammed Mode" and ON/OFF are not fixed words of aView. They are texts of this project, set in the System Configuration Editor (SCE) of the HMI, so another project can show other words. If the HMI shows exactly the words of the test set (Intermediate, True, False), these 15 steps are found with no difference noted. The notes on "BAD STATE" and on the state words of the measured values stay. If a project uses other words for True and False than ON and OFF, the tool can report them as another text.
 
+The tool also reads the Real Time Events export. It has the same columns as the Historian Events export, and its title line says "Notification Events". This was checked with one export of each kind for the same time: the events were identical. This example holds the Historian Events only.
+
 Only the first sheet of an .xls file is read.
 
 The station and project names in both files are replaced.

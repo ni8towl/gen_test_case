@@ -73,6 +73,7 @@ When every signal of a substation is tested against the HMI, someone normally wa
 2. **Get the two files.** The test record from the test set, and the event list exported from the HMI.
    - StationScout: Export test report, Copy to clipboard. Paste it straight into the page, or paste it into an empty Excel sheet and save it as .xlsx.
    - zenon: the text file written by the Export CEL function. No filter is needed.
+   - DS Agile aView: the Historian Events or the Real Time Events, exported as an Excel file (.xls). No filter is needed.
 3. **Load both** on the Signal verification page, or drop them on the page. Choose "Show the report".
 
 The report shows, for every signal and every value sent: found, found with a different text (for example a space at the end), another text at that time, or missing. It also gives the difference between the HMI clock and the test set clock, and the HMI events that did not come from a test step.
@@ -85,7 +86,7 @@ Limits of the signal verification:
 
 - It compares two files. It does not see the HMI screen.
 - Times are compared after the clock difference is removed, so a constant delay of the HMI does not show.
-- Tested with real files for switch positions. Measurements, single points, failed steps and several IEDs are tested with made-up files only.
+- Tested with real files for switch positions, single points and measured values. Failed steps, and test reports that list several IEDs, are tested with made-up files only.
 - The zenon export has no heading line and its columns follow the project. Check "How the HMI file was read" when a result looks wrong.
 - A date and a time in two separate columns are not read yet.
 - English test reports only. The Excel route needs an .xlsx file.

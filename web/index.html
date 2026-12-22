@@ -161,7 +161,7 @@
     <li>A logic file with many logic blocks: the tool reads every block and takes the one that fits the chosen function, so one block can serve the same function in many bays.</li>
     <li>Two outputs from one logic, such as EnaOpn and EnaCls of an interlocking: both are checked in every test step.</li>
     <li>The command of a switchgear test is suggested from the SCD file: the control node (CSWI) of the switch whose interlocking is tested. A command you type is never replaced.</li>
-    <li><b>Signal test: DS Agile aView.</b> A new HMI in the list, read straight from its .xls export. ON and OFF count as True and False, and a measured value such as NORM [400.00 kV] counts as its number. A switch or LED shown the wrong way round is named as a swap to check.</li>
+    <li><b>Signal test: DS Agile aView.</b> A new HMI in the list. The tool reads its Historian Events or Real Time Events export (.xls) as it is. ON and OFF count as True and False, and a measured value such as NORM [400.00 kV] counts as its number. A switch or LED shown the wrong way round is named as a swap to check.</li>
     <li>Signal test: a test report exported with StationScout set to local time is now read. Before, no test step was found.</li></ul></div>
   <div class="rel"><h4>Version 2.0</h4><ul>
     <li><b>Signal verification.</b> A second function, next to the Logic test. Load the test record of the test set and the event list of the HMI. The tool compares them and reports every signal and every value: found, text different, or missing.</li>

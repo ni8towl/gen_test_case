@@ -14,4 +14,4 @@ To share files for an HMI that is not here yet, use "Suggest an idea or report a
 | Folder | HMI | Export used |
 |---|---|---|
 | `zenon` | zenon 10 | Export CEL function, text file |
-| `ds_agile_aview` | DS Agile aView | Historian Events, Excel file (.xls) |
+| `ds_agile_aview` | DS Agile aView | Historian Events, Excel file (.xls). Real Time Events work too |

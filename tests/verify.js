@@ -65,6 +65,10 @@ const paste = (file) => scout.readPaste(fs.readFileSync(path.join(ROOT, "tests",
     report("aView, single points only: found by ON and OFF", !leds.problem && leds.count.steps === 8 && leds.count.found === 8 && leds.count.wrong === 0, JSON.stringify(leds.count || leds.problem));
     report("aView, measured values only: found by the number in brackets", !meas.problem && meas.count.steps === 18 && meas.count.found === 18 && meas.count.wrong === 0
       && meas.findings.some((f) => f.title === "The HMI writes 18 measured values with a state word: NORM (17), LIML (1)."), JSON.stringify(meas.count || meas.problem));
+    // the Real Time Events export has the same columns under another title: the comparison gives the same report
+    const live = { ...hmi, rows: hmi.rows.map((r) => r.map((c) => c === "Historian Events" ? "Notification Events" : c)) };
+    const hist = V.compare(rec, hmi), rt = V.compare(rec, live);
+    report("aView, Real Time Events title: the same report", !same(live.rows, hmi.rows) && same(rt.count, hist.count) && verdicts(rt) === verdicts(hist) && same(rt.findings, hist.findings));
     // two switches shown the wrong way round: a swap, never "the HMI's own name for the state"
     const swap = { ...hmi, rows: hmi.rows.map((r) => /\.89A?\.POSITION$/.test(r[3]) ? r.map((c) => c === "Open" ? "Closed" : c === "Closed" ? "Open" : c) : r) };
     const sw = V.compare(rec, swap), titles = sw.findings.map((f) => f.title);
