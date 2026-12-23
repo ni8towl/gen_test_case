@@ -601,6 +601,11 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     const BUSBAR = path.join(ROOT, "examples", "double_busbar");
     await (await wiresPage.$("#scdFile0")).uploadFile(path.join(BUSBAR, "double_busbar_2_in_IEDs.scd")); await new Promise((r) => setTimeout(r, 500));
     await (await wiresPage.$("#plcFile")).uploadFile(path.join(BUSBAR, "double_busbar_logic.xml")); await new Promise((r) => setTimeout(r, 600));
+    // the file dialog offers .ssd, and an .ssd without IEDs is read: four functions, none ready
+    check("Import SCD file accepts .ssd", await wiresPage.evaluate(() => ["scdFile0", "scdFile"].every((id) => document.getElementById(id).accept.split(",").includes(".ssd"))));
+    await (await wiresPage.$("#scdFile0")).uploadFile(path.join(BUSBAR, "double_busbar_1_specified.ssd")); await new Promise((r) => setTimeout(r, 600));
+    check("a specification (.ssd) is read", await wiresPage.evaluate(() => /4 functions, 0 ready to test/.test(document.body.innerText)));
+    await (await wiresPage.$("#scdFile0")).uploadFile(path.join(BUSBAR, "double_busbar_2_in_IEDs.scd")); await new Promise((r) => setTimeout(r, 600));
     for (const sw of ["QB1", "QB2"]) {
       await wiresPage.evaluate((id) => document.querySelector(`#fnList [data-fn="${id}"]`).click(), `DEMO/E1/Q01/Interlocking/${sw}/${sw}_Interlocking`); await new Promise((r) => setTimeout(r, 300));
       const seen = await wiresPage.evaluate(() => {

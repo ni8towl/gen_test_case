@@ -1,17 +1,18 @@
-"""Makes the double busbar example in examples/double_busbar: one logic file and two SCD files.
+"""Makes the double busbar example in examples/double_busbar: one logic file and three station files.
 
 Run from the repository root:  python tests/make_double_busbar.py [output folder]
 
-Everything in the files is made up: the station, the bays, the maker, the types and the addresses. The two SCD files
-hold the same station. In the first one the functions are only specified: there is no IED yet. In the second one each
+Everything in the files is made up: the station, the bays, the maker, the types and the addresses. The three
+station files hold the same station. In the first one only feeder Q01 has its interlocking function. In the second one
+both feeders have it. There is no IED in these two, so they are system specifications (.ssd). In the third one each
 function is placed in the IEDs, so each LNode names its IED and logical device. The identifiers (uuid) are worked out
-from the names, so they are the same in both files and in every run."""
+from the names, so they are the same in all files and in every run."""
 import os, sys, uuid
 from xml.sax.saxutils import quoteattr
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(ROOT, "examples", "double_busbar")
-LOGIC, BEFORE, AFTER = "double_busbar_logic.xml", "double_busbar_1_specified.scd", "double_busbar_2_in_IEDs.scd"
+LOGIC, START, BEFORE, AFTER = "double_busbar_logic.xml", "double_busbar_0_start.ssd", "double_busbar_1_specified.ssd", "double_busbar_2_in_IEDs.scd"
 SPACE = uuid.UUID("6f0c6a52-6c0e-5b0e-9c55-0d0f5a1e2b61")
 STATION, LEVEL = "DEMO", "E1"
 MAKER, TYPE, LD = "Example Maker", "Example Bay Controller", "CTRL"
@@ -113,10 +114,27 @@ def function(bay, placed, pad):
     return [pad + line for line in out + ["</Function>"]]
 
 
-def substation(placed):
+def application(feeders):
+    """The application that groups the interlocking functions: one role, with one content for each feeder that has the function."""
+    x, path = "eIEC61850-6-100:", [STATION, LEVEL, "FeederInterlocking"]
+    out = ['<Private type="eIEC61850-6-100">', "  " + tag(x + "Application", False, name="FeederInterlocking", desc="Interlocking of the busbar disconnectors in all feeders", uuid=uid(*path)),
+           "    " + tag(x + "FunctionRole", False, name="Feeder", desc="A feeder with two busbar disconnectors", cardinality="1..n", uuid=uid(*path, "Feeder"))]
+    for i, bay in enumerate(feeders):
+        here = [STATION, LEVEL, bay, "Interlocking"]
+        out += [f'      <{x}FunctionRoleContent roleInst="{i + 1}">', "        " + tag(x + "FunctionRef", False, function="/".join(here), functionUuid=uid(*here))]
+        ref = lambda sw, b, s, cls, do: "            " + tag(x + "LNodeDataRef", data=f"{sw}/{prefix(b, s)}{cls}1.{do}.stVal", lnodeUuid=uid(*here, sw, b, s, cls), doName=do, daName="stVal")
+        for role, rows in (("Positions", [ref(sw, b or bay, s, "CSWI", "Pos") for sw in ("QB1", "QB2") for _, b, s in variables(sw)]),
+                           ("Releases", [ref(sw, bay, sw, "CILO", do) for sw in ("QB1", "QB2") for do in ("EnaOpn", "EnaCls")])):
+            out += ["          " + tag(x + "SignalRole", False, name=role, uuid=uid(*path, bay, role)), *rows, f"          </{x}SignalRole>"]
+        out += [f"        </{x}FunctionRef>", f"      </{x}FunctionRoleContent>"]
+    return ["      " + line for line in out + [f"    </{x}FunctionRole>", f"  </{x}Application>", "</Private>"]]
+
+
+def substation(placed, feeders):
     path = f"{STATION}/{LEVEL}"
     out = ["  " + tag("Substation", False, name=STATION, desc="Made-up station for the double busbar example", uuid=uid(STATION)),
-           "    " + tag("VoltageLevel", False, name=LEVEL, desc="Double busbar", nomFreq="50", numPhases="3", uuid=uid(STATION, LEVEL)), '      <Voltage unit="V" multiplier="k">110</Voltage>']
+           "    " + tag("VoltageLevel", False, name=LEVEL, desc="Double busbar", nomFreq="50", numPhases="3", uuid=uid(STATION, LEVEL)), *application(feeders),
+           '      <Voltage unit="V" multiplier="k">110</Voltage>']
     for i, bar in enumerate(("BB1", "BB2")):
         out += ["      " + tag("Bay", False, name=bar, desc=f"Busbar {i + 1}", sxy__x=1, sxy__y=1 + i, sxy__dir="horizontal", uuid=uid(STATION, LEVEL, bar)),
                 "        " + tag("ConnectivityNode", name="N", pathName=f"{path}/{bar}/N", uuid=uid(STATION, LEVEL, bar, "N")), "      </Bay>"]
@@ -139,7 +157,7 @@ def substation(placed):
             out += ["        " + tag("ConductingEquipment", False, name="Line", type="IFL", desc="Overhead line", sxy__x=2, sxy__y=8, uuid=uid(STATION, LEVEL, bay, "Line")),
                     "          " + tag("Terminal", name="T1", connectivityNode=f"{path}/{bay}/N3", substationName=STATION, voltageLevelName=LEVEL, bayName=bay, cNodeName="N3"), "        </ConductingEquipment>"]
         out += ["        " + tag("ConnectivityNode", name=c, pathName=f"{path}/{bay}/{c}", uuid=uid(STATION, LEVEL, bay, c)) for c in inner]
-        if bay != "Q09":
+        if bay in feeders:
             out += function(bay, placed, "        ")
         out.append("      </Bay>")
     return out + ["    </VoltageLevel>", "  </Substation>"]
@@ -208,12 +226,12 @@ def templates():
     return out + ["  </DataTypeTemplates>"]
 
 
-def scd(placed):
+def scd(revision, placed, feeders):
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            '<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sxy="http://www.iec.ch/61850/2003/SCLcoordinates" xmlns:eIEC61850-6-100="http://www.iec.ch/61850/2019/SCL/6-100" version="2007" revision="C" release="5" '
            'eIEC61850-6-100:version="2019" eIEC61850-6-100:revision="C" eIEC61850-6-100:release="1">',
-           "  " + tag("Header", id="Double busbar example", version="1", revision="2" if placed else "1", toolID="make_double_busbar.py", nameStructure="IEDName", uuid=uid("header"))]
-    out += substation(placed)
+           "  " + tag("Header", id="Double busbar example", version="1", revision=revision, toolID="make_double_busbar.py", nameStructure="IEDName", uuid=uid("header"))]
+    out += substation(placed, feeders)
     if placed:
         out += communication()
         for bay, desc, switches, _ in BAYS:
@@ -223,7 +241,7 @@ def scd(placed):
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
-    for name, text in ((LOGIC, logic()), (BEFORE, scd(False)), (AFTER, scd(True))):
+    for name, text in ((LOGIC, logic()), (START, scd(1, False, ["Q01"])), (BEFORE, scd(2, False, ["Q01", "Q02"])), (AFTER, scd(3, True, ["Q01", "Q02"]))):
         with open(os.path.join(OUT, name), "w", encoding="utf-8", newline="\n") as f:
             f.write(text)
         print("written", name, len(text))

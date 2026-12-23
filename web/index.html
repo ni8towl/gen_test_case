@@ -30,7 +30,7 @@
       <div class="card grow" id="edCard">
         <div class="tools">
           <label class="btn sm">Import FBD file<input type="file" id="plcFile" accept=".xml" hidden></label>
-          <label class="btn sm" id="scdBtn0">Import SCD file<input type="file" id="scdFile0" accept=".scd,.xml" hidden></label>
+          <label class="btn sm" id="scdBtn0">Import SCD file<input type="file" id="scdFile0" accept=".scd,.ssd,.xml" hidden></label>
           <button class="btn sm" id="ex">Load the example</button>
           <span class="st" id="plcSt"></span>
           <select id="blockSel" hidden aria-label="Logic block"></select>
@@ -66,7 +66,7 @@
       <h2>Substation file</h2>
       <p class="sub">The tool checks every signal against the SCD file<span class="noembed">, loaded on the first step with Import SCD file</span>. The file is read in your browser and is not uploaded.</p>
       <div class="card"><div class="lab">SCD file</div>
-        <div class="row"><div class="inp" id="scdName"></div><label class="btn" id="scdBrowse">Browse<input type="file" id="scdFile" accept=".scd,.xml" hidden></label><span class="st" id="scdSt"></span></div>
+        <div class="row"><div class="inp" id="scdName"></div><label class="btn" id="scdBrowse">Browse<input type="file" id="scdFile" accept=".scd,.ssd,.xml" hidden></label><span class="st" id="scdSt"></span></div>
         <div class="hint tip" id="hostNote" hidden><span id="hostText"></span> <button class="btn sm" id="hostUse" hidden>Use the file open in the editor</button></div>
       </div>
       <div class="card"><div class="lab">Check of the signals</div>

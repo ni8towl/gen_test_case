@@ -31,7 +31,7 @@ Open https://ni8towl.github.io/gen_test_case/ in a browser. Nothing is installed
 2. **Substation file.** The tool checks each address against it, down to the data object and data attribute, and lists every problem.
 3. **Generate.** Choose how many steps you want, then generate. "Every combination" tests all combinations of the inputs. "Smart reduction" (the MC/DC method) picks the few combinations in which every input is shown to change the answer on its own, with all other inputs held the same. The example drops from 65 steps to 8. The JSON test plan is downloaded.
 
-To try it, choose "Load the example". The example files are also in `examples`. A second, made-up example is in `examples/double_busbar`: two feeders and a bus coupler, one logic file for four functions, and the SCD file before and after the functions are placed in the IEDs.
+To try it, choose "Load the example". The example files are also in `examples`. A second, made-up example is in `examples/double_busbar`: two feeders and a bus coupler, one logic file for four functions, and the station file at the start, with all functions specified (.ssd), and with the functions placed in the IEDs (.scd).
 
 ## Use it as an OpenSCD plugin
 
@@ -129,7 +129,7 @@ The repository has three parts. `engine` holds the logic of the Logic test. `web
 - `node tests/check.js` rebuilds 48 reference test plans and compares them byte for byte, and checks that one more case is refused with the right message. It also checks the neutral test plan, the StationScout export, the signal model and the SCD reader. It needs `@xmldom/xmldom` to read XML outside a browser.
 - `node tests/behavior.js` checks the reader of the IEC 61131-10 logic file and of the BehaviorDescriptions of an SCL file, with hand made test files.
 - `node tests/plugin.js` checks the part of the plugin that has no screen, with the same reference test plans. `node tests/plugin_host.js` checks the plugin in headless Chrome, inside the small test host in `tests/host`: the file made in the plugin must be the same, byte for byte, as the file the website makes. It needs `puppeteer-core` and Chrome. The test host also serves for a try-out by hand: collect the site, copy `tests/host` into it as `host`, serve the folder and open `host/index.html`.
-- `node tests/double_busbar.js` checks the double busbar example: the rule, the four functions and their addresses, the parts of the two SCD files, and the number of steps. `python tests/make_double_busbar.py` makes its files.
+- `node tests/double_busbar.js` checks the double busbar example: the rule, the four functions and their addresses, the application, the parts of the three station files, and the number of steps. `python tests/make_double_busbar.py` makes its files.
 - `node tests/verify.js` checks the signal verification with the example files and with the made-up files in `tests/fixtures`.
 - `tests/reference` holds the earlier Python form of the same logic. `python tests/check.py` checks it against the same 48 plans and the same refused case. It is a second, separate form of the plan builder, so the two can be checked against each other. It does not have the corrections of the SCD reader.
 - The workflow in `.github/workflows` runs the tests and publishes the site.

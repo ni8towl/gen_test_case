@@ -1,4 +1,4 @@
-// Checks the double busbar example (examples/double_busbar): the rule, the four functions, and the two SCD files.
+// Checks the double busbar example (examples/double_busbar): the rule, the functions, the application, and the three station files.
 //   npm install --no-save @xmldom/xmldom   then   node tests/double_busbar.js
 "use strict";
 const fs = require("fs"), os = require("os"), path = require("path"), { execFileSync } = require("child_process");
@@ -10,7 +10,7 @@ const check = (name, good, extra = "") => { ok = ok && !!good; console.log(name.
 (async () => {
   const E = await import("../engine/index.js");
   const text = (n) => fs.readFileSync(path.join(DIR, n), "utf8"), parse = (n) => E.parse(text(n), DOMParser);
-  const [LOGIC, BEFORE, AFTER] = ["double_busbar_logic.xml", "double_busbar_1_specified.scd", "double_busbar_2_in_IEDs.scd"];
+  const [LOGIC, START, BEFORE, AFTER] = ["double_busbar_logic.xml", "double_busbar_0_start.ssd", "double_busbar_1_specified.ssd", "double_busbar_2_in_IEDs.scd"];
   const blocks = E.readPlcAll(parse(LOGIC)), before = E.readBehaviors(parse(BEFORE)), after = E.readBehaviors(parse(AFTER));
 
   // The rule, written here a second time in words of its own: true = open.
@@ -27,6 +27,8 @@ const check = (name, good, extra = "") => { ok = ok && !!good; console.log(name.
   }
 
   const items = (list) => E.functionList(list, blocks).flatMap((v) => v.bays.flatMap((b) => b.items));
+  const start = E.readBehaviors(parse(START));
+  check("start: the two rules of Q01, none has an address", items(E.readBehaviors(parse(START))).length === 2 && items(start).every((i) => i.state === "addresses" && i.id.startsWith("DEMO/E1/Q01/")));
   check("before: four functions, none has an address", items(before).length === 4 && items(before).every((i) => i.state === "addresses"));
   check("after: the same four functions, all ready", items(after).length === 4 && items(after).every((i) => i.state === "ready")
     && items(after).map((i) => i.id).join() === items(before).map((i) => i.id).join());
@@ -49,7 +51,7 @@ const check = (name, good, extra = "") => { ok = ok && !!good; console.log(name.
   check("every LNode names a logical node of an IED", lnodes.length > 0 && lnodes.every((l) => nodes.get(key(at(l, "iedName"), l, "lnInst")) === at(l, "lnType")), lnodes.length);
   const members = els(doc, "IED").flatMap((i) => els(i, "FCDA").map((f) => [nodes.get(key(at(i, "name"), f, "lnInst")), at(f, "doName")]));
   check("every data set member exists", members.length > 0 && members.every(([type, d]) => type && objects.get(type).includes(d)), members.length);
-  for (const name of [BEFORE, AFTER]) {
+  for (const name of [START, BEFORE, AFTER]) {
     const d = parse(name), paths = els(d, "ConnectivityNode").map((c) => at(c, "pathName").replace("DEMO/E1/", ""));
     const line = els(d, "Bay").flatMap((b) => els(b, "ConductingEquipment").map((e) => `${at(b, "name")} ${at(e, "name")}: ` + els(e, "Terminal").map((t) => at(t, "connectivityNode").replace("DEMO/E1/", "")).join(" ")));
     const feeder = (q) => [`${q} QB1: BB1/N ${q}/N1`, `${q} QB2: BB2/N ${q}/N1`, `${q} QC1: ${q}/N1 ${q}/grounded`, `${q} QA1: ${q}/N1 ${q}/N2`, `${q} QB9: ${q}/N2 ${q}/N3`, `${q} QC9: ${q}/N3 ${q}/grounded`, `${q} Line: ${q}/N3`];
@@ -62,15 +64,35 @@ const check = (name, good, extra = "") => { ok = ok && !!good; console.log(name.
     return E.makeTestPlan({ name: "x", formula: b.logic.formula, signals: E.signalsFromAddresses(m.inputs.map((i) => i.address), m.outputs[0].address, ""), testType: 2, method: smart }, parse(AFTER)).steps.length; }).join());
   check("129 steps, 9 with smart reduction", steps.join(" ") === "129,9 129,9", steps.join(" "));
 
-  // The second file is the first one with the IEDs added: only iedName, ldInst, the revision and the new parts differ.
+  // The application: one role, with one content for each feeder. Each names the function of its feeder and all 18 signals of it.
+  const x = (root, name) => Array.from(root.getElementsByTagNameNS("http://www.iec.ch/61850/2019/SCL/6-100", name));
+  for (const [name, bays] of [[START, ["Q01"]], [BEFORE, ["Q01", "Q02"]], [AFTER, ["Q01", "Q02"]]]) {
+    const d = parse(name), functions = new Map(els(d, "Function").map((f) => [at(f, "uuid"), f])), contents = x(d, "FunctionRoleContent");
+    const good = x(d, "Application").length === 1 && x(d, "FunctionRole").length === 1 && at(x(d, "FunctionRole")[0], "cardinality") === "1..n" && contents.map((c) => at(c, "roleInst")).join() === bays.map((_, i) => i + 1).join()
+      && contents.every((c, i) => {
+        const [ref] = x(c, "FunctionRef"), f = functions.get(at(ref, "functionUuid"));
+        if (!f || at(f.parentNode, "name") !== bays[i] || at(ref, "function") !== `DEMO/E1/${bays[i]}/Interlocking`) return false;
+        const inside = new Map(els(f, "LNode").map((l) => [at(l, "uuid"), `${at(l.parentNode, "name")}/${at(l, "prefix")}${at(l, "lnClass")}${at(l, "lnInst")}`]));
+        const data = x(ref, "LNodeDataRef"), used = x(f, "InputVar").concat(x(f, "OutputVar")).map((v) => at(v, "lnodeUuid") + at(v, "doName"));
+        return data.every((r) => at(r, "data") === `${inside.get(at(r, "lnodeUuid"))}.${at(r, "doName")}.${at(r, "daName")}`) && data.map((r) => at(r, "lnodeUuid") + at(r, "doName")).sort().join() === used.sort().join();
+      });
+    check(name + ": the application", good);
+  }
+
+  // The start file is the second one without the function of Q02 and without its content in the application.
+  const cut = (t) => t.replace(/(<Header [^>]*revision=")\d/, "$1").replace(/ *<eIEC61850-6-100:FunctionRoleContent roleInst="2">[\s\S]*?<\/eIEC61850-6-100:FunctionRoleContent>\n/, "")
+    .replace(/(<Bay name="Q02"[\s\S]*?) *<Function [\s\S]*?<\/Function>\n/, "$1");
+  check("the start file differs only in the function of Q02", text(START) === cut(text(BEFORE)).replace(/(<Header [^>]*revision=")/, "$11") && text(START) !== text(BEFORE));
+
+  // The third file is the second one with the IEDs added: only iedName, ldInst, the revision and the new parts differ.
   const plain = (t) => t.replace(/ iedName="[^"]*" ldInst="[^"]*"/g, "").replace(/(<Header [^>]*revision=")\d/, "$1").replace(/  <Communication>[\s\S]*<\/IED>\n/, "");
-  check("the two SCD files differ only in the IEDs", plain(text(BEFORE)) === plain(text(AFTER)) && !/<IED |iedName=/.test(text(BEFORE)));
+  check("the specified file and the last file differ only in the IEDs", plain(text(BEFORE)) === plain(text(AFTER)) && !/<IED |iedName=/.test(text(BEFORE)));
   const uuids = [...text(AFTER).matchAll(/ uuid="([^"]+)"/g)].map((m) => m[1]);
   check("every uuid is used once", new Set(uuids).size === uuids.length, uuids.length);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "busbar-"));
   execFileSync("python3", [path.join(__dirname, "make_double_busbar.py"), tmp]);
-  check("the script makes the same files", [LOGIC, BEFORE, AFTER].every((n) => fs.readFileSync(path.join(tmp, n), "utf8") === text(n)));
+  check("the script makes the same files", [LOGIC, START, BEFORE, AFTER].every((n) => fs.readFileSync(path.join(tmp, n), "utf8") === text(n)));
   fs.rmSync(tmp, { recursive: true });
   console.log(ok ? "ALL OK" : "SOMETHING IS WRONG");
   process.exit(ok ? 0 : 1);
