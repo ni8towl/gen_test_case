@@ -595,8 +595,8 @@
     <DOType id="Demo_LPL" cdc="LPL">
       <DA name="vendor" bType="VisString255" fc="DC"><Val>Example Maker</Val></DA>
       <DA name="swRev" bType="VisString255" fc="DC"><Val>1.0</Val></DA>
-      <DA name="configRev" bType="VisString255" fc="DC"><Val>1</Val></DA>
       <DA name="ldNs" bType="VisString255" fc="EX"><Val>IEC 61850-7-4:2007B</Val></DA>
+      <DA name="configRev" bType="VisString255" fc="DC"><Val>1</Val></DA>
     </DOType>
     <DOType id="Demo_DPL" cdc="DPL">
       <DA name="vendor" bType="VisString255" fc="DC"><Val>Example Maker</Val></DA>

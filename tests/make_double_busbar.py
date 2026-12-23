@@ -207,7 +207,7 @@ def templates():
     kinds = {"SPS": ("SPS", st("BOOLEAN")), "INS": ("INS", st("INT32")), "DPC_status": ("DPC", st("Dbpos") + model("status-only")), "SPC": ("SPC", st("BOOLEAN") + model("status-only")),
              "DPC": ("DPC", st("Dbpos") + model("direct-with-normal-security") + [da("Oper", "Struct", "CO", oper)]),
              "ENS_Beh": ("ENS", enum("Beh")), "ENS_Health": ("ENS", enum("Health")), "ENS_SwTyp": ("ENS", enum("SwTyp")), "ENC_Mod": ("ENC", enum("Beh") + model("status-only")),
-             "LPL": ("LPL", [text("vendor", MAKER), text("swRev", "1.0"), text("configRev", "1"), '      <DA name="ldNs" bType="VisString255" fc="EX"><Val>IEC 61850-7-4:2007B</Val></DA>']),
+             "LPL": ("LPL", [text("vendor", MAKER), text("swRev", "1.0"), '      <DA name="ldNs" bType="VisString255" fc="EX"><Val>IEC 61850-7-4:2007B</Val></DA>', text("configRev", "1")]),
              "DPL": ("DPL", [text("vendor", MAKER), text("model", TYPE)])}
     enums = {"Beh": [(1, "on"), (2, "blocked"), (3, "test"), (4, "test/blocked"), (5, "off")], "Health": [(1, "Ok"), (2, "Warning"), (3, "Alarm")],
              "SwTyp": [(1, "Load Break"), (2, "Disconnector"), (3, "Earthing Switch"), (4, "High Speed Earthing Switch")],
