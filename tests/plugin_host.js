@@ -595,6 +595,35 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
     check("two outputs, website: after an edit Output2 stays, bound by name", await two.evaluate(() => document.querySelector('#draw input[data-sig="o2"]') && document.querySelector('#draw input[data-sig="o2"]').value === "DEMO1CTRL/CILO1.EnaOpn.stVal") && two.errors.length === 0, two.errors.join(" | "));
     await two.close();
 
+    // the drawing of an imported logic with negated inputs: no wire runs behind a NOT gate, and no two wires share a vertical part
+    const wiresPage = await browser.newPage(); await watch(wiresPage); await wiresPage.setViewport({ width: 1400, height: 900 });
+    await wiresPage.goto(base + "/index.html"); await wiresPage.waitForFunction(() => window.logicTestStarted);
+    const BUSBAR = path.join(ROOT, "examples", "double_busbar");
+    await (await wiresPage.$("#scdFile0")).uploadFile(path.join(BUSBAR, "double_busbar_2_in_IEDs.scd")); await new Promise((r) => setTimeout(r, 500));
+    await (await wiresPage.$("#plcFile")).uploadFile(path.join(BUSBAR, "double_busbar_logic.xml")); await new Promise((r) => setTimeout(r, 600));
+    for (const sw of ["QB1", "QB2"]) {
+      await wiresPage.evaluate((id) => document.querySelector(`#fnList [data-fn="${id}"]`).click(), `DEMO/E1/Q01/Interlocking/${sw}/${sw}_Interlocking`); await new Promise((r) => setTimeout(r, 300));
+      const seen = await wiresPage.evaluate(() => {
+        const parts = Array.from(document.querySelectorAll("#draw path.hit")).map((p) => {
+          let x = 0, y = 0; const list = [];
+          for (const [, c, a, b] of p.getAttribute("d").matchAll(/([MHhV])(-?[\d.]+)(?:,(-?[\d.]+))?/g)) {
+            const nx = c === "M" || c === "H" ? +a : c === "h" ? x + +a : x, ny = c === "M" ? +b : c === "V" ? +a : y;
+            if (c !== "M") list.push([Math.min(x, nx), Math.min(y, ny), Math.max(x, nx), Math.max(y, ny)]);
+            x = nx; y = ny;
+          }
+          return list;
+        });
+        const nots = Array.from(document.querySelectorAll("#draw .gate")).filter((g) => /^NOT/.test(g.textContent)).map((g) => { const r = g.querySelector("rect"), v = (n) => +r.getAttribute(n); return [v("x") + 1, v("y") + 1, v("x") + v("width") - 1, v("y") + v("height") - 1]; });
+        const cross = (p, q) => p[0] < q[2] && q[0] < p[2] && p[1] < q[3] && q[1] < p[3], wide = (p) => [p[0] - .1, p[1] - .1, p[2] + .1, p[3] + .1];
+        const uprights = parts.map((l) => l.filter((p) => p[0] === p[2] && p[3] > p[1]));
+        return { nots: nots.length, behind: parts.flat().filter((p) => nots.some((n) => cross(wide(p), n))).length,
+          shared: uprights.flatMap((l, i) => l.filter((p) => uprights.some((m, j) => j > i && m.some((q) => q[0] === p[0] && q[1] < p[3] && p[1] < q[3])))).length };
+      });
+      check(`double busbar, ${sw}: every wire of the drawing can be followed`, seen.nots === 4 && seen.behind === 0 && seen.shared === 0, JSON.stringify(seen));
+    }
+    check("double busbar: the page is not wider than the window", await wiresPage.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && wiresPage.errors.length === 0);
+    await wiresPage.close();
+
     check("full screen in an editor: no Import SCD file button", await bdFrame.evaluate(() => getComputedStyle(document.getElementById("scdBtn0")).display === "none" && !document.getElementById("scdLine").hidden));
 
     // the website outside a frame is as before: no note about an editor

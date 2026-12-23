@@ -71,7 +71,7 @@ select{background:var(--btn);color:var(--strong);border:0;border-radius:7px;padd
 .zoom span{background:var(--field);color:var(--strong);font-size:12.5px;font-weight:700;border-radius:6px;padding:6px 0;width:54px;text-align:center}
 .tools .seg{padding:3px}.tools .seg button{padding:6px 12px}
 .tools .st{width:auto}
-.scdline{margin:-2px 0 10px;line-height:1.6;color:var(--text)}.scdline.bad{color:var(--warn)}
+.scdline{margin:-2px 0 10px;line-height:1.6;color:var(--text)}.scdline.bad{color:var(--warn)}.scdline select{max-width:100%;margin-left:0}
 html[data-embed] #scdBtn0,html[data-embed] .noembed{display:none}
 /* outside an editor the SCD file is loaded on the first step; inside one, Browse picks a file other than the editor's */
 html:not([data-embed]) #scdBrowse{display:none}

@@ -135,31 +135,65 @@ function useBlock(name, pick = null) {
     : S.bdChoices.length > 1 ? `${S.bdChoices.length} functions of the SCD file fit it: choose the one to test in the list of functions. ` : plc.format ? "Its signals come from the SCD file, once it is loaded. " : "")
     + "You can change the logic in the diagram, then choose Validate.", "ok"); fit();
 }
-// turns the graph read from the file into editor gates and wires, with a first layout
+// turns the graph read from the file into editor gates and wires, with a first layout: the gates stand in columns,
+// and no gate covers a wire that passes its column, so every wire can be followed by eye
 function fromGraph(plc) {
   const g = plc.graph, names = plc.inputs.map((d) => d.name), idOf = {}, depth = {}, y = {};
   E.gates = {}; E.wires = []; E.out = null; E.sel = null; E.seq = 0;
   for (const [k, nm] of Object.entries(g.in_ids)) { idOf[k] = inId(Math.max(0, names.indexOf(nm))); y[k] = inY(Math.max(0, names.indexOf(nm))); }
   const dep = (k) => (k in g.in_ids) ? 0 : (depth[k] ??= 1 + Math.max(0, ...g.block_inputs[k].map(([r]) => dep(r))));
-  Object.keys(g.blocks).forEach(dep);
-  const maxd = Math.max(0, ...Object.values(depth)), colw = 150;
+  const blocks = Object.keys(g.blocks); blocks.forEach(dep);
+  const maxd = Math.max(0, ...Object.values(depth)), at = (d) => blocks.filter((k) => depth[k] === d);
+  // how far each source runs: without a negation up to column "direct", and to a NOT gate in each column of "nots"
+  const runs = {}, run = (r) => (runs[r] ??= { direct: 0, nots: new Set() });
+  for (const b of blocks) for (const [r, neg] of g.block_inputs[b]) { if (neg) run(r).nots.add(depth[b]); else run(r).direct = Math.max(run(r).direct, depth[b]); }
+  run(g.out_src).direct = maxd + 1;
+  const reach = (r) => Math.max(runs[r].direct, ...runs[r].nots);
+  // the free place nearest to the one wanted: h high, clear of the rows of the passing wires and of the boxes already there
+  const place = (want, h, rows, boxes, top, also = () => true) => {
+    const free = (c) => c - h / 2 >= top && rows.every((q) => Math.abs(q - c) >= h / 2 + 8) && boxes.every((q) => Math.abs(q.y - c) >= (h + q.h) / 2 + 6) && also(c);
+    for (let k = 0; ; k++) for (const c of [want + k, want - k]) if (free(c)) return c;
+  };
   const mean = (b) => g.block_inputs[b].reduce((a, [r]) => a + y[r], 0) / Math.max(g.block_inputs[b].length, 1);
+  let x = TX + TW;                                                     // the right edge of the column before
   for (let d = 1; d <= maxd; d++) {
-    let last = -1e9;
-    for (const b of Object.keys(g.blocks).filter((k) => depth[k] === d).sort((p, q) => mean(p) - mean(q))) {
-      const h = Math.max(46, 18 * g.block_inputs[b].length + 14), yy = Math.max(mean(b), last + h / 2 + 10, 100 + h / 2);
-      last = yy + h / 2; y[b] = yy;
-      idOf[b] = addGate(g.blocks[b].toUpperCase(), TX + TW + 96 + (d - 1) * colw, yy);
+    const before = Object.keys(runs).filter((r) => dep(r) < d), boxes = [], nots = {}, notBoxes = [];
+    for (const r of before.filter((r) => runs[r].nots.has(d)).sort((p, q) => y[p] - y[q])) {
+      const rows = before.filter((q) => runs[q].direct >= d || [...runs[q].nots].some((n) => n > d)).map((q) => y[q]);
+      nots[r] = place(y[r], 30, rows, notBoxes, 84); notBoxes.push({ y: nots[r], h: 30 });
     }
-  }
-  for (const b of Object.keys(g.blocks)) {
-    for (const [r, neg] of g.block_inputs[b]) {
-      if (neg) { const n = addGate("NOT", E.gates[idOf[b]].x - 66, y[r]); E.wires.push({ from: idOf[r], to: n }, { from: n, to: idOf[b] }); }
-      else E.wires.push({ from: idOf[r], to: idOf[b] });
+    const ending = at(d).flatMap((b) => g.block_inputs[b].map(([r, neg]) => (neg ? nots[r] : y[r])));
+    for (const b of at(d).sort((p, q) => mean(p) - mean(q))) {
+      const h = Math.max(46, 18 * g.block_inputs[b].length + 14);
+      // a pin stands on the row of its own wire or clear of the rows of the others that end in this column
+      const own = g.block_inputs[b].map(([r, neg]) => (neg ? nots[r] : y[r])).sort((p, q) => p - q);
+      const pins = (c) => own.every((o, j) => ending.every((q) => q === o || Math.abs(c - h / 2 + (j + 1) * h / (own.length + 1) - q) >= 4));
+      y[b] = place(mean(b), h, before.filter((r) => reach(r) > d).map((r) => y[r]), boxes, 100, pins); boxes.push({ y: y[b], h });
     }
+    // the gates of the column, then their wires; the lanes the wires turn in decide the room in front of them
+    const notId = {}, made = at(d).sort((p, q) => y[p] - y[q]);
+    for (const r of Object.keys(nots)) { notId[r] = addGate("NOT", 0, nots[r]); E.wires.push({ from: idOf[r], to: notId[r] }); }
+    for (const b of made) {
+      idOf[b] = addGate(g.blocks[b].toUpperCase(), 0, y[b]);
+      for (const [r, neg] of g.block_inputs[b]) E.wires.push({ from: neg ? notId[r] : idOf[r], to: idOf[b] });
+    }
+    const room = (ids) => 9 * Math.max(0, laneCount(ids) - 1), notIds = Object.values(notId), gateIds = made.map((b) => idOf[b]);
+    const inFront = notIds.length ? 40 + room(notIds) + 50 : 0, left = x + Math.max(d === 1 ? 96 : 150 - BW, inFront + 40 + room(gateIds));
+    for (const id of notIds) E.gates[id].x = left - 40 - room(gateIds) - 50;
+    for (const id of gateIds) E.gates[id].x = left;
+    x = left + BW;
   }
   E.wires.push({ from: idOf[g.out_src], to: "out" });
 }
+// The lanes in which the wires into a column of gates turn up or down. A wire from above turns before those over it, a wire
+// from below before those under it, and each gate has lanes of its own, so no two of these wires share a vertical part.
+// A wire that comes in straight needs no lane.
+const pinY = (id, j, k) => E.gates[id].y - gateH(id) / 2 + (j + 1) * gateH(id) / (k + 1);
+function lanesOf(id) {
+  const ys = sources(id).map((q) => pos(q).y), dir = ys.map((v, j) => Math.sign(Math.round(pinY(id, j, ys.length) - v)));
+  return dir.map((v, j) => (v ? dir.filter((q, i) => q === v && (v > 0 ? i < j : i > j)).length : -1));
+}
+const laneCount = (ids) => ids.reduce((a, id) => a + Math.max(-1, ...lanesOf(id)) + 1, 0);
 function addGate(type, x, y) {
   const id = "g" + (++E.seq), n = Object.values(E.gates).filter((q) => q.type === type).length + 1;
   E.gates[id] = { type, x, y, name: type + n, w: type === "NOT" ? 50 : BW };
@@ -264,12 +298,14 @@ function draw() {
   s += tile("cmd", wd.w - TW - 16, 42, "Send1", cmdRole(), css("--cmd"), S.type === 2 ? S.cmd : "", S.type !== 2);
   s += `<circle cx="${TX + 6}" cy="92" r="5" fill="${css("--in")}"/><text x="${TX + 18}" y="96" font-size="12" font-weight="700" fill="${strong}">Control signals</text><text x="${TX + 118}" y="96" font-size="11.5" fill="${text}">the tool changes these</text>`;
   s += `<circle cx="${X + 6}" cy="${Y - 44}" r="5" fill="#10B981"/><text x="${X + 18}" y="${Y - 40}" font-size="12" font-weight="700" fill="${strong}">Assess signal</text><text x="${X + 106}" y="${Y - 40}" font-size="11.5" fill="${text}">the tool checks this</text>`;
+  const first = {};                       // the first lane of each gate, after those of the gates over it in the same column
   if (!E.typed) E.wires.forEach((w, i) => {
     const a = pos(w.from); let bx, by;
     if (w.to === "out") { bx = X; by = Y; }
     else { const g = E.gates[w.to], src = sources(w.to), h = gateH(w.to), j = src.indexOf(w.from); bx = g.x; by = g.y - h / 2 + (j + 1) * h / (src.length + 1); }
-    const lane = w.to === "out" ? 0 : sources(w.to).indexOf(w.from), k = w.to === "out" ? 1 : sources(w.to).length;
-    const mx = Math.max(a.x + 14, bx - 16 - 9 * (k - Math.abs(2 * lane - (k - 1))) / 2), on = E.sel === "w" + i;
+    const turn = w.to === "out" ? 0 : (first[w.to] ??= laneCount(Object.keys(E.gates).filter((q) => E.gates[q].x === E.gates[w.to].x && (E.gates[q].y < E.gates[w.to].y))))
+      + Math.max(0, lanesOf(w.to)[sources(w.to).indexOf(w.from)]);
+    const mx = Math.max(a.x + 14, bx - 20 - 9 * turn), on = E.sel === "w" + i;
     const d = bx - a.x >= 28 ? `M${a.x},${a.y} H${mx} V${by} H${bx}` : `M${a.x},${a.y} h14 V${(a.y + by) / 2 + 30} H${bx - 14} V${by} H${bx}`;
     s += `<path d="${d}" fill="none" stroke="${on ? sel : line}" stroke-width="${on ? 3 : 2}" stroke-linejoin="round" marker-end="url(#${on ? "ahs" : "ah"})"/><path class="hit" data-wire="${i}" d="${d}" fill="none" stroke="transparent" stroke-width="14"/>`;
   });

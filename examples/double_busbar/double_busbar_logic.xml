@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Double busbar example: the interlocking of the busbar disconnectors QB1 and QB2 of a feeder.
+     A made-up file in the XML exchange format of IEC 61131-10. A position is true when the switch is open.
+     The disconnector may move when both earthing switches are open, and either the feeder is off (breaker and other
+     disconnector open), or the other disconnector and the whole bus coupler are closed. -->
+<Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" schemaVersion="1.0">
+  <FileHeader companyName="Example" productName="Double busbar example" productVersion="1"/>
+  <ContentHeader name="DoubleBusbar" creationDateTime="2026-12-22T00:00:00Z"/>
+  <Types>
+    <GlobalNamespace>
+      <FunctionBlock name="QB1_Interlocking">
+        <Parameters>
+          <InputVars>
+            <Variable name="QC1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="QC11_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="QA1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="QB2_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="BC_QA1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="BC_QB1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="BC_QB2_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+          </InputVars>
+          <OutputVars>
+            <Variable name="QB1_EnaOpn"><Type><TypeName>BOOL</TypeName></Type></Variable>
+            <Variable name="QB1_EnaCls"><Type><TypeName>BOOL</TypeName></Type></Variable>
+          </OutputVars>
+        </Parameters>
+        <MainBody>
+          <BodyContent xsi:type="FBD">
+            <Network evaluationOrder="0">
+              <FbdObject xsi:type="DataSource" identifier="QC1_Pos">
+                <RelPosition x="80" y="40"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="1"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="QC11_Pos">
+                <RelPosition x="80" y="120"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="2"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="QA1_Pos">
+                <RelPosition x="80" y="200"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="3"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="QB2_Pos">
+                <RelPosition x="80" y="280"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="4"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="BC_QA1_Pos">
+                <RelPosition x="80" y="360"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="5"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="BC_QB1_Pos">
+                <RelPosition x="80" y="440"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="6"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="BC_QB2_Pos">
+                <RelPosition x="80" y="520"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="7"/>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="AND" instanceName="FeederOff">
+                <RelPosition x="340" y="200"/>
+                <Size x="100" y="90"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="4"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="11"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="AND" instanceName="BusbarsTied">
+                <RelPosition x="340" y="360"/>
+                <Size x="100" y="150"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="4"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="5"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN3" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="6"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN4" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="7"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="12"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="OR" instanceName="OneOfBoth">
+                <RelPosition x="520" y="260"/>
+                <Size x="100" y="90"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="11"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="12"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="13"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="AND" instanceName="Release">
+                <RelPosition x="700" y="80"/>
+                <Size x="100" y="120"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="1"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="2"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN3"><ConnectionPointIn><Connection refConnectionPointOutId="13"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="14"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="DataSink" identifier="QB1_EnaOpn">
+                <RelPosition x="880" y="80"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointIn><Connection refConnectionPointOutId="14"/></ConnectionPointIn>
+              </FbdObject>
+              <FbdObject xsi:type="DataSink" identifier="QB1_EnaCls">
+                <RelPosition x="880" y="160"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointIn><Connection refConnectionPointOutId="14"/></ConnectionPointIn>
+              </FbdObject>
+            </Network>
+          </BodyContent>
+        </MainBody>
+      </FunctionBlock>
+      <FunctionBlock name="QB2_Interlocking">
+        <Parameters>
+          <InputVars>
+            <Variable name="QC1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="QC21_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="QA1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="QB1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="BC_QA1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="BC_QB1_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+            <Variable name="BC_QB2_Pos"><Type><TypeName>BYTE</TypeName></Type></Variable>
+          </InputVars>
+          <OutputVars>
+            <Variable name="QB2_EnaOpn"><Type><TypeName>BOOL</TypeName></Type></Variable>
+            <Variable name="QB2_EnaCls"><Type><TypeName>BOOL</TypeName></Type></Variable>
+          </OutputVars>
+        </Parameters>
+        <MainBody>
+          <BodyContent xsi:type="FBD">
+            <Network evaluationOrder="0">
+              <FbdObject xsi:type="DataSource" identifier="QC1_Pos">
+                <RelPosition x="80" y="40"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="1"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="QC21_Pos">
+                <RelPosition x="80" y="120"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="2"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="QA1_Pos">
+                <RelPosition x="80" y="200"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="3"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="QB1_Pos">
+                <RelPosition x="80" y="280"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="4"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="BC_QA1_Pos">
+                <RelPosition x="80" y="360"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="5"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="BC_QB1_Pos">
+                <RelPosition x="80" y="440"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="6"/>
+              </FbdObject>
+              <FbdObject xsi:type="DataSource" identifier="BC_QB2_Pos">
+                <RelPosition x="80" y="520"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointOut connectionPointOutId="7"/>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="AND" instanceName="FeederOff">
+                <RelPosition x="340" y="200"/>
+                <Size x="100" y="90"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="3"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="4"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="11"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="AND" instanceName="BusbarsTied">
+                <RelPosition x="340" y="360"/>
+                <Size x="100" y="150"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="4"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="5"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN3" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="6"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN4" negated="true"><ConnectionPointIn><Connection refConnectionPointOutId="7"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="12"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="OR" instanceName="OneOfBoth">
+                <RelPosition x="520" y="260"/>
+                <Size x="100" y="90"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="11"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="12"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="13"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="Block" typeName="AND" instanceName="Release">
+                <RelPosition x="700" y="80"/>
+                <Size x="100" y="120"/>
+                <InputVariables>
+                  <InputVariable parameterName="IN1"><ConnectionPointIn><Connection refConnectionPointOutId="1"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN2"><ConnectionPointIn><Connection refConnectionPointOutId="2"/></ConnectionPointIn></InputVariable>
+                  <InputVariable parameterName="IN3"><ConnectionPointIn><Connection refConnectionPointOutId="13"/></ConnectionPointIn></InputVariable>
+                </InputVariables>
+                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="14"/></OutputVariable></OutputVariables>
+              </FbdObject>
+              <FbdObject xsi:type="DataSink" identifier="QB2_EnaOpn">
+                <RelPosition x="880" y="80"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointIn><Connection refConnectionPointOutId="14"/></ConnectionPointIn>
+              </FbdObject>
+              <FbdObject xsi:type="DataSink" identifier="QB2_EnaCls">
+                <RelPosition x="880" y="160"/>
+                <Size x="140" y="40"/>
+                <ConnectionPointIn><Connection refConnectionPointOutId="14"/></ConnectionPointIn>
+              </FbdObject>
+            </Network>
+          </BodyContent>
+        </MainBody>
+      </FunctionBlock>
+    </GlobalNamespace>
+  </Types>
+  <Instances/>
+</Project>

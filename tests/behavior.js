@@ -98,6 +98,16 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   check("review: a lone input goes straight to the output", lo.graph.out_src === "1" && !("1" in lo.graph.blocks), JSON.stringify(lo.graph));
   // the PLCopen reader: negated outputs
   const plc = fixture("synthetic_logic.xml"), plain = E.readPlc(parse(plc)).formula;
+  // a damaged PLCopen file is refused with its reason; a broken part beside the logic is left out of the drawing
+  check("PLCopen: a connection to nothing", (refused(() => E.readPlc(parse(plc.replace('refLocalId="2"', 'refLocalId="99"')))) || "").startsWith("A connection in the logic leads to nothing"));
+  check("PLCopen: an output connected to nothing", (refused(() => E.readPlc(parse(plc.replace('refLocalId="3"', 'refLocalId="99"')))) || "").startsWith("A connection in the logic leads to nothing"));
+  check("PLCopen: a loop", (refused(() => E.readPlc(parse(plc.replace('refLocalId="2"', 'refLocalId="3"')))) || "").startsWith("The logic feeds back into itself"));
+  const pin = '<variable formalParameter="In3"><connectionPointIn/></variable></inputVariables>';
+  check("PLCopen: an empty input of a gate is named", E.readPlc(parse(plc.replace("</inputVariables>", pin))).unsupported.join() === "a block AND with an input that is not connected");
+  check("PLCopen: the unsupported block is named with the damage", (refused(() => E.readPlc(parse(plc.replace('refLocalId="2"', 'refLocalId="99"').replace('typeName="AND"', 'typeName="TON"')))) || "").endsWith("cannot test: TON."));
+  const beside = (id, a, b) => `<block localId="${id}" typeName="AND"><inputVariables>${[a, b].map((r, i) => `<variable formalParameter="In${i + 1}"><connectionPointIn><connection refLocalId="${r}"/></connectionPointIn></variable>`).join("")}</inputVariables></block>`;
+  const withBeside = (t) => { const r = E.readPlc(parse(plc.replace("<outVariable", t + "<outVariable"))); return r.formula === plain ? Object.keys(r.graph.blocks).join() : "other logic"; };
+  check("PLCopen: broken parts beside the logic", withBeside(beside(20, 1, 98)) === "3" && withBeside(beside(20, 1, 21) + beside(21, 2, 20)) === "3" && withBeside(beside(20, 1, 2)) === "3,20");
   const plcNeg = plc.replace('<outVariable localId="4">', '<outVariable localId="4" negated="true">');
   const inNegText = plc.replace(/<inVariable localId="(\w+)"/, '<inVariable localId="$1" negated="true"');
   const ineg = E.readPlc(parse(inNegText));

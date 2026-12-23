@@ -32,6 +32,7 @@ jobs:
           node tests/verify.js
           node tests/plugin.js
           node tests/behavior.js
+          node tests/double_busbar.js
           python tests/check.py
       - name: Collect the site
         run: python web/build.py _site

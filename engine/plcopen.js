@@ -33,7 +33,7 @@ const connection = (e) => firstKid(firstKid(e, "connectionPointIn"), "connection
 const firstText = (e) => { const c = e && e.firstChild; return c && (c.nodeType === 3 || c.nodeType === 4) ? c.data : ""; };
 const need = (e, name) => { if (!has(e, name)) throw new Error("missing " + name); return attr(e, name); };
 function parsePou(pou) {
-  const inVars = new Map(), outVars = new Map(), blocks = new Map(), blockInputs = new Map(), outConnections = new Map(), outNeg = new Map(), sinkNeg = new Map(), inNeg = new Map(), special = new Set();
+  const inVars = new Map(), outVars = new Map(), blocks = new Map(), blockInputs = new Map(), outConnections = new Map(), outNeg = new Map(), sinkNeg = new Map(), inNeg = new Map(), special = new Set(), open = new Map();
   // edge detection or a stored value changes what the logic does in time: the tool cannot test that
   const timed = (e) => (attr(e, "edge") && attr(e, "edge") !== "none") || (attr(e, "storage") && attr(e, "storage") !== "none");
   for (const e of all(pou, "variable").concat(all(pou, "inVariable"), all(pou, "outVariable"))) if (timed(e)) special.add("edge detection or a stored value on a connection");
@@ -42,7 +42,7 @@ function parsePou(pou) {
     const inputs = [];
     for (const v of all(block, "variable").filter((x) => x.parentNode.localName === "inputVariables")) {
       const conn = connection(v);
-      if (conn) inputs.push([need(conn, "refLocalId"), attr(v, "negated") === "true"]);
+      if (conn) inputs.push([need(conn, "refLocalId"), attr(v, "negated") === "true"]); else open.set(id, blocks.get(id));
     }
     blockInputs.set(id, inputs);
     // a negated output of the block (a NAND drawn as AND with a ring on its output)
@@ -55,7 +55,7 @@ function parsePou(pou) {
     const conn = connection(v);
     if (conn) outConnections.set(id, need(conn, "refLocalId"));
   }
-  return { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg, inNeg, special };
+  return { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg, inNeg, special, open };
 }
 // The IEC 61850 address typed in the documentation field of a variable.
 function address61850(variable) {
@@ -72,6 +72,15 @@ function drawing(inVars, blocks, blockInputs, outNeg, src, sinkNegated, inNeg = 
   const kinds = Object.fromEntries(Array.from(blocks, ([id, t]) => [id, outNeg.get(id) ? negatedType[t.toUpperCase()] || t : t]));
   // a negated input variable is a negated wire from it
   const wires = Object.fromEntries(Array.from(blockInputs, ([id, list]) => [id, list.map(([ref, neg]) => [ref, neg !== !!inNeg.get(ref)])]));
+  // A block that does not lead to the output can be drawn only when all it reads is there: one that reads a part missing
+  // from the file, or that is part of a loop, is left out. The blocks that lead to the output have been checked before.
+  const whole = new Map(), isWhole = (id) => {
+    if (inVars.has(id)) return true;
+    if (!wires[id]) return false;
+    if (!whole.has(id)) { whole.set(id, false); whole.set(id, wires[id].every(([ref]) => isWhole(ref))); }
+    return whole.get(id);
+  };
+  for (const id of Object.keys(kinds)) if (!isWhole(id)) { delete kinds[id]; delete wires[id]; }
   const g = { in_ids: Object.fromEntries(inVars), blocks: kinds, block_inputs: wires, out_src: src };
   if (sinkNegated) { g.blocks["not:" + src] = "NOT"; g.block_inputs["not:" + src] = [[src, false]]; g.out_src = "not:" + src; }
   return g;
@@ -128,7 +137,7 @@ export function readPlcAll(doc) {
 }
 const same = (a, b) => String(a).toUpperCase() === String(b).toUpperCase();
 function readPou(pou) {
-  const { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg, inNeg, special } = parsePou(pou);
+  const { inVars, outVars, blocks, blockInputs, outConnections, outNeg, sinkNeg, inNeg, special, open } = parsePou(pou);
   if (!outConnections.size) throw new PlanError("The output of the logic is not connected.");
   const inside = (group) => all(pou, "variable").filter((v) => { const g = under(v, group); return g && under(g, "interface"); });
   const inElems = inside("inputVars"), outElems = inside("outputVars");
@@ -166,6 +175,17 @@ function readPou(pou) {
   const outSignal = (name, i) => { const el = outElems.concat(inside("inOutVars")).find((e) => up(need(e, "name")) === up(name));
     return { name, ...makeSignal({ role: "assess", variable: outputVariable(i), address: el ? address61850(el) : "", source: "codesys" }) }; };
   const unsupported = Array.from(new Set(Array.from(blocks.values()).filter((t) => !SUPPORTED_BLOCKS.includes(t.toUpperCase())).concat(Array.from(special), extra, chained))).sort();
+  // the logic is followed back from the output once, so that a damaged or looped diagram is refused with its reason
+  const follow = (id, trail) => {
+    if (inVars.has(id) || done.has(id)) return;
+    if (!blocks.has(id)) throw new PlanError("A connection in the logic leads to nothing, or to a part the tool cannot read. Check the diagram in the logic editor." + (unsupported.length ? ` It also uses parts the tool cannot test: ${unsupported.join(", ")}.` : ""));
+    if (trail.has(id)) throw new PlanError(`The logic feeds back into itself through the block ${blocks.get(id)}. The tool can only test logic without feedback.`);
+    for (const [ref] of blockInputs.get(id) || []) follow(ref, new Set(trail).add(id));
+    done.add(id);
+  };
+  const done = new Set(); follow(src, new Set());
+  // an empty input of a gate that leads to the output: the logic is not complete, so no plan is made from it
+  for (const [id, type] of open) if (done.has(id) && SUPPORTED_BLOCKS.includes(type.toUpperCase())) { const t = `a block ${type} with an input that is not connected`; if (!unsupported.includes(t)) unsupported.push(t); }
   let formula = buildExpression(src, inVars, blocks, blockInputs, outNeg, inNeg);
   if (sinkNeg.get(outId)) formula = `not (${formula})`;
   // the logic expects the names Input1..InputN

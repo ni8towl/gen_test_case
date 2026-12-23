@@ -23,6 +23,9 @@
 - **Not in an IED yet.** A signal whose logical node is specified for the function but not placed in an IED has no IEC 61850 address yet. Its tile and the check of the signals now show its data reference in grey (for example XSWI11.Pos.stVal), so the user sees which signal it is.
 - **No fitting BehaviorDescription.** When the logic comes from a function modelling tool but the SCD file has no BehaviorDescription that fits it (for example, a different SCD file was chosen), the check of the signals says so, instead of leaving the addresses empty without a reason.
 - The logic origin "SCL file reference" is now produced: a logic file that fits a BehaviorDescription of the SCD file is recorded with it.
+- **A second example for the Logic test.** `examples/double_busbar` holds a made-up station with two feeders and a bus coupler: one logic file with two blocks that serve four functions, and the SCD file before and after the functions are placed in the IEDs.
+- **A clearer drawing of an imported logic.** A NOT gate no longer covers the wire of an input that is also used without a negation, and the wires into a gate no longer run over each other. The logic and the test plans are the same as before.
+- **A damaged CODESYS file is refused with a reason.** A PLCopen file with a connection to nothing, or with logic that feeds back into itself, now gives a clear message. Before, the page showed an empty formula and said nothing. A gate with an input that is not connected is refused too: before, that input was left out without a word.
 
 ## Version 2.0, update of 16 December 2026
 
