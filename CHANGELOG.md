@@ -27,6 +27,7 @@
 - **System specification files.** "Import SCD file" also accepts a file with the ending .ssd.
 - **A clearer drawing of an imported logic.** A NOT gate no longer covers the wire of an input that is also used without a negation, and the wires into a gate no longer run over each other. The logic and the test plans are the same as before.
 - **A damaged CODESYS file is refused with a reason.** A PLCopen file with a connection to nothing, or with logic that feeds back into itself, now gives a clear message. Before, the page showed an empty formula and said nothing. A gate with an input that is not connected is refused too: before, that input was left out without a word.
+- **Switch positions compared with a constant.** In an IEC 61131-10 logic file, a position compared with 1 (open) or 2 (closed) by EQ or NE is now read. The double busbar example uses it, so that its meaning does not depend on the tool.
 
 ## Version 2.0, update of 16 December 2026
 

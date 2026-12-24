@@ -5,6 +5,9 @@
 //
 // Every value is treated as on or off. An input of another type, such as a BYTE bound to a double point switch
 // position, is the position of a switch in a switchgear test: open or closed.
+//
+// A BYTE position may also be compared with a constant (EQ or NE, with 1 for open or 2 for closed). Such a block is
+// read as the input itself, or as the input with a negation. A position connected directly to a gate is read as "open".
 import { PlanError } from "./errors.js";
 import { MAX_INPUTS } from "./formula.js";
 import { makeSignal, outputVariable } from "./signals.js";
@@ -13,6 +16,7 @@ import { all, kids, attr } from "./xml.js";
 /** The namespace of the IEC 61131-10 XML format. A file is read by this module when its root element has it. */
 export const NS_61131_10 = "www.iec.ch/public/TC65SC65BWG7TF10";
 const TESTABLE = ["AND", "OR", "XOR", "NOT"];
+const COMPARISONS = ["EQ", "NE"];
 const NEGATED_TYPE = { AND: "NAND", OR: "NOR", XOR: "XNOR" };
 
 const kid = (e, name) => (e ? kids(e, name)[0] : undefined);
@@ -21,6 +25,9 @@ const sourceOf = (point) => { const c = kid(point, "Connection"); return c ? att
 const negated = (e) => !!e && attr(e, "negated") === "true";
 // edge detection or a stored value on a connection changes what the logic does in time: the tool cannot test that
 const special = (e) => !!e && ((attr(e, "edge") && attr(e, "edge") !== "none") || (attr(e, "storage") && attr(e, "storage") !== "none"));
+// a constant, and the ways to write the two positions of a switch: 1, BYTE#1, 16#1, BYTE#16#01
+const isConstant = (s) => /^(true|false)$|^[-+]?\d|^\w+#/i.test(s);
+const POSITION = /^(?:BYTE#)?(?:16#)?0*([12])$/i;
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** True when the document is an IEC 61131-10 XML file. */
@@ -41,9 +48,11 @@ export function read61131_10(doc, program = null) {
     const names = (group) => (params ? all(params, group).flatMap((g) => kids(g, "Variable").map((v) => attr(v, "name"))) : []);
     const inputs = names("InputVars"), outputs = names("OutputVars");
     const key = (n) => String(n).toUpperCase();
+    const bytes = new Set((params ? all(params, "InputVars").flatMap((g) => kids(g, "Variable")) : [])
+      .filter((v) => { const t = kid(kid(v, "Type"), "TypeName"); return !!t && key(t.textContent.trim()) === "BYTE"; }).map((v) => key(attr(v, "name"))));
     const inputOf = new Map(inputs.map((n) => [key(n), n])), outputOf = new Map(outputs.map((n) => [key(n), n]));
     // every object of the diagram, by the id of the point it gives its value from
-    const from = new Map(), sinks = [], connectors = new Map(), unsupported = new Set();
+    const from = new Map(), sinks = [], blocks = [], connectors = new Map(), unsupported = new Set();
     const give = (id, value) => {
       if (!id) return;
       if (from.has(id)) throw new PlanError(`Two objects of the logic give their value from the same point (${id}). Check the file.`);
@@ -55,14 +64,16 @@ export function read61131_10(doc, program = null) {
         const kind = kindOf(o);
         if (kind === "Block") {
           const type = attr(o, "typeName").toUpperCase(), outs = all(o, "OutputVariable");
-          if (!TESTABLE.includes(type)) unsupported.add(attr(o, "typeName"));
+          if (!TESTABLE.includes(type) && !COMPARISONS.includes(type)) unsupported.add(attr(o, "typeName"));
           const inVars = all(o, "InputVariable");
           if (!inVars.length) throw new PlanError(`The block ${attr(o, "typeName")} has no input. Check the logic.`);
           if (outs.length > 1) unsupported.add(`a block with more than one output (${attr(o, "typeName")})`);
           for (const v of inVars.concat(outs)) if (special(v)) unsupported.add("edge detection or a stored value on a connection");
           const ins = inVars.map((v) => [sourceOf(kid(v, "ConnectionPointIn")), negated(v)]);
           const out = outs[0], point = out && kid(out, "ConnectionPointOut");
-          if (point) give(attr(point, "connectionPointOutId"), { kind: "block", type, ins, neg: negated(out) });
+          const block = { kind: "block", type, ins, neg: negated(out), typeName: attr(o, "typeName"), label: [attr(o, "typeName"), attr(o, "instanceName")].filter(Boolean).join(" ") };
+          blocks.push(block);
+          if (point) give(attr(point, "connectionPointOutId"), block);
         } else if (kind === "DataSource") {
           const point = kid(o, "ConnectionPointOut"), name = attr(o, "identifier");
           if (special(o)) unsupported.add("edge detection or a stored value on a connection");
@@ -86,6 +97,33 @@ export function read61131_10(doc, program = null) {
     // a local variable: what a sink of the same name writes, in this or another network
     const localOf = new Map(sinks.filter((s) => !outputOf.has(key(s.name)) && s.src).map((s) => [key(s.name), s]));
 
+    // The comparisons of a position with a constant. This runs over the whole diagram before the logic is followed.
+    // origin: the object a pin gets its value from, through connectors and local variables, and whether there is a
+    // negation on the way; null when the way leads nowhere or back to itself.
+    const origin = (id, neg = false, trail = new Set()) => {
+      const o = from.get(id);
+      if (!o || trail.has(id)) return null;
+      const n = neg || !!o.neg, next = o.kind === "continuation" ? connectors.get(key(o.name)) : o.kind === "variable" ? localOf.get(key(o.name)) : null;
+      return next ? origin(next.src, n || !!next.neg, trail.add(id)) : { id, o, neg: n };
+    };
+    const compared = new Set();
+    for (const b of blocks.filter((x) => COMPARISONS.includes(x.type))) {
+      const pins = b.ins.map(([src, neg]) => origin(src, neg));
+      const position = pins.find((p) => p && p.o.kind === "input" && bytes.has(key(p.o.name))), constant = pins.find((p) => p && p.o.kind === "variable" && isConstant(p.o.name));
+      // anything else, such as two inputs, the result of a gate or an input that is not a BYTE, cannot be tested
+      if (pins.length !== 2 || !position || !constant) { unsupported.add(b.typeName); continue; }
+      if (position.neg || constant.neg) throw new PlanError(`The block ${b.label} compares ${position.o.name} with ${constant.o.name}, with a negation in front of the block. The tool cannot read that. Put the negation on the output of the block.`);
+      const value = POSITION.exec(constant.o.name);
+      if (!value) throw new PlanError(`The block ${b.label} compares ${position.o.name} with ${constant.o.name}. The tool reads a comparison of a switch position with 1 (open) or 2 (closed) only.`);
+      b.position = { id: position.id, o: position.o, closed: (value[1] === "2") !== (b.type === "NE") };
+      compared.add(key(position.o.name));
+    }
+    // a position that is compared here and connected directly there would be read in two ways
+    if (compared.size) for (const src of blocks.filter((x) => !COMPARISONS.includes(x.type)).flatMap((x) => x.ins.map(([s]) => s)).concat(written.map((s) => s.src))) {
+      const p = origin(src);
+      if (p && p.o.kind === "input" && compared.has(key(p.o.name))) throw new PlanError(`The input ${p.o.name} is compared with a constant in one place, and connected directly to a gate or an output in another place. The two do not mean the same. Compare it with a constant in every place.`);
+    }
+
     // follows a value back to the object that makes it: through continuations to their connector, and through
     // local variables to the sink that writes them. Each chain keeps its own trail, so a connector or a variable
     // that feeds several inputs is fine; only a chain that comes back to itself is a loop.
@@ -98,13 +136,15 @@ export function read61131_10(doc, program = null) {
         const next = o.kind === "continuation" ? connectors.get(key(o.name)) : localOf.get(key(o.name));
         if (!next) {
           if (o.kind === "continuation") throw new PlanError(`The continuation ${o.name} has no connector. Check the logic.`);
-          unsupported.add(/^(true|false)$|^[-+]?\d|^\w+#/i.test(o.name) ? `a constant (${o.name})` : `a value that is not an input (${o.name})`);
+          unsupported.add(isConstant(o.name) ? `a constant (${o.name})` : `a value that is not an input (${o.name})`);
           return { id, o: { kind: "input", name: o.name }, neg: n };
         }
         if (trail.has(mark)) throw new PlanError(`The logic feeds back into itself through ${o.name}. The tool can only test logic without feedback.`);
         trail.add(mark);
         return resolve(next.src, n !== !!next.neg, trail);
       }
+      // a position compared with a constant is the input itself (open), or the input with a negation (closed)
+      if (o.position) return { id: o.position.id, o: o.position.o, neg: n !== o.position.closed };
       return { id, o, neg: n };
     };
     // several outputs written by the same result: each is assessed with the same expected value (see plcopen.js).

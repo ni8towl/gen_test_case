@@ -28,7 +28,7 @@ QB1 of a feeder may open or close when:
    - the breaker QA1 and the other busbar disconnector QB2 are both open, or
    - QB2 is closed, and the bus coupler is closed (its breaker and both its disconnectors).
 
-The rule of QB2 is the mirror of it, with QC21 and QB1. The same result goes to EnaOpn and EnaCls. In the logic, a position is true when the switch is open. In the coupler, the logical nodes have the prefix BC, for example `BCQA1CSWI1`.
+The rule of QB2 is the mirror of it, with QC21 and QB1. The same result goes to EnaOpn and EnaCls. A position is a number: 0 in between, 1 open, 2 closed, 3 bad. The logic compares each position with 1, and the result is true when the switch is open. In the coupler, the logical nodes have the prefix BC, for example `BCQA1CSWI1`.
 
 This is a teaching example, not a complete interlocking scheme. It does not look at the earthing switch of the other busbar, or at the quality of the signals. A switch that is not open counts as closed here, also when it is in an intermediate position. A real scheme must not do that. The file also does not show how the positions of the coupler reach the feeder controllers, for example by GOOSE.
 

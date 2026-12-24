@@ -64,6 +64,34 @@ const check = (name, good, extra = "") => { ok = ok && !!good; console.log(name.
     return E.makeTestPlan({ name: "x", formula: b.logic.formula, signals: E.signalsFromAddresses(m.inputs.map((i) => i.address), m.outputs[0].address, ""), testType: 2, method: smart }, parse(AFTER)).steps.length; }).join());
   check("129 steps, 9 with smart reduction", steps.join(" ") === "129,9 129,9", steps.join(" "));
 
+  // The logic compares each position with 1. The earlier form of the file, kept in tests/fixtures, connected the positions
+  // directly to the gates. Both must give the same formula, signals, drawing and plans.
+  const direct = E.readPlcAll(E.parse(fs.readFileSync(path.join(__dirname, "fixtures", "double_busbar_logic_direct.xml"), "utf8"), DOMParser));
+  // the drawing without the ids of the file: each id is replaced by what it stands for
+  const drawing = ({ graph: g }) => { const say = (id) => (id in g.in_ids ? g.in_ids[id] : `${g.blocks[id]}(${g.block_inputs[id].map(([s, neg]) => (neg ? "!" : "") + say(s)).join()})`);
+    return JSON.stringify([Object.values(g.in_ids).sort(), Object.keys(g.blocks).map(say).sort(), say(g.out_src)]); };
+  const parts = (b) => JSON.stringify([b.program, b.problem, b.logic.program, b.logic.formula, b.logic.inputs, b.logic.output, b.logic.outputs, b.logic.unsupported]);
+  check("same formula, inputs and outputs as the direct form", direct.length === 2 && direct.map(parts).join() === blocks.map(parts).join());
+  check("same drawing as the direct form", direct.map((b) => drawing(b.logic)).join() === blocks.map((b) => drawing(b.logic)).join());
+  const plansOf = (list, smart) => ["Q01", "Q02"].flatMap((bay) => list.map(({ logic: l }) => { const sw = l.program.slice(0, 3), m = E.matchBehavior(after, l, `DEMO/E1/${bay}/Interlocking/${sw}/${l.program}`);
+    const signals = { control: m.inputs.map((v, i) => E.makeSignal({ role: "control", variable: `Input${i + 1}`, address: v.address, source: "scl" })), assess: E.makeSignal({ role: "assess", variable: "Output1", address: m.outputs[0].address, source: "scl" }), command: null };
+    return E.makeTestPlan({ name: `${bay}_${sw}`, formula: l.formula, signals, testType: "switchgear", method: smart ? "smart reduction" : "every combination" }, parse(AFTER)); }));
+  for (const [smart, each, total] of [[false, 129, 516], [true, 9, 36]]) {
+    const [was, now] = [direct, blocks].map((list) => plansOf(list, smart)), many = [was, now].map((p) => E.exportStationScoutMany(p));
+    check(`same plans as the direct form: ${each} steps, ${total} for all four`, now.every((p, i) => { const [a, b] = [was[i], p].map((x) => E.exportStationScout(x)); return a.text === b.text && b.steps === each && !b.problems.length; })
+      && many[0].text === many[1].text && many[1].steps === total && many[1].cases === 4);
+  }
+  // each position goes to one comparison with 1 and to nothing else, and no two objects of the drawing overlap
+  const kid = (e, name) => Array.from(e.childNodes).find((c) => c.localName === name), byName = (e, name) => Array.from(e.getElementsByTagNameNS("*", name));
+  for (const unit of byName(parse(LOGIC), "FunctionBlock")) {
+    const objects = byName(unit, "FbdObject"), type = (o) => at(o, "xsi:type"), pointOf = (o) => at(byName(o, "ConnectionPointOut")[0], "connectionPointOutId"), reads = (o) => byName(o, "Connection").map((c) => at(c, "refConnectionPointOutId"));
+    const sources = new Map(objects.filter((o) => type(o) === "DataSource").map((o) => [pointOf(o), at(o, "identifier")])), eq = objects.filter((o) => at(o, "typeName") === "EQ"), names = byName(byName(unit, "InputVars")[0], "Variable").map((v) => at(v, "name"));
+    check(at(unit, "name") + ": every position is compared with 1", eq.map((o) => reads(o).map((r) => sources.get(r)).join("=")).join() === names.map((n) => n + "=1").join()
+      && objects.every((o) => eq.includes(o) || reads(o).every((r) => !sources.has(r))));
+    const boxes = objects.map((o) => { const p = kid(o, "RelPosition"), s = kid(o, "Size"); return [+at(p, "x"), +at(p, "y"), +at(p, "x") + +at(s, "x"), +at(p, "y") + +at(s, "y")]; });
+    check(at(unit, "name") + ": no two objects overlap", boxes.length === 27 && boxes.every((a, i) => a.every(Number.isFinite) && boxes.every((b, k) => k <= i || a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1])), boxes.length);
+  }
+
   // The application: one role, with one content for each feeder. Each names the function of its feeder and all 18 signals of it.
   const x = (root, name) => Array.from(root.getElementsByTagNameNS("http://www.iec.ch/61850/2019/SCL/6-100", name));
   for (const [name, bays] of [[START, ["Q01"]], [BEFORE, ["Q01", "Q02"]], [AFTER, ["Q01", "Q02"]]]) {

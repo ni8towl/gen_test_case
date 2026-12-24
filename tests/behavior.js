@@ -143,6 +143,89 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const gLatch = E.readPlc(parse(global.replace("<expression>Input6</expression>", "<expression>Output1</expression>")));
   check("review: PLCopen, nothing declared: an output fed back is named as feedback", gLatch.output.name === "Output1" && gLatch.unsupported.join().includes("feedback through an output (Output1)"), gLatch.unsupported.join());
 
+  // ------------------------------------------------------------------ a switch position compared with a constant (EQ, NE)
+  {
+    // small diagrams made here: two BYTE inputs P and Q, a BOOL input F, the outputs Out and Out2, and the local variables T, U and C
+    const src = (id, name, extra = "") => `<FbdObject xsi:type="DataSource" identifier="${name}"${extra}><ConnectionPointOut connectionPointOutId="${id}"/></FbdObject>`;
+    const sink = (name, from, extra = "") => `<FbdObject xsi:type="DataSink" identifier="${name}"${extra}><ConnectionPointIn><Connection refConnectionPointOutId="${from}"/></ConnectionPointIn></FbdObject>`;
+    // a pin is the id of a point; "!" in front is a negation on the pin, and an empty text is a pin with no connection
+    const block = (type, id, pins, out = "", name = "") => `<FbdObject xsi:type="Block" typeName="${type}"${name && ` instanceName="${name}"`}><InputVariables>`
+      + pins.map((p, i) => `<InputVariable parameterName="IN${i + 1}"${p[0] === "!" ? ' negated="true"' : ""}><ConnectionPointIn>${p ? `<Connection refConnectionPointOutId="${p.replace("!", "")}"/>` : ""}</ConnectionPointIn></InputVariable>`).join("")
+      + `</InputVariables><OutputVariables><OutputVariable parameterName="OUT"${out}><ConnectionPointOut connectionPointOutId="${id}"/></OutputVariable></OutputVariables></FbdObject>`;
+    const connector = (name, from, extra = "") => `<FbdObject xsi:type="Connector" name="${name}"${extra}><ConnectionPointIn><Connection refConnectionPointOutId="${from}"/></ConnectionPointIn></FbdObject>`;
+    const continuation = (name, id) => `<FbdObject xsi:type="Continuation" name="${name}"><ConnectionPointOut connectionPointOutId="${id}"/></FbdObject>`;
+    const NEG = ' negated="true"', variable = (n, t) => `<Variable name="${n}"><Type><TypeName>${t}</TypeName></Type></Variable>`;
+    const read = (body, type = "BYTE") => E.readPlc(parse(`<Project xmlns="${E.NS_61131_10}" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><Types><GlobalNamespace><FunctionBlock name="Cmp"><Parameters><InputVars>`
+      + `${variable("P", type)}${variable("Q", type)}${variable("F", "BOOL")}</InputVars><OutputVars>${variable("Out", "BOOL")}${variable("Out2", "BOOL")}</OutputVars></Parameters><MainBody><BodyContent xsi:type="FBD"><Network>${body}</Network></BodyContent></MainBody></FunctionBlock></GlobalNamespace></Types></Project>`));
+    // P compared by one block, the result and F on an AND gate
+    const one = (type, constant, { pins = ["p", "k"], out = "", more = "", input = "P" } = {}) => src("p", input) + src("k", constant) + src("f", "F") + more + block(type, "e", pins, out, "Cmp1") + block("AND", "a", ["e", "f"]) + sink("Out", "a");
+    const OPEN = "(Input1 and Input3)", CLOSED = "(not (Input1) and Input3)";
+    const drawn = (l, neg) => JSON.stringify(l.graph) === JSON.stringify({ in_ids: { p: "P", f: "F" }, blocks: { a: "AND" }, block_inputs: { a: [["p", neg], ["f", false]] }, out_src: "a" });
+    const is = (name, body, formula, extra = () => true) => { let l, why = ""; try { l = read(body); } catch (e) { why = e.message; } check("compare: " + name, l && l.formula === formula && !l.unsupported.length && extra(l), l ? l.formula + l.unsupported : why); };
+    const no = (name, body, ...words) => { const m = refused(() => read(body)) || ""; check("compare: refused, " + name, !m.startsWith("other") && words.every((w) => m.includes(w)), m); };
+    const asBefore = (name, body, named, type) => { const l = read(body, type); check("compare: refused as a block it cannot test, " + name, l.unsupported.includes(named), l.unsupported.join()); };
+
+    // each row of the table; the drawing has no comparison, only the tile and its wire
+    for (const [type, constant, closed] of [["EQ", 1, false], ["EQ", 2, true], ["NE", 1, true], ["NE", 2, false]])
+      is(`${type}(position, ${constant}) is ${closed ? "closed" : "open"}`, one(type, String(constant)), closed ? CLOSED : OPEN, (l) => drawn(l, closed));
+    // the ways to write the constant, in any letter case, on either pin
+    for (const v of [1, 2]) for (const t of [`BYTE#${v}`, `byte#${v}`, `16#${v}`, `16#0${v}`, `BYTE#16#0${v}`, `Byte#16#${v}`])
+      is(`the constant ${t}`, one("EQ", t), v === 1 ? OPEN : CLOSED);
+    is("the constant on the first pin", one("NE", "2", { pins: ["k", "p"] }), OPEN, (l) => drawn(l, false));
+    is("the block name in small letters", one("eq", "2"), CLOSED);
+    // negations behind the comparison are read
+    is("a negated output", one("EQ", "1", { out: NEG }), CLOSED, (l) => drawn(l, true));
+    is("a negated output of EQ(position, 2)", one("EQ", "2", { out: NEG }), OPEN);
+    is("a negated output of NE(position, 1)", one("NE", "1", { out: NEG }), OPEN);
+    const two = (gate, more = "") => src("p", "P") + src("k", "1") + src("f", "F") + block("EQ", "e", ["p", "k"]) + more + gate + sink("Out", "a");
+    is("the result negated at the gate", two(block("AND", "a", ["!e", "f"])), CLOSED, (l) => drawn(l, true));
+    is("the result through a NOT block", two(block("AND", "a", ["n", "f"]), block("NOT", "n", ["e"])), CLOSED, (l) => drawn(l, true));
+    is("the result through a connector", two(block("AND", "a", ["c", "f"]), connector("W", "e") + continuation("W", "c")), OPEN);
+    is("the result through a negated connector", two(block("AND", "a", ["c", "f"]), connector("W", "e", NEG) + continuation("W", "c")), CLOSED);
+    is("the result through a local variable", two(block("AND", "a", ["t", "f"]), sink("T", "e") + src("t", "T")), OPEN);
+    is("the result goes straight to the output", src("p", "P") + src("k", "2") + block("NE", "e", ["p", "k"]) + sink("Out", "e"), "Input1", (l) => l.graph.out_src === "p" && !Object.keys(l.graph.blocks).length);
+    is("EQ 2 straight to the output is drawn as a NOT", src("p", "P") + src("k", "2") + block("EQ", "e", ["p", "k"]) + sink("Out", "e"), "not (Input1)", (l) => l.graph.blocks[l.graph.out_src] === "NOT");
+    // the way to the comparison
+    is("the position through a connector", one("EQ", "1", { pins: ["c", "k"], more: connector("W", "p") + continuation("W", "c") }), OPEN, (l) => drawn(l, false));
+    is("the position through a local variable", one("EQ", "2", { pins: ["t", "k"], more: sink("T", "p") + src("t", "T") }), CLOSED, (l) => drawn(l, true));
+    is("the constant through a connector", one("EQ", "2", { pins: ["p", "c"], more: connector("W", "k") + continuation("W", "c") }), CLOSED);
+    is("one input compared twice, open and closed", src("p", "P") + src("k", "1") + src("m", "2") + block("EQ", "e", ["p", "k"]) + block("EQ", "g", ["p", "m"]) + block("OR", "a", ["e", "g"]) + sink("Out", "a"), "(Input1 or not (Input1))");
+    is("one input compared, another connected directly", src("p", "P") + src("q", "Q") + src("k", "1") + block("EQ", "e", ["p", "k"]) + block("AND", "a", ["e", "q"]) + sink("Out", "a"), "(Input1 and Input2)");
+    is("a BYTE input that is only connected directly", src("p", "P") + src("f", "F") + block("AND", "a", ["p", "f"]) + sink("Out", "a"), OPEN);
+    is("two outputs, each from its own equal comparison", src("p", "P") + src("k", "1") + src("m", "2") + block("EQ", "e", ["p", "k"]) + block("NE", "g", ["p", "m"]) + sink("Out", "e") + sink("Out2", "g"), "Input1", (l) => l.outputs.length === 2);
+    check("compare: two outputs, open and closed, are different logic", read(src("p", "P") + src("k", "1") + src("m", "2") + block("EQ", "e", ["p", "k"]) + block("EQ", "g", ["p", "m"]) + sink("Out", "e") + sink("Out2", "g")).unsupported.join() === "outputs with different logic (Out, Out2)");
+
+    // a negation in front of the comparison
+    const NEGATION = "with a negation in front of the block";
+    no("a negation on the position pin", one("EQ", "1", { pins: ["!p", "k"] }), "EQ Cmp1", "P", NEGATION);
+    no("a negation on the constant pin", one("NE", "2", { pins: ["p", "!k"] }), "NE Cmp1", NEGATION);
+    no("a negated position tile", src("p", "P", NEG) + src("k", "1") + block("EQ", "e", ["p", "k"]) + sink("Out", "e"), NEGATION);
+    no("a negated connector before the block", one("EQ", "1", { pins: ["c", "k"], more: connector("W", "p", NEG) + continuation("W", "c") }), NEGATION);
+    no("a negated local variable before the block", one("EQ", "1", { pins: ["t", "k"], more: sink("T", "p", NEG) + src("t", "T") }), NEGATION);
+    // other constants: the message names the block and the value
+    for (const c of ["0", "3", "4", "12", "21", "-1", "1.0", "BYTE#0", "BYTE#16#03", "16#10", "16#12", "INT#1", "2#1", "TRUE"]) no(`the constant ${c}`, one("EQ", c), "EQ Cmp1", "P", `with ${c}.`);
+    no("NE with 0", one("NE", "0"), "NE Cmp1", "with 0.");
+    // compared here, connected directly there
+    const MIXED = "The input P is compared with a constant in one place, and connected directly to a gate or an output in another place.";
+    const both = (gates, more = "") => src("p", "P") + src("k", "1") + block("EQ", "e", ["p", "k"]) + more + gates;
+    no("compared, and direct to the same gate", both(block("AND", "a", ["e", "p"]) + sink("Out", "a")), MIXED);
+    no("compared, and direct from a second tile", both(block("AND", "a", ["e", "p2"]) + sink("Out", "a"), src("p2", "p")), MIXED);
+    no("compared, and direct through a local variable", both(block("AND", "a", ["e", "t"]) + sink("Out", "a"), sink("T", "p") + src("t", "T")), MIXED);
+    no("compared, and direct to a NOT block", both(block("NOT", "n", ["p"]) + block("AND", "a", ["e", "n"]) + sink("Out", "a")), MIXED);
+    no("compared, and direct to an output", both(sink("Out", "e") + sink("Out2", "p")), MIXED);
+    // refused as before
+    asBefore("a BOOL input", one("EQ", "1"), "EQ", "BOOL");
+    asBefore("an INT input", one("NE", "1"), "NE", "INT");
+    asBefore("two inputs", src("p", "P") + src("q", "Q") + block("EQ", "e", ["p", "q"]) + sink("Out", "e"), "EQ");
+    asBefore("the result of a gate", src("p", "P") + src("q", "Q") + src("k", "1") + block("AND", "a", ["p", "q"]) + block("EQ", "e", ["a", "k"]) + sink("Out", "e"), "EQ");
+    asBefore("the result of a comparison", src("p", "P") + src("k", "1") + block("EQ", "e", ["p", "k"]) + block("EQ", "g", ["e", "k"]) + sink("Out", "g"), "EQ");
+    asBefore("three pins", one("EQ", "1", { pins: ["p", "k", "k"] }), "EQ");
+    asBefore("a pin with no connection", src("p", "P") + src("f", "F") + block("EQ", "e", ["p", ""]) + sink("Out", "f"), "EQ");
+    asBefore("another comparison", one("GT", "1"), "GT");
+    no("a local variable that feeds itself, compared", src("k", "1") + src("t", "T") + sink("T", "t") + block("EQ", "e", ["t", "k"]) + sink("Out", "e"), "feeds back into itself");
+    no("a loop through a comparison", src("k", "1") + sink("T", "e") + src("t", "T") + block("EQ", "e", ["t", "k"]) + sink("Out", "e"), "feeds back into itself");
+  }
+
   // ------------------------------------------------------------------ the BehaviorDescriptions of the SCL file
   const bds = E.readBehaviors(scd);
   check("behaviour: both found, with their place", bds.length === 2 && bds[0].name === "BayInterlock" && bds[0].path === "S1/V1/B1/Interlocking" && bds[1].path === "S1/V1/B2/Pending" && bds[0].format === "IEC 61131");

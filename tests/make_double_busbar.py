@@ -51,7 +51,8 @@ def tag(element, close=True, /, **attrs):
 def logic():
     out = ['<?xml version="1.0" encoding="UTF-8"?>',
            "<!-- Double busbar example: the interlocking of the busbar disconnectors QB1 and QB2 of a feeder.",
-           "     A made-up file in the XML exchange format of IEC 61131-10. A position is true when the switch is open.",
+           "     A made-up file in the XML exchange format of IEC 61131-10. A position is a number: 0 in between, 1 open, 2 closed,",
+           "     3 bad. Each position is compared with 1 (EQ), so the result is true when the switch is open.",
            "     The disconnector may move when both earthing switches are open, and either the feeder is off (breaker and other",
            "     disconnector open), or the other disconnector and the whole bus coupler are closed. -->",
            '<Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" schemaVersion="1.0">',
@@ -66,21 +67,28 @@ def logic():
         out += ["          </InputVars>", "          <OutputVars>", var(f"{switch}_EnaOpn", "BOOL"), var(f"{switch}_EnaCls", "BOOL"),
                 "          </OutputVars>", "        </Parameters>", "        <MainBody>", '          <BodyContent xsi:type="FBD">', '            <Network evaluationOrder="0">']
         place = lambda x, y, w, h: [f'                <RelPosition x="{x}" y="{y}"/>', f'                <Size x="{w}" y="{h}"/>']
+        # The drawing, from left to right: a row for each position (the position above the constant 1, and the comparison
+        # beside them), then the gates, then the outputs. The points: 1 to 7 the positions, 11 to 14 the gates,
+        # 21 to 27 the constants, 31 to 37 the comparisons.
+        row = lambda i: 40 + 180 * i
+        tile = lambda n, y, number: [f'              <FbdObject xsi:type="DataSource" identifier="{n}">', *place(80, y, 140, 64),
+                                     f'                <ConnectionPointOut connectionPointOutId="{number}"/>', "              </FbdObject>"]
         for i, n in enumerate(names):
-            out += [f'              <FbdObject xsi:type="DataSource" identifier="{n}">', *place(80, 40 + 80 * i, 140, 40),
-                    f'                <ConnectionPointOut connectionPointOutId="{source[n]}"/>', "              </FbdObject>"]
+            out += tile(n, row(i), source[n]) + tile("1", row(i) + 80, 20 + source[n])
 
         def block(name, kind, ins, number, x, y):
-            rows = [f'              <FbdObject xsi:type="Block" typeName="{kind}" instanceName="{name}">', *place(x, y, 100, 30 + 30 * len(ins)), "                <InputVariables>"]
+            rows = [f'              <FbdObject xsi:type="Block" typeName="{kind}" instanceName="{name}">', *place(x, y, 120, 30 + 30 * len(ins)), "                <InputVariables>"]
             for i, (src, neg) in enumerate(ins):
                 rows.append(f'                  <InputVariable parameterName="IN{i + 1}"' + (' negated="true"' if neg else "") + f'><ConnectionPointIn><Connection refConnectionPointOutId="{src}"/></ConnectionPointIn></InputVariable>')
             return rows + ["                </InputVariables>", f'                <OutputVariables><OutputVariable parameterName="OUT"><ConnectionPointOut connectionPointOutId="{number}"/></OutputVariable></OutputVariables>', "              </FbdObject>"]
-        out += block("FeederOff", "AND", [(3, False), (4, False)], 11, 340, 200)
-        out += block("BusbarsTied", "AND", [(4, True), (5, True), (6, True), (7, True)], 12, 340, 360)
-        out += block("OneOfBoth", "OR", [(11, False), (12, False)], 13, 520, 260)
-        out += block("Release", "AND", [(1, False), (2, False), (13, False)], 14, 700, 80)
+        for i, n in enumerate(names):
+            out += block(n.replace("_Pos", "_Open"), "EQ", [(source[n], False), (20 + source[n], False)], 30 + source[n], 300, row(i) + 27)
+        out += block("FeederOff", "AND", [(33, False), (34, False)], 11, 520, 517)
+        out += block("BusbarsTied", "AND", [(34, True), (35, True), (36, True), (37, True)], 12, 520, 847)
+        out += block("OneOfBoth", "OR", [(11, False), (12, False)], 13, 740, 697)
+        out += block("Release", "AND", [(31, False), (32, False), (13, False)], 14, 960, 322)
         for i, n in enumerate((f"{switch}_EnaOpn", f"{switch}_EnaCls")):
-            out += [f'              <FbdObject xsi:type="DataSink" identifier="{n}">', *place(880, 80 + 80 * i, 140, 40),
+            out += [f'              <FbdObject xsi:type="DataSink" identifier="{n}">', *place(1180, 310 + 80 * i, 140, 64),
                     '                <ConnectionPointIn><Connection refConnectionPointOutId="14"/></ConnectionPointIn>', "              </FbdObject>"]
         out += ["            </Network>", "          </BodyContent>", "        </MainBody>", "      </FunctionBlock>"]
     return "\n".join(out + ["    </GlobalNamespace>", "  </Types>", "  <Instances/>", "</Project>", ""])
