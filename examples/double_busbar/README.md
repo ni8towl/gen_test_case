@@ -9,6 +9,8 @@ One logic file and three station files for the Logic test. Everything in them is
 | `double_busbar_1_specified.ssd` | The station with the interlocking in both feeders: four rules. There is no IED yet, so no signal has an address. |
 | `double_busbar_2_in_IEDs.scd` | The same station. Each function is now placed in the IEDs, so every signal has an address. |
 
+The logic file holds two blocks, `QB1_Interlocking` and `QB2_Interlocking`. A logic editor that opens one block at a time can load the other one. Check the names of the outputs after the import: `QB1_EnaOpn` and `QB1_EnaCls` belong to `QB1_Interlocking`, `QB2_EnaOpn` and `QB2_EnaCls` to `QB2_Interlocking`.
+
 ## The station
 
 Station DEMO, voltage level E1 (110 kV), two busbars.
