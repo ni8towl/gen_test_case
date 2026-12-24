@@ -49,8 +49,10 @@ const COMMAND = "AA1D1Q01Q1QB1/CSWI1.Pos", LOGIC = path.join(ROOT, "examples", "
       await client.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: downloads });
     };
     const lastFile = async (page, count) => { await page.waitForFunction((n) => window.madeFiles.length >= n, {}, count); return page.evaluate(() => window.madeFiles[window.madeFiles.length - 1]); };
-    const saved = async (name) => {                    // the file as Chrome wrote it to the downloads folder
-      for (let i = 0; i < 100; i++) { const p = path.join(downloads, name); if (fs.existsSync(p)) { const t = fs.readFileSync(p, "utf8"); fs.unlinkSync(p); return t; } await new Promise((r) => setTimeout(r, 50)); }
+    // the file as Chrome wrote it to the downloads folder. Chrome first makes an empty file of that name, and on
+    // some computers the content comes seconds later: wait for the content, for up to 30 seconds.
+    const saved = async (name) => {
+      for (const end = Date.now() + 30000; Date.now() < end;) { const p = path.join(downloads, name); if (fs.existsSync(p) && fs.statSync(p).size) { const t = fs.readFileSync(p, "utf8"); fs.unlinkSync(p); return t; } await new Promise((r) => setTimeout(r, 50)); }
       return null;
     };
 
