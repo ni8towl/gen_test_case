@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SCL xmlns="http://www.iec.ch/61850/2003/SCL" xmlns:sxy="http://www.iec.ch/61850/2003/SCLcoordinates" xmlns:eIEC61850-6-100="http://www.iec.ch/61850/2019/SCL/6-100" version="2007" revision="C" release="5" eIEC61850-6-100:version="2019" eIEC61850-6-100:revision="C" eIEC61850-6-100:release="1">
+  <Header id="Small interlocking example" version="1" revision="1" nameStructure="IEDName" uuid="8d53be8d-3a2d-5a85-b262-4b3bf7ac784c"/>
+  <Substation name="DEMO" desc="Made-up station" uuid="8351e0a6-0960-5717-bc4c-adf82489da49">
+    <VoltageLevel name="E1" nomFreq="50" numPhases="3" uuid="731b0ff0-2dc1-5ad4-9aa0-5006bf2c152a">
+      <Voltage unit="V" multiplier="k">110</Voltage>
+      <Bay name="Q01" desc="Feeder 1" uuid="851e6305-21b9-5a3f-a1e8-0542cc72f09a"/>
+    </VoltageLevel>
+  </Substation>
+  <DataTypeTemplates>
+    <LNodeType id="Switch_position" lnClass="CSWI">
+      <DO name="Beh" type="Demo_ENS_Beh"/>
+      <DO name="Pos" type="Demo_DPC"/>
+    </LNodeType>
+    <LNodeType id="Interlocking_release" lnClass="CILO">
+      <DO name="Beh" type="Demo_ENS_Beh"/>
+      <DO name="EnaOpn" type="Release_open"/>
+      <DO name="EnaCls" type="Release_close"/>
+    </LNodeType>
+    <DOType id="Demo_DPC" cdc="DPC">
+      <DA name="stVal" bType="Dbpos" fc="ST" dchg="true"/>
+      <DA name="q" bType="Quality" fc="ST" qchg="true"/>
+      <DA name="t" bType="Timestamp" fc="ST"/>
+      <DA name="ctlModel" bType="Enum" fc="CF" type="Demo_CtlModels"><Val>direct-with-normal-security</Val></DA>
+      <DA name="Oper" bType="Struct" fc="CO" type="Demo_Oper"/>
+    </DOType>
+    <DOType id="Demo_ENS_Beh" cdc="ENS">
+      <DA name="stVal" bType="Enum" fc="ST" dchg="true" type="Demo_Beh"/>
+      <DA name="q" bType="Quality" fc="ST" qchg="true"/>
+      <DA name="t" bType="Timestamp" fc="ST"/>
+    </DOType>
+    <DOType id="Release_open" cdc="SPS">
+      <DA name="stVal" bType="BOOLEAN" fc="ST" dchg="true"/>
+      <DA name="q" bType="Quality" fc="ST" qchg="true"/>
+      <DA name="t" bType="Timestamp" fc="ST"/>
+    </DOType>
+    <DOType id="Release_close" cdc="SPS">
+      <DA name="stVal" bType="BOOLEAN" fc="ST" dchg="true"/>
+      <DA name="q" bType="Quality" fc="ST" qchg="true"/>
+      <DA name="t" bType="Timestamp" fc="ST"/>
+    </DOType>
+    <DAType id="Demo_Oper">
+      <BDA name="ctlVal" bType="BOOLEAN"/>
+      <BDA name="origin" bType="Struct" type="Demo_Originator"/>
+      <BDA name="ctlNum" bType="INT8U"/>
+      <BDA name="T" bType="Timestamp"/>
+      <BDA name="Test" bType="BOOLEAN"/>
+      <BDA name="Check" bType="Check"/>
+      <ProtNs>IEC 61850-8-1:2003</ProtNs>
+    </DAType>
+    <DAType id="Demo_Originator">
+      <BDA name="orCat" bType="Enum" type="Demo_OrCat"/>
+      <BDA name="orIdent" bType="Octet64"/>
+    </DAType>
+    <EnumType id="Demo_Beh">
+      <EnumVal ord="1">on</EnumVal>
+      <EnumVal ord="2">blocked</EnumVal>
+      <EnumVal ord="3">test</EnumVal>
+      <EnumVal ord="4">test/blocked</EnumVal>
+      <EnumVal ord="5">off</EnumVal>
+    </EnumType>
+    <EnumType id="Demo_CtlModels">
+      <EnumVal ord="0">status-only</EnumVal>
+      <EnumVal ord="1">direct-with-normal-security</EnumVal>
+      <EnumVal ord="2">sbo-with-normal-security</EnumVal>
+      <EnumVal ord="3">direct-with-enhanced-security</EnumVal>
+      <EnumVal ord="4">sbo-with-enhanced-security</EnumVal>
+    </EnumType>
+    <EnumType id="Demo_OrCat">
+      <EnumVal ord="0">not-supported</EnumVal>
+      <EnumVal ord="1">bay-control</EnumVal>
+      <EnumVal ord="2">station-control</EnumVal>
+      <EnumVal ord="3">remote-control</EnumVal>
+      <EnumVal ord="4">automatic-bay</EnumVal>
+      <EnumVal ord="5">automatic-station</EnumVal>
+      <EnumVal ord="6">automatic-remote</EnumVal>
+      <EnumVal ord="7">maintenance</EnumVal>
+      <EnumVal ord="8">process</EnumVal>
+    </EnumType>
+  </DataTypeTemplates>
+</SCL>

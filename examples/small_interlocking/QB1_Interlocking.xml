@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns="www.iec.ch/public/TC65SC65BWG7TF10" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:set="https://dialecte.github.io/PLC" schemaVersion="1.0">
+    <FileHeader companyName="SET" productName="SET Logic Editor" productVersion="40"/>
+    <ContentHeader creationDateTime="2026-12-24T10:07:15.464Z" name="QB1_Interlocking"/>
+    <Types>
+        <GlobalNamespace>
+            <FunctionBlock name="QB1_Interlocking">
+                <Parameters>
+                    <InputVars>
+                        <Variable name="QA1_Pos" orderWithinParamSet="">
+                            <Type>
+                                <TypeName>BYTE</TypeName>
+                            </Type>
+                        </Variable>
+                        <Variable name="QC1_Pos" orderWithinParamSet="">
+                            <Type>
+                                <TypeName>BYTE</TypeName>
+                            </Type>
+                        </Variable>
+                    </InputVars>
+                    <OutputVars>
+                        <Variable name="QB1_EnaOpn" orderWithinParamSet="">
+                            <Type>
+                                <TypeName>BOOL</TypeName>
+                            </Type>
+                        </Variable>
+                        <Variable name="QB1_EnaCls" orderWithinParamSet="">
+                            <Type>
+                                <TypeName>BOOL</TypeName>
+                            </Type>
+                        </Variable>
+                    </OutputVars>
+                </Parameters>
+                <MainBody>
+                    <BodyContent xsi:type="FBD">
+                        <Network evaluationOrder="0">
+                            <AddData>
+                                <Data handleUnknown="preserve" name="set:variable-meta">
+                                    <set:Payload>{"QA1_Pos":{"varType":"BYTE"},"QC1_Pos":{"varType":"BYTE"},"QB1_EnaOpn":{"varType":"BOOL"},"QB1_EnaCls":{"varType":"BOOL"}}</set:Payload>
+                                </Data>
+                            </AddData>
+                            <FbdObject instanceName="EQ" typeName="EQ" xsi:type="Block">
+                                <RelPosition x="240" y="60"/>
+                                <Size x="120" y="71"/>
+                                <InputVariables>
+                                    <InputVariable parameterName="IN1">
+                                        <ConnectionPointIn>
+                                            <Connection refConnectionPointOutId="1"/>
+                                        </ConnectionPointIn>
+                                    </InputVariable>
+                                    <InputVariable parameterName="IN2">
+                                        <ConnectionPointIn>
+                                            <Connection refConnectionPointOutId="2"/>
+                                        </ConnectionPointIn>
+                                    </InputVariable>
+                                </InputVariables>
+                                <OutputVariables>
+                                    <OutputVariable parameterName="OUT">
+                                        <ConnectionPointOut connectionPointOutId="4"/>
+                                    </OutputVariable>
+                                </OutputVariables>
+                            </FbdObject>
+                            <FbdObject instanceName="EQ" typeName="EQ" xsi:type="Block">
+                                <RelPosition x="240" y="140"/>
+                                <Size x="120" y="71"/>
+                                <InputVariables>
+                                    <InputVariable parameterName="IN1">
+                                        <ConnectionPointIn>
+                                            <Connection refConnectionPointOutId="3"/>
+                                        </ConnectionPointIn>
+                                    </InputVariable>
+                                    <InputVariable parameterName="IN2">
+                                        <ConnectionPointIn>
+                                            <Connection refConnectionPointOutId="2"/>
+                                        </ConnectionPointIn>
+                                    </InputVariable>
+                                </InputVariables>
+                                <OutputVariables>
+                                    <OutputVariable parameterName="OUT">
+                                        <ConnectionPointOut connectionPointOutId="5"/>
+                                    </OutputVariable>
+                                </OutputVariables>
+                            </FbdObject>
+                            <FbdObject instanceName="AND" typeName="AND" xsi:type="Block">
+                                <RelPosition x="420" y="100"/>
+                                <Size x="120" y="71"/>
+                                <InputVariables>
+                                    <InputVariable parameterName="IN1">
+                                        <ConnectionPointIn>
+                                            <Connection refConnectionPointOutId="4"/>
+                                        </ConnectionPointIn>
+                                    </InputVariable>
+                                    <InputVariable parameterName="IN2">
+                                        <ConnectionPointIn>
+                                            <Connection refConnectionPointOutId="5"/>
+                                        </ConnectionPointIn>
+                                    </InputVariable>
+                                </InputVariables>
+                                <OutputVariables>
+                                    <OutputVariable parameterName="OUT">
+                                        <ConnectionPointOut connectionPointOutId="6"/>
+                                    </OutputVariable>
+                                </OutputVariables>
+                            </FbdObject>
+                            <FbdObject identifier="QA1_Pos" xsi:type="DataSource">
+                                <RelPosition x="80" y="60"/>
+                                <Size x="120" y="64"/>
+                                <ConnectionPointOut connectionPointOutId="1"/>
+                            </FbdObject>
+                            <FbdObject identifier="QC1_Pos" xsi:type="DataSource">
+                                <RelPosition x="80" y="140"/>
+                                <Size x="120" y="64"/>
+                                <ConnectionPointOut connectionPointOutId="3"/>
+                            </FbdObject>
+                            <FbdObject identifier="QB1_EnaOpn" xsi:type="DataSink">
+                                <RelPosition x="600" y="60"/>
+                                <Size x="120" y="64"/>
+                                <ConnectionPointIn>
+                                    <Connection refConnectionPointOutId="6"/>
+                                </ConnectionPointIn>
+                            </FbdObject>
+                            <FbdObject identifier="QB1_EnaCls" xsi:type="DataSink">
+                                <RelPosition x="600" y="140"/>
+                                <Size x="120" y="64"/>
+                                <ConnectionPointIn>
+                                    <Connection refConnectionPointOutId="6"/>
+                                </ConnectionPointIn>
+                            </FbdObject>
+                            <FbdObject identifier="1" xsi:type="DataSource">
+                                <RelPosition x="80" y="260"/>
+                                <Size x="120" y="64"/>
+                                <ConnectionPointOut connectionPointOutId="2"/>
+                            </FbdObject>
+                        </Network>
+                    </BodyContent>
+                </MainBody>
+            </FunctionBlock>
+        </GlobalNamespace>
+    </Types>
+    <Instances/>
+</Project>
