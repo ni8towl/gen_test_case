@@ -4,7 +4,7 @@
 import { PlanError } from "./errors.js";
 import { MAX_INPUTS } from "./formula.js";
 import { makeSignal, outputVariable } from "./signals.js";
-import { all, kids, attr, has } from "./xml.js";
+import { all, kids, attr, has, negated } from "./xml.js";
 import { is61131_10, read61131_10, blocks61131_10 } from "./iec61131_10.js";
 
 export const SUPPORTED_BLOCKS = Object.freeze(["AND", "OR", "XOR"]);
@@ -42,16 +42,16 @@ function parsePou(pou) {
     const inputs = [];
     for (const v of all(block, "variable").filter((x) => x.parentNode.localName === "inputVariables")) {
       const conn = connection(v);
-      if (conn) inputs.push([need(conn, "refLocalId"), attr(v, "negated") === "true"]); else open.set(id, blocks.get(id));
+      if (conn) inputs.push([need(conn, "refLocalId"), negated(v)]); else open.set(id, blocks.get(id));
     }
     blockInputs.set(id, inputs);
     // a negated output of the block (a NAND drawn as AND with a ring on its output)
-    if (all(block, "variable").some((x) => x.parentNode.localName === "outputVariables" && attr(x, "negated") === "true")) outNeg.set(id, true);
+    if (all(block, "variable").some((x) => x.parentNode.localName === "outputVariables" && negated(x))) outNeg.set(id, true);
   }
-  for (const v of all(pou, "inVariable")) { inVars.set(need(v, "localId"), firstText(firstKid(v, "expression"))); if (attr(v, "negated") === "true") inNeg.set(attr(v, "localId"), true); }
+  for (const v of all(pou, "inVariable")) { inVars.set(need(v, "localId"), firstText(firstKid(v, "expression"))); if (negated(v)) inNeg.set(attr(v, "localId"), true); }
   for (const v of all(pou, "outVariable")) {
     const id = need(v, "localId"); outVars.set(id, firstText(firstKid(v, "expression")));
-    if (attr(v, "negated") === "true") sinkNeg.set(id, true);
+    if (negated(v)) sinkNeg.set(id, true);
     const conn = connection(v);
     if (conn) outConnections.set(id, need(conn, "refLocalId"));
   }

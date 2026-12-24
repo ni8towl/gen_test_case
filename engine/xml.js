@@ -24,3 +24,5 @@ export const kids = (node, name) => Array.from(node.childNodes).filter((c) => c.
 /** The attribute as text, "" when it is absent. */
 export const attr = (e, name) => { const v = e.getAttribute(name); return v === null || v === undefined ? "" : v; };
 export const has = (e, name) => e.hasAttribute(name);
+/** True when the element carries a negation. XML allows two ways to write a true value: "true" and "1". */
+export const negated = (e) => !!e && ["true", "1"].includes(attr(e, "negated").trim());

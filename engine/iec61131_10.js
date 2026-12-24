@@ -11,7 +11,7 @@
 import { PlanError } from "./errors.js";
 import { MAX_INPUTS } from "./formula.js";
 import { makeSignal, outputVariable } from "./signals.js";
-import { all, kids, attr } from "./xml.js";
+import { all, kids, attr, negated } from "./xml.js";
 
 /** The namespace of the IEC 61131-10 XML format. A file is read by this module when its root element has it. */
 export const NS_61131_10 = "www.iec.ch/public/TC65SC65BWG7TF10";
@@ -22,7 +22,6 @@ const NEGATED_TYPE = { AND: "NAND", OR: "NOR", XOR: "XNOR" };
 const kid = (e, name) => (e ? kids(e, name)[0] : undefined);
 const kindOf = (e) => { const t = e.getAttributeNS("http://www.w3.org/2001/XMLSchema-instance", "type") || attr(e, "xsi:type"); return t.split(":").pop(); };
 const sourceOf = (point) => { const c = kid(point, "Connection"); return c ? attr(c, "refConnectionPointOutId") : ""; };
-const negated = (e) => !!e && attr(e, "negated") === "true";
 // edge detection or a stored value on a connection changes what the logic does in time: the tool cannot test that
 const special = (e) => !!e && ((attr(e, "edge") && attr(e, "edge") !== "none") || (attr(e, "storage") && attr(e, "storage") !== "none"));
 // a constant, and the ways to write the two positions of a switch: 1, BYTE#1, 16#1, BYTE#16#01

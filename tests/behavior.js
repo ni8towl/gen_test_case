@@ -143,6 +143,22 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
   const gLatch = E.readPlc(parse(global.replace("<expression>Input6</expression>", "<expression>Output1</expression>")));
   check("review: PLCopen, nothing declared: an output fed back is named as feedback", gLatch.output.name === "Output1" && gLatch.unsupported.join().includes("feedback through an output (Output1)"), gLatch.unsupported.join());
 
+  // ------------------------------------------------------------------ a negation written negated="1"
+  // XML allows "true" and "1" for a true value, "false" and "0" for a false one: both ways must give the same logic
+  {
+    const mixed10 = fixture("synthetic_logic_61131_10_mixed.xml"), read = (t) => JSON.stringify(E.readPlc(parse(t)));
+    const put = (text, element) => (value) => { const t = text.replace(element, (m) => m + ` negated="${value}"`); if (t === text) throw new Error("nothing to negate: " + element); return t; };
+    for (const [where, text, element] of [
+      ["IEC 61131-10, an input of a block", base10, '<InputVariable parameterName="IN2"'], ["IEC 61131-10, the output of a block", base10, '<OutputVariable parameterName="OUT"'],
+      ["IEC 61131-10, an input variable", base10, '<FbdObject identifier="QB2_Pos" xsi:type="DataSource"'], ["IEC 61131-10, the output variable", base10, '<FbdObject identifier="EnaCls" xsi:type="DataSink"'],
+      ["IEC 61131-10, a connector", mixed10, '<FbdObject name="link" xsi:type="Connector"'], ["IEC 61131-10, a continuation", mixed10, '<FbdObject name="link" xsi:type="Continuation"'],
+      ["PLCopen, an input of a block", plc, '<variable formalParameter="In1"'], ["PLCopen, the output of a block", plc, '<variable formalParameter="Out1"'],
+      ["PLCopen, an input variable", plc, '<inVariable localId="1"'], ["PLCopen, the output variable", plc, '<outVariable localId="4"']]) {
+      const as = put(text, element), none = read(text);
+      check(`negated="1": ${where}`, read(as("1")) === read(as("true")) && read(as("1")) !== none && read(as("0")) === none && read(as("false")) === none);
+    }
+  }
+
   // ------------------------------------------------------------------ a switch position compared with a constant (EQ, NE)
   {
     // small diagrams made here: two BYTE inputs P and Q, a BOOL input F, the outputs Out and Out2, and the local variables T, U and C
@@ -199,6 +215,8 @@ const refused = (fn) => { try { fn(); } catch (e) { return e && e.name === "Plan
     const NEGATION = "with a negation in front of the block";
     no("a negation on the position pin", one("EQ", "1", { pins: ["!p", "k"] }), "EQ Cmp1", "P", NEGATION);
     no("a negation on the constant pin", one("NE", "2", { pins: ["p", "!k"] }), "NE Cmp1", NEGATION);
+    no("a negation written 1 on the position pin", one("EQ", "1", { pins: ["!p", "k"] }).replace('negated="true"', 'negated="1"'), NEGATION);
+    is("a negated output written 1", one("EQ", "1", { out: ' negated="1"' }), CLOSED);
     no("a negated position tile", src("p", "P", NEG) + src("k", "1") + block("EQ", "e", ["p", "k"]) + sink("Out", "e"), NEGATION);
     no("a negated connector before the block", one("EQ", "1", { pins: ["c", "k"], more: connector("W", "p", NEG) + continuation("W", "c") }), NEGATION);
     no("a negated local variable before the block", one("EQ", "1", { pins: ["t", "k"], more: sink("T", "p", NEG) + src("t", "T") }), NEGATION);
