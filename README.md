@@ -10,6 +10,7 @@ The steps for the Logic test come first. The steps for the Signal test are under
 
 - Logic test: https://youtu.be/vI8tM4j3IEM
 - Signal test: https://youtu.be/d6A-V1NscoA
+- From an IEC 61850-90-30 specification to a test plan, with the OpenSCD plugin: https://youtu.be/JGQKCvbzDqU
 - All videos: https://www.youtube.com/playlist?list=PLLFEwzBpo63Y
 
 The button "Demo video" on the page opens the video for the tab you are in.
